@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83ed01aa5a3987942b85303a03769bdc, type: 3}
+  m_Name: Build_SpikeTrap
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.BuildPieceDataSO
+  pieceId: SpikeTrap
+  displayName: Spike Trap
+  pieceType: 8
+  snapToGrid: 0
+  gridSize: {x: 3, y: 2.5, z: 3}
+  placementYOffset: 0
+  providesShelter: 0
+  maxHealth: 120
+  cost:
+  - item: {fileID: 11400000, guid: 5cb2222807505784a9baa0feb8567c9a, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: ff5515f0868095341bbce607f343f04c, type: 2}
+    count: 1
+  placedPrefab: {fileID: 6347400731578977797, guid: a495a13e1d45ec441b2da94efc274849, type: 3}
+  previewMesh: {fileID: 4300000, guid: 23275f1520292b640b9be4a144fa2b37, type: 2}

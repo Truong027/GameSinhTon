@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_CookedMeat
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: CookedMeat
+  displayName: Cooked Steak
+  description: Juicy seared boar meat. High Max HP boost!
+  category: 4
+  meshShape: 13
+  accentColor: {r: 0.75, g: 0.42, b: 0.2, a: 1}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFood: 1
+  nutritionBonusHp: 35
+  nutritionBonusStamina: 20
+  nutritionDurationSeconds: 180
+  instantHpRestore: 10
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 950235acfcb52034c9dae8b33cf83e2a, type: 2}
+  worldPrefab: {fileID: 7420978421816920491, guid: a14feaf952dfae3459f95bf767776bbe, type: 3}
+  viewmodelPrefab: {fileID: 3553744517940650453, guid: fbd248985dfb87d448de2cd71e411437, type: 3}

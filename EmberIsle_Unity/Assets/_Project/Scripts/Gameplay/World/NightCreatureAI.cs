@@ -1,0 +1,210 @@
+using UnityEngine;
+using EmberIsle.Core;
+
+namespace EmberIsle.Gameplay
+{
+    public enum CreatureArchetype
+    {
+        WildBoar = 0,
+        ShadowStalker = 1
+    }
+
+    public sealed class NightCreatureAI : MonoBehaviour, IDamageable
+    {
+        [SerializeField] private CreatureArchetype _archetype = CreatureArchetype.WildBoar;
+        [SerializeField] private float _maxHp = 45f;
+        [SerializeField] private float _moveSpeed = 3.8f;
+        [SerializeField] private float _attackDamage = 14f;
+        [SerializeField] private ItemDataSO _dropItem;
+        [SerializeField] private int _dropCount = 2;
+
+        private float _hp;
+        private float _attackCooldown;
+        private float _hitFlashTimer;
+        private Vector3 _wanderCenter;
+        private Vector3 _wanderTarget;
+        private float _wanderTimer;
+        private PlayerSurvivalController _player;
+        private DayNightController _dayNight;
+        private ISfxService _sfx;
+        private Renderer[] _renderers;
+
+        public bool IsAlive => _hp > 0f;
+        public CreatureArchetype Archetype => _archetype;
+
+        public void Configure(CreatureArchetype archetype, float maxHp, float moveSpeed, float attackDamage, ItemDataSO dropItem, int dropCount)
+        {
+            _archetype = archetype;
+            _maxHp = maxHp;
+            _moveSpeed = moveSpeed;
+            _attackDamage = attackDamage;
+            _dropItem = dropItem;
+            _dropCount = dropCount;
+        }
+
+        private void Awake()
+        {
+            _hp = _maxHp;
+            _wanderCenter = transform.position;
+            _wanderTarget = _wanderCenter;
+            _player = FindFirstObjectByType<PlayerSurvivalController>();
+            _dayNight = FindFirstObjectByType<DayNightController>();
+            _sfx = FindFirstObjectByType<AudioManager>();
+            _renderers = GetComponentsInChildren<Renderer>();
+        }
+
+        private void Update()
+        {
+            if (!IsAlive || _player == null) return;
+
+            float dt = Time.deltaTime;
+            _attackCooldown = Mathf.Max(0f, _attackCooldown - dt);
+
+            if (_hitFlashTimer > 0f)
+            {
+                _hitFlashTimer -= dt;
+                if (_hitFlashTimer <= 0f) SetTint(Color.white);
+            }
+
+            if (_archetype == CreatureArchetype.ShadowStalker && _dayNight != null && !_dayNight.IsNight)
+            {
+                // Dissolve / vanish when dawn breaks
+                Destroy(gameObject);
+                return;
+            }
+
+            Vector3 toPlayer = _player.transform.position - transform.position;
+            toPlayer.y = 0f;
+            float dist = toPlayer.magnitude;
+
+            if (_archetype == CreatureArchetype.ShadowStalker)
+            {
+                // Fire-repels-stalker invariant (held torch or campfire)
+                bool bloodMoon = _dayNight != null && _dayNight.IsBloodMoon;
+                bool repelledByTorch = !bloodMoon && _player.IsHoldingRepellingTorch && dist < 8.5f;
+                Vector3 fireRepelPos = FindNearestRepellingFire(out bool nearFire);
+
+                if (nearFire && !bloodMoon)
+                {
+                    MoveAwayFrom(fireRepelPos, dt, _moveSpeed * 1.15f);
+                    return;
+                }
+                if (repelledByTorch)
+                {
+                    MoveAwayFrom(_player.transform.position, dt, _moveSpeed * 1.1f);
+                    return;
+                }
+
+                if (dist < 28f)
+                {
+                    MoveTowards(_player.transform.position, dt, _moveSpeed * (bloodMoon ? 1.25f : 1f));
+                    if (dist <= 2.1f && _attackCooldown <= 0f)
+                    {
+                        _attackCooldown = 1.35f;
+                        _sfx?.PlaySfx(SfxKind.StalkerHiss, transform.position, 0.8f);
+                        _player.ReceiveEnemyDamage(_attackDamage * (bloodMoon ? 1.35f : 1f));
+                    }
+                    return;
+                }
+            }
+            else
+            {
+                // Wild Boar: wanders peacefully, charges if player gets very close
+                if (dist < 7.5f)
+                {
+                    MoveTowards(_player.transform.position, dt, _moveSpeed * 1.1f);
+                    if (dist <= 2.0f && _attackCooldown <= 0f)
+                    {
+                        _attackCooldown = 1.6f;
+                        _sfx?.PlaySfx(SfxKind.BoarGrunt, transform.position, 0.7f);
+                        _player.ReceiveEnemyDamage(_attackDamage);
+                    }
+                    return;
+                }
+            }
+
+            // Gentle wandering
+            _wanderTimer -= dt;
+            if (_wanderTimer <= 0f || Vector3.Distance(transform.position, _wanderTarget) < 1.2f)
+            {
+                _wanderTimer = Random.Range(3f, 6f);
+                Vector2 rnd = Random.insideUnitCircle * 9f;
+                _wanderTarget = _wanderCenter + new Vector3(rnd.x, 0f, rnd.y);
+            }
+            MoveTowards(_wanderTarget, dt, _moveSpeed * 0.55f);
+        }
+
+        private Vector3 FindNearestRepellingFire(out bool found)
+        {
+            found = false;
+            Collider[] cols = Physics.OverlapSphere(transform.position, 10f);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                IWarmthSource ws = cols[i].GetComponentInParent<IWarmthSource>();
+                if (ws != null && ws.IsWarmthActive && ws.RepelsShadowStalkers)
+                {
+                    if (Vector3.Distance(transform.position, ws.Position) <= ws.WarmthRadius + 1.5f)
+                    {
+                        found = true;
+                        return ws.Position;
+                    }
+                }
+            }
+            return Vector3.zero;
+        }
+
+        private void MoveTowards(Vector3 target, float dt, float speed)
+        {
+            Vector3 dir = target - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) return;
+            dir.Normalize();
+            transform.position += dir * (speed * dt);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 8f);
+        }
+
+        private void MoveAwayFrom(Vector3 threat, float dt, float speed)
+        {
+            Vector3 dir = transform.position - threat;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+            dir.Normalize();
+            transform.position += dir * (speed * dt);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 8f);
+        }
+
+        public void ApplyDamage(float amount, Vector3 hitPoint, Vector3 hitNormal, ItemDataSO weaponOrTool)
+        {
+            if (!IsAlive) return;
+            _hp -= amount;
+            _hitFlashTimer = 0.14f;
+            SetTint(new Color(1f, 0.35f, 0.35f));
+
+            _sfx?.PlaySfx(_archetype == CreatureArchetype.WildBoar ? SfxKind.BoarGrunt : SfxKind.StalkerHiss, hitPoint, 0.85f);
+
+            if (_hp <= 0f)
+            {
+                if (_dropItem != null && _dropItem.worldPrefab != null)
+                {
+                    for (int i = 0; i < _dropCount; i++)
+                    {
+                        Vector3 pos = transform.position + new Vector3(Random.Range(-0.6f, 0.6f), 0.7f, Random.Range(-0.6f, 0.6f));
+                        GameObject go = Instantiate(_dropItem.worldPrefab, pos, Quaternion.identity);
+                        WorldItemPickup p = go.GetComponent<WorldItemPickup>();
+                        if (p != null) p.Initialize(_dropItem, 1);
+                    }
+                }
+                Destroy(gameObject);
+            }
+        }
+
+        private void SetTint(Color color)
+        {
+            if (_renderers == null) return;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null) _renderers[i].material.color = color;
+            }
+        }
+    }
+}

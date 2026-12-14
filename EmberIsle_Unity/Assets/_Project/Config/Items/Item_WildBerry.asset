@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_WildBerry
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: WildBerry
+  displayName: Wild Berries
+  description: Sweet forest berries restoring Stamina & Thirst.
+  category: 4
+  meshShape: 15
+  accentColor: {r: 0.82, g: 0.18, b: 0.42, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFood: 1
+  nutritionBonusHp: 10
+  nutritionBonusStamina: 25
+  nutritionDurationSeconds: 120
+  instantHpRestore: 0
+  instantThirstRestore: 8
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 009b486287f3059409bc3f64e3ecfdda, type: 2}
+  worldPrefab: {fileID: 2358180002751984552, guid: 46275954ed25a2a40aca4d9b1323424c, type: 3}
+  viewmodelPrefab: {fileID: 6236659624989648717, guid: 18d3994095ae5f646930063246e809f2, type: 3}

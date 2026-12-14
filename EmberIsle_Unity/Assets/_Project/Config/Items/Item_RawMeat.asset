@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_RawMeat
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: RawMeat
+  displayName: Raw Boar Meat
+  description: Grill on an active Campfire [E] before eating.
+  category: 4
+  meshShape: 12
+  accentColor: {r: 0.85, g: 0.28, b: 0.28, a: 1}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 1
+  cookSeconds: 10
+  cookedOutput: {fileID: 11400000, guid: 2d04b1a75475b044e98260c51ee59620, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 28fd87df56955ae4cb21cb83db77be74, type: 2}
+  worldPrefab: {fileID: 4722408777460185039, guid: ee75f1fe936f0f24bae32dc917599580, type: 3}
+  viewmodelPrefab: {fileID: 6407010243515348940, guid: 998c2b3965a2cf048bb5f3d2c041f1f9, type: 3}

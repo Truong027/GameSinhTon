@@ -1,0 +1,32 @@
+# Unity generated directories & files
+/[Ee]mber[Ii]sle_[Uu]nity/[Ll]ibrary/
+/[Ee]mber[Ii]sle_[Uu]nity/[Tt]emp/
+/[Ee]mber[Ii]sle_[Uu]nity/[Oo]bj/
+/[Ee]mber[Ii]sle_[Uu]nity/[Bb]uild/
+/[Ee]mber[Ii]sle_[Uu]nity/[Bb]uilds/
+/[Ee]mber[Ii]sle_[Uu]nity/[Ll]ogs/
+/[Ee]mber[Ii]sle_[Uu]nity/[Uu]ser[Ss]ettings/
+/[Ee]mber[Ii]sle_[Uu]nity/[Mm]emoryCaptures/
+/[Ee]mber[Ii]sle_[Uu]nity/[Rr]ecordings/
+
+# IDE & build artifacts
+.vs/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Temporary test/log outputs
+unity_build.log
+unity_tests.log
+editmode_results.xml

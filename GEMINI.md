@@ -1,0 +1,25 @@
+# GEMINI.md — EmberIsle Immutable Engineering & Design Law
+
+## 1. Engine & Toolchain Pin
+- **Engine:** Unity `6000.6.8f1` (`URP 17.6.0`, `InputSystem 1.20.0`, `Cinemachine 6.6.0`, `Test Framework 1.8.0`, `uGUI 2.6.0`).
+- **Project Root:** `EmberIsle_Unity/`
+- **Code Root:** `EmberIsle_Unity/Assets/_Project/`
+
+## 2. Unity 6 API Rules
+- Always use `Rigidbody.linearVelocity` (never `Rigidbody.velocity`).
+- Always use `Object.FindFirstObjectByType<T>()` (never `FindObjectOfType`).
+- Always use `UnityEngine.InputSystem` (`Keyboard.current`, `Mouse.current`, `Gamepad.current`) rather than legacy `UnityEngine.Input`.
+- For runtime uGUI text that must render cleanly out-of-the-box without TMP Essentials prompts, use `UnityEngine.UI.Text` with `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`.
+- For URP `17.6.0` custom shaders, include `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl` and `Lighting.hlsl`, declare `CBUFFER_START(UnityPerMaterial)` for SRP Batcher compatibility, and supply `UniversalForward`, `ShadowCaster`, and `DepthOnly` passes.
+
+## 3. Coding Standards & Assembly Graph
+- **Event-Driven Data Separation:** Gameplay tuning lives in `ScriptableObject` assets (`ItemDataSO`, `CraftingRecipeSO`, `BuildPieceDataSO`, `SurvivalModeConfigSO`, `GameFeelConfigSO`). Systems communicate across assembly boundaries via SO Event Channels (`VoidEventChannelSO`, `VitalsEventChannelSO`, `TimeEventChannelSO`, `InteractionPromptEventChannelSO`, `NarrativeEventChannelSO`, `ItemEventChannelSO`).
+- **Naming Conventions:** `PascalCase` public types/methods/properties; `_camelCase` private serialized/backing fields; `I` prefix for interfaces; `SO` suffix for ScriptableObject classes.
+- **Zero Raw YAML Edits:** Never hand-edit `.unity`, `.prefab`, or `.asset` YAML. Regenerate through `EmberIsle.Editor.EmberIsleProjectBuilder`.
+
+## 4. Locked EmberIsle Gameplay Invariants
+1. **1:1 Bespoke 3D Item Mesh Rule:** Every one of the 24 `ItemDataSO` entries maps to a distinct procedural low-poly 3D mesh (`ItemMeshShape`), with both a physical `WorldItemPickup` prefab and a first-person `Viewmodel` prefab + live 3D UI inspection preview.
+2. **Valheim 3-Slot Nutrition Invariant:** Eating food fills up to 3 distinct food slots (`NutritionModel`). Duplicate food types cannot overwrite an active slot unless its remaining duration is `< 25%`. Starvation never directly drains HP to zero; instead, nutrition raises Max HP & Max Stamina ceilings.
+3. **Fire-Repels-Stalkers Invariant:** Active `IWarmthSource` campfires and held `Torch` items project a light/warmth radius that forces `ShadowStalker` creatures to recoil or flee outside the safe perimeter unless Blood Moon rage overrides partial fear at close range.
+4. **Drop-and-Return Death Invariant:** In `Survival` mode, dying extracts inventory items into a physical `DeathPouch` at the death point and respawns the player at their bound `RespawnBedStation` (or beach origin). `BloodMoonHardcore` enforces single-life high stakes; `CozySandbox` disables starvation/cold drain and hostile night spawns.
+5. **Zero Dead-End Narrative Invariant:** `emberisle_story.ink` must have zero unreachable or dead-end knots (`InkStoryRunner.ValidateNoDeadEnds()` passes in EditMode tests), and all 3 endings (`ending_flare_rescue`, `ending_conduit_awakening`, `ending_island_sovereign`) must remain reachable.

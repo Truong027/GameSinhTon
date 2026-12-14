@@ -1,0 +1,54 @@
+# design.md — EMBERISLE Game Design Document
+
+## 1. High Concept & Mashup Seam
+**EMBERISLE** is a Low-Poly Stylized 3D First-Person Survival game set on a mysterious island blending:
+- **Tactile 3D Items & Diegetic Cooking (*The Forest* / *Green Hell*):** Every single item is a bespoke 3D mesh in the world, in your hand, on the campfire grill, and inside the live 3D inspection preview.
+- **3-Slot Nutrition & Rested Shelter (*Valheim*):** Food raises Max HP and Max Stamina ceilings across 3 unique slots; enclosed bases with a fire grant the `Rested` buff.
+- **Fire-Against-Darkness & Blood Moon (*Don't Starve*):** Night spawns Shadow Stalkers that recoil from firelight; every 3rd night triggers a crimson Blood Moon siege.
+- **Branching Island Mystery (`inkle/ink`):** Castaway journals and an Ancient Conduit shrine lead to 3 distinct endings.
+
+## 2. Core Loop
+1. **Day:** Scavenge sticks, flint, berries, mushrooms; chop pines and mine iron ore; hunt wild boars with spear/axe/bow.
+2. **Dusk:** Build snap-grid shelter (`Floor`, `Wall`, `Doorway`, `Roof`), light `Campfire`, stack fuel logs, place `RawMeat` onto 3D grill slots (pull off when `CookedMeat` before it turns to `BurntMeat`).
+3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
+4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
+
+## 3. Complete 24-Item 3D Catalog (`ItemMeshShape` 1:1)
+| # | ID | Category | Key Stats / Use | 3D Silhouette |
+|---|---|---|---|---|
+| 1 | `WoodLog` | Resource | Fuel (+35s campfire), build material | Bark-textured split log with rings |
+| 2 | `StickBundle` | Resource | Basic tool handle & fuel (+15s) | 3 lashed twigs with cord |
+| 3 | `FlintStone` | Resource | Tool head, campfire spark | Faceted dark slate flint |
+| 4 | `IronOre` | Resource | Smelted into Iron Ingot | Rough rock embedded with metallic veins |
+| 5 | `IronIngot` | Resource | Advanced crafting & trap metal | Tapered beveled metallic bar |
+| 6 | `PlantFiber` | Resource | Cordage, bowstring, bandages | Braided green-tan grass sheaf |
+| 7 | `StoneAxe` | Tool/Weapon | +2.5x Tree damage, melee 18 dmg | Lashed wooden haft + wedge flint blade |
+| 8 | `StonePickaxe` | Tool/Weapon | +2.5x Ore/Rock damage, melee 15 dmg | Double-pointed stone head on haft |
+| 9 | `Torch` | Tool/Light | Repels Stalkers, +warmth, 120s burn | Charred handle + cloth wrap + glowing ember tip |
+| 10 | `HuntingBow` | Weapon | Ranged 32 dmg, uses `WoodArrow` | Curved recurve stave + taut string |
+| 11 | `WoodArrow` | Ammo | Stackable 30, fired by Bow | Shaft + fletching + flint arrowhead |
+| 12 | `CampfireKit` | Consumable/Deploy | Quick-places or sparks Campfire | Crossed kindling + stone ring kit |
+| 13 | `RawMeat` | Food | Boar drop; cook on Campfire grill | Marbled crimson raw cut with bone |
+| 14 | `CookedMeat` | Food | +35 MaxHP, +20 MaxStam (180s) | Seared golden-brown steak on bone |
+| 15 | `BurntMeat` | Food | +5 MaxHP, -5 Thirst (penalty overcook) | Charred black slab |
+| 16 | `WildBerry` | Food | +10 MaxHP, +25 MaxStam, +8 Thirst (120s) | Cluster of bright berries + leaf |
+| 17 | `GlowMushroom` | Food | +15 MaxHP, +30 MaxStam (150s), night glow | Cyan-capped stylized mushroom |
+| 18 | `MushroomSoup` | Food | +45 MaxHP, +40 MaxStam, +25 Thirst (240s) | Wooden bowl with steaming broth & spoon |
+| 19 | `WaterFlask` | Consumable | +45 Thirst, +10 Warmth cooldown | Corked leather/bamboo canteen |
+| 20 | `HerbBandage` | Consumable | Instant +35 HP heal | Rolled linen wrap + green herb leaf |
+| 21 | `BerrySeed` | Farming | Plant in `CropPlot` -> grows 3 WildBerries | Winged seed pod |
+| 22 | `AncientShard` | Relic | Required for Conduit Awakening ending | Floating glowing teal crystal prism |
+| 23 | `RadioBattery` | Relic | Required for Flare/Radio Rescue ending | Industrial yellow-steel power cell |
+| 24 | `CastawayJournal` | Narrative | Opens survivor lore knots | Leather-bound weathered notebook |
+
+## 4. Game Modes (`SurvivalModeConfigSO`)
+- **Survival (Default):** Hunger/Thirst/Warmth 1.0x drain, Blood Moon every 3 nights, Drop-and-Return death pouch at death site + Bed respawn.
+- **BloodMoonHardcore:** 1.35x drain, 1.4x enemy damage, Blood Moon every 2 nights, Permadeath (run reset on death).
+- **CozySandbox:** 0.0x thirst/warmth drain, no hostile night stalkers, 0.5x building material costs (min 1) or free creative building toggle.
+
+## 5. Controls
+- `WASD` Move | `Shift` Sprint | `Space` Jump | `Mouse` Look
+- `LMB` Use/Chop/Attack/Place Build | `RMB` Alt Action / Cancel Build
+- `E` Interact / Pickup / Cook / Harvest | `F` Quick-Eat / Drink
+- `1-8` or `Scroll` Hotbar | `Q` Drop Held 3D Item
+- `Tab` Inventory, Crafting & 3D Item Inspector | `B` Build Mode | `R` Rotate Build 90° | `Esc` Mode/Pause Menu

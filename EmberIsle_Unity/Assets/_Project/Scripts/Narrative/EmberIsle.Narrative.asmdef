@@ -1,0 +1,16 @@
+{
+  "name": "EmberIsle.Narrative",
+  "rootNamespace": "EmberIsle.Narrative",
+  "references": [
+    "EmberIsle.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,278 @@
+using UnityEngine;
+using EmberIsle.Core;
+
+namespace EmberIsle.Gameplay
+{
+    public sealed class CampfireStation : MonoBehaviour, IInteractable, IWarmthSource, IStationProvider
+    {
+        private struct GrillSlot
+        {
+            public ItemDataSO item;
+            public float elapsed;
+            public GameObject visual;
+            public Renderer[] renderers;
+        }
+
+        [Header("Campfire Tuning")]
+        [SerializeField] private float _fuelRemainingSeconds = 90f;
+        [SerializeField] private float _warmthRadius = 8.5f;
+        [SerializeField] private float _warmthBonus = 18f;
+
+        [Header("Visual Links")]
+        [SerializeField] private Light _fireLight;
+        [SerializeField] private ParticleSystem _flameParticles;
+        [SerializeField] private Transform[] _grillAnchors;
+
+        private readonly GrillSlot[] _slots = new GrillSlot[3];
+        private ISfxService _sfx;
+        private float _sizzleTimer;
+
+        public CraftingStationType StationType => _fuelRemainingSeconds > 0f ? CraftingStationType.Campfire : CraftingStationType.Hand;
+        public bool IsWarmthActive => _fuelRemainingSeconds > 0f;
+        public float WarmthRadius => _warmthRadius;
+        public float WarmthBonus => _warmthBonus;
+        public bool RepelsShadowStalkers => _fuelRemainingSeconds > 0f;
+        public Vector3 Position => transform.position;
+
+        public void Configure(Light fireLight, ParticleSystem flameParticles, Transform[] grillAnchors, float initialFuel = 90f)
+        {
+            _fireLight = fireLight;
+            _flameParticles = flameParticles;
+            _grillAnchors = grillAnchors;
+            _fuelRemainingSeconds = initialFuel;
+        }
+
+        private void Awake()
+        {
+            _sfx = FindFirstObjectByType<AudioManager>();
+            UpdateFireVisuals();
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            bool wasLit = IsWarmthActive;
+
+            if (_fuelRemainingSeconds > 0f)
+            {
+                _fuelRemainingSeconds = Mathf.Max(0f, _fuelRemainingSeconds - dt);
+                if (_fireLight != null)
+                {
+                    _fireLight.intensity = 3.6f + Mathf.PerlinNoise(Time.time * 8f, 1.7f) * 1.1f;
+                }
+
+                bool anyCooking = TickGrillSlots(dt);
+                if (anyCooking)
+                {
+                    _sizzleTimer += dt;
+                    if (_sizzleTimer >= 1.8f)
+                    {
+                        _sizzleTimer = 0f;
+                        _sfx?.PlaySfx(SfxKind.MeatSizzle, transform.position, 0.45f);
+                    }
+                }
+            }
+
+            if (wasLit != IsWarmthActive)
+            {
+                UpdateFireVisuals();
+            }
+        }
+
+        private bool TickGrillSlots(float dt)
+        {
+            bool anyCooking = false;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                ItemDataSO item = _slots[i].item;
+                if (item == null) continue;
+
+                anyCooking = true;
+                _slots[i].elapsed += dt;
+
+                if (item.isCookable && item.cookedOutput != null)
+                {
+                    float progress = Mathf.Clamp01(_slots[i].elapsed / Mathf.Max(1f, item.cookSeconds));
+                    TintSlotVisual(i, Color.Lerp(Color.white, new Color(0.95f, 0.68f, 0.4f), progress));
+
+                    if (_slots[i].elapsed >= item.cookSeconds)
+                    {
+                        ReplaceSlotItem(i, item.cookedOutput);
+                        _sfx?.PlaySfx(SfxKind.CookComplete, transform.position, 0.75f);
+                    }
+                }
+                else if (item.burntOutput != null && item.burnAfterCookSeconds > 0f)
+                {
+                    float progress = Mathf.Clamp01(_slots[i].elapsed / item.burnAfterCookSeconds);
+                    TintSlotVisual(i, Color.Lerp(Color.white, new Color(0.32f, 0.28f, 0.25f), progress));
+
+                    if (_slots[i].elapsed >= item.burnAfterCookSeconds)
+                    {
+                        ReplaceSlotItem(i, item.burntOutput);
+                    }
+                }
+            }
+            return anyCooking;
+        }
+
+        public string GetPromptLabel(IItemCollector collector)
+        {
+            ItemDataSO held = collector?.ActiveHeldItem;
+            if (held != null && held.isCampfireFuel)
+                return $"Add {held.displayName} (+{held.fuelBurnSeconds:0}s fuel)";
+            if (held != null && held.isCookable && HasFreeGrillSlot())
+                return $"Grill {held.displayName} on Fire";
+            if (HasCookedOrAnyFoodSlot())
+                return "Collect Cooked Food";
+            return IsWarmthActive ? "Campfire (Burning)" : "Campfire (Unlit — Hold Wood/Stick)";
+        }
+
+        public string GetPromptSubLabel(IItemCollector collector)
+        {
+            return IsWarmthActive ? $"Fuel: {_fuelRemainingSeconds:0}s | Grill: {CountOccupiedSlots()}/3" : "Needs Wood or Stick Bundle";
+        }
+
+        public bool CanInteract(IItemCollector collector)
+        {
+            if (collector == null) return false;
+            ItemDataSO held = collector.ActiveHeldItem;
+            if (held != null && held.isCampfireFuel) return true;
+            if (IsWarmthActive && held != null && held.isCookable && HasFreeGrillSlot()) return true;
+            return CountOccupiedSlots() > 0;
+        }
+
+        public void Interact(IItemCollector collector)
+        {
+            if (collector == null) return;
+            ItemDataSO held = collector.ActiveHeldItem;
+
+            if (held != null && held.isCampfireFuel && collector.TryConsumeActiveItem(1))
+            {
+                _fuelRemainingSeconds += held.fuelBurnSeconds;
+                _sfx?.PlaySfx(SfxKind.FireCrackle, transform.position, 0.8f);
+                UpdateFireVisuals();
+                return;
+            }
+
+            if (IsWarmthActive && held != null && held.isCookable && HasFreeGrillSlot() && collector.TryConsumeActiveItem(1))
+            {
+                PlaceInFreeSlot(held);
+                _sfx?.PlaySfx(SfxKind.MeatSizzle, transform.position, 0.7f);
+                return;
+            }
+
+            // Otherwise collect cooked (preferred) or first occupied grill slot
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (_slots[i].item != null && !_slots[i].item.isCookable)
+                {
+                    CollectSlot(i, collector);
+                    return;
+                }
+            }
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (_slots[i].item != null)
+                {
+                    CollectSlot(i, collector);
+                    return;
+                }
+            }
+        }
+
+        private bool HasFreeGrillSlot()
+        {
+            for (int i = 0; i < _slots.Length; i++)
+                if (_slots[i].item == null) return true;
+            return false;
+        }
+
+        private bool HasCookedOrAnyFoodSlot() => CountOccupiedSlots() > 0;
+
+        private int CountOccupiedSlots()
+        {
+            int count = 0;
+            for (int i = 0; i < _slots.Length; i++)
+                if (_slots[i].item != null) count++;
+            return count;
+        }
+
+        private void PlaceInFreeSlot(ItemDataSO item)
+        {
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (_slots[i].item == null)
+                {
+                    ReplaceSlotItem(i, item);
+                    return;
+                }
+            }
+        }
+
+        private void CollectSlot(int index, IItemCollector collector)
+        {
+            ItemDataSO item = _slots[index].item;
+            if (item == null) return;
+            if (collector.TryAddItem(item, 1))
+            {
+                ClearSlotVisual(index);
+                _slots[index] = default;
+            }
+        }
+
+        private void ReplaceSlotItem(int index, ItemDataSO newItem)
+        {
+            ClearSlotVisual(index);
+            _slots[index].item = newItem;
+            _slots[index].elapsed = 0f;
+
+            if (newItem != null && newItem.worldPrefab != null && _grillAnchors != null && index < _grillAnchors.Length)
+            {
+                GameObject vis = Instantiate(newItem.worldPrefab, _grillAnchors[index], false);
+                vis.transform.localPosition = Vector3.zero;
+                vis.transform.localScale = Vector3.one * 0.7f;
+                DestroyImmediateOrDisablePhysics(vis);
+                _slots[index].visual = vis;
+                _slots[index].renderers = vis.GetComponentsInChildren<Renderer>();
+            }
+        }
+
+        private void ClearSlotVisual(int index)
+        {
+            if (_slots[index].visual != null)
+            {
+                Destroy(_slots[index].visual);
+                _slots[index].visual = null;
+                _slots[index].renderers = null;
+            }
+        }
+
+        private void TintSlotVisual(int index, Color tint)
+        {
+            Renderer[] rends = _slots[index].renderers;
+            if (rends == null) return;
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] != null) rends[i].material.color = tint;
+            }
+        }
+
+        private static void DestroyImmediateOrDisablePhysics(GameObject vis)
+        {
+            foreach (Collider col in vis.GetComponentsInChildren<Collider>()) col.enabled = false;
+            foreach (Rigidbody rb in vis.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
+            foreach (WorldItemPickup pick in vis.GetComponentsInChildren<WorldItemPickup>()) Destroy(pick);
+        }
+
+        private void UpdateFireVisuals()
+        {
+            bool lit = IsWarmthActive;
+            if (_fireLight != null) _fireLight.enabled = lit;
+            if (_flameParticles != null)
+            {
+                if (lit && !_flameParticles.isPlaying) _flameParticles.Play();
+                else if (!lit && _flameParticles.isPlaying) _flameParticles.Stop();
+            }
+        }
+    }
+}

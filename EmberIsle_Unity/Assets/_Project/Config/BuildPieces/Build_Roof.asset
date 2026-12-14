@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83ed01aa5a3987942b85303a03769bdc, type: 3}
+  m_Name: Build_Roof
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.BuildPieceDataSO
+  pieceId: Roof
+  displayName: Wood Roof
+  pieceType: 3
+  snapToGrid: 1
+  gridSize: {x: 3, y: 2.5, z: 3}
+  placementYOffset: 2.45
+  providesShelter: 1
+  maxHealth: 120
+  cost:
+  - item: {fileID: 11400000, guid: 5cb2222807505784a9baa0feb8567c9a, type: 2}
+    count: 2
+  placedPrefab: {fileID: 8774935100680688984, guid: 05387c13e01c6844c8c5571081acb049, type: 3}
+  previewMesh: {fileID: 4300000, guid: 880c70fe94cffda4cb90c87e2a0c4b1a, type: 2}

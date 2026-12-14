@@ -1,0 +1,24 @@
+{
+  "name": "EmberIsle.Editor",
+  "rootNamespace": "EmberIsle.Editor",
+  "references": [
+    "EmberIsle.Core",
+    "EmberIsle.Gameplay",
+    "EmberIsle.UI",
+    "EmberIsle.Narrative",
+    "Unity.Cinemachine",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

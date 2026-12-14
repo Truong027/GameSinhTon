@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_HuntingBow
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: HuntingBow
+  displayName: Hunting Bow
+  description: Silent ranged bow. Fires Wood Arrows.
+  category: 2
+  meshShape: 9
+  accentColor: {r: 0.7, g: 0.5, b: 0.28, a: 1}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 90
+  attackDamage: 32
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.65
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 1
+  ammoItem: {fileID: 11400000, guid: c2665a13bfd9f524baf0d69367b38b73, type: 2}
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 73566247a490999459d53d1ade4e0b5e, type: 2}
+  worldPrefab: {fileID: 8618044964872121114, guid: 0968daf53bb5d26409ea344bc9ccca08, type: 3}
+  viewmodelPrefab: {fileID: 1000766137263475461, guid: e302b4af28910334a8eea9ed9f64974b, type: 3}

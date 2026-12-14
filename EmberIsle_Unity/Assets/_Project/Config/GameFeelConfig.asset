@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e94f9fbd99c79db40ace78f31cfa226f, type: 3}
+  m_Name: GameFeelConfig
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.GameFeelConfigSO
+  walkSpeed: 5.6
+  sprintSpeed: 9
+  jumpHeight: 1.45
+  gravity: -22
+  coyoteTime: 0.14
+  jumpBufferTime: 0.14
+  accelerationCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  accelDuration: 0.14
+  decelDuration: 0.1
+  lookSensitivity: 0.14
+  headBobFrequency: 9.5
+  headBobAmplitude: 0.045
+  viewmodelSwayAmount: 0.025
+  viewmodelSwingDuration: 0.26
+  sfxPitchVariance: 0.1
+  hitImpulseStrength: 0.25
+  damageImpulseStrength: 0.45

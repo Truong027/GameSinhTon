@@ -1,0 +1,11 @@
+name: EmberIsle
+engine: unity
+engine_version: 6000.6.8f1
+render_pipeline: URP 17.6.0
+code_root: EmberIsle_Unity/Assets/_Project
+scene_main: EmberIsle_Unity/Assets/_Project/Scenes/EmberIsle_Main.unity
+narrative_entry: EmberIsle_Unity/Assets/_Project/Narrative/emberisle_story.ink
+modes:
+  - Survival
+  - BloodMoonHardcore
+  - CozySandbox

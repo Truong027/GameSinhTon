@@ -1,0 +1,19 @@
+{
+  "name": "EmberIsle.UI",
+  "rootNamespace": "EmberIsle.UI",
+  "references": [
+    "EmberIsle.Core",
+    "EmberIsle.Gameplay",
+    "EmberIsle.Narrative",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

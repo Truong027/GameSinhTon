@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_BurntMeat
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: BurntMeat
+  displayName: Burnt Meat
+  description: Overcooked charred meat. Barely edible.
+  category: 4
+  meshShape: 14
+  accentColor: {r: 0.2, g: 0.18, b: 0.18, a: 1}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFood: 1
+  nutritionBonusHp: 5
+  nutritionBonusStamina: 5
+  nutritionDurationSeconds: 60
+  instantHpRestore: 0
+  instantThirstRestore: -5
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 8c397e1b611afe249b3892ddb433fb4a, type: 2}
+  worldPrefab: {fileID: 2937502151002554297, guid: e2824b8995bf5d9458fdb6ec2968df6c, type: 3}
+  viewmodelPrefab: {fileID: 7149123796417432037, guid: 8c014a3c9e91e584782663acb39c3393, type: 3}
