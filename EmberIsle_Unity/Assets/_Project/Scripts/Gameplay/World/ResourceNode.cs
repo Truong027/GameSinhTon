@@ -16,14 +16,19 @@ namespace EmberIsle.Gameplay
 
         private float _hp;
         private float _hitShakeTimer;
+        private bool _isFalling;
+        private float _fallTimer;
+        private Vector3 _fallAxis = Vector3.right;
         private float _respawnTimer;
         private Vector3 _baseScale;
         private Quaternion _baseRotation;
         private Collider[] _colliders;
         private Renderer[] _renderers;
         private ISfxService _sfx;
+        private ImpactVfxManager _vfx;
+        private WindSwayAnimation _sway;
 
-        public bool IsAlive => _hp > 0f;
+        public bool IsAlive => _hp > 0f && !_isFalling;
 
         public void Configure(
             ResourceNodeKind kind,
@@ -51,22 +56,42 @@ namespace EmberIsle.Gameplay
             _colliders = GetComponentsInChildren<Collider>(true);
             _renderers = GetComponentsInChildren<Renderer>(true);
             _sfx = FindFirstObjectByType<AudioManager>();
+            _vfx = FindFirstObjectByType<ImpactVfxManager>();
+            _sway = GetComponent<WindSwayAnimation>();
         }
 
         private void Update()
         {
-            if (_hitShakeTimer > 0f)
+            if (_hitShakeTimer > 0f && !_isFalling)
             {
                 _hitShakeTimer -= Time.deltaTime;
-                float s = Mathf.Sin(_hitShakeTimer * 48f) * 0.06f * _hitShakeTimer;
+                float s = Mathf.Sin(_hitShakeTimer * 52f) * 0.045f * _hitShakeTimer;
+                float tilt = Mathf.Sin(_hitShakeTimer * 44f) * 3.5f * _hitShakeTimer;
                 transform.localScale = _baseScale * (1f + s);
+                transform.rotation = _baseRotation * Quaternion.Euler(tilt, 0f, -tilt * 0.6f);
                 if (_hitShakeTimer <= 0f)
                 {
                     transform.localScale = _baseScale;
+                    transform.rotation = _baseRotation;
                 }
             }
 
-            if (!IsAlive)
+            if (_isFalling)
+            {
+                _fallTimer += Time.deltaTime;
+                float t = Mathf.Clamp01(_fallTimer / 1.05f);
+                float ease = t * t * t;
+                transform.rotation = _baseRotation * Quaternion.AngleAxis(ease * 86f, _fallAxis);
+                if (t >= 1f)
+                {
+                    _isFalling = false;
+                    _vfx?.PlayImpact(ImpactVfxKind.TreeFallDust, transform.position + _fallAxis * 2f, Vector3.up);
+                    FinishDepleteAndSpawnDrops();
+                }
+                return;
+            }
+
+            if (_hp <= 0f)
             {
                 _respawnTimer -= Time.deltaTime;
                 if (_respawnTimer <= 0f)
@@ -90,7 +115,11 @@ namespace EmberIsle.Gameplay
             }
 
             _hp -= amount * mult;
-            _hitShakeTimer = 0.2f;
+            _hitShakeTimer = 0.22f;
+
+            ImpactVfxKind vfxKind = _nodeKind == ResourceNodeKind.PineTree ? ImpactVfxKind.WoodChips
+                : (_nodeKind == ResourceNodeKind.BerryBush || _nodeKind == ResourceNodeKind.MushroomCluster ? ImpactVfxKind.FoliageBurst : ImpactVfxKind.StoneSparks);
+            _vfx?.PlayImpact(vfxKind, hitPoint, hitNormal);
 
             SfxKind sound = _nodeKind == ResourceNodeKind.PineTree ? SfxKind.WoodChop
                 : (_nodeKind == ResourceNodeKind.BerryBush || _nodeKind == ResourceNodeKind.MushroomCluster ? SfxKind.BushRustle : SfxKind.RockHit);
@@ -98,11 +127,24 @@ namespace EmberIsle.Gameplay
 
             if (_hp <= 0f)
             {
-                DepleteAndSpawnDrops();
+                if (_nodeKind == ResourceNodeKind.PineTree)
+                {
+                    _isFalling = true;
+                    _fallTimer = 0f;
+                    _sway?.SetPaused(true);
+                    Vector3 pushDir = transform.position - hitPoint;
+                    pushDir.y = 0f;
+                    _fallAxis = pushDir.sqrMagnitude > 0.001f ? Vector3.Cross(Vector3.up, pushDir.normalized) : Vector3.right;
+                    for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = false;
+                }
+                else
+                {
+                    FinishDepleteAndSpawnDrops();
+                }
             }
         }
 
-        private void DepleteAndSpawnDrops()
+        private void FinishDepleteAndSpawnDrops()
         {
             SpawnPickups(_primaryDrop, _dropCount);
             SpawnPickups(_secondaryDrop, _secondaryCount);
@@ -115,6 +157,8 @@ namespace EmberIsle.Gameplay
         private void RespawnNode()
         {
             _hp = _maxHp;
+            _isFalling = false;
+            _sway?.SetPaused(false);
             transform.rotation = _baseRotation;
             transform.localScale = _baseScale;
             for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = true;
@@ -127,7 +171,7 @@ namespace EmberIsle.Gameplay
 
             for (int i = 0; i < count; i++)
             {
-                Vector3 offset = new Vector3(Random.Range(-0.7f, 0.7f), 0.75f, Random.Range(-0.7f, 0.7f));
+                Vector3 offset = new Vector3(Random.Range(-0.8f, 0.8f), 0.85f, Random.Range(-0.8f, 0.8f));
                 GameObject go = Instantiate(item.worldPrefab, transform.position + offset, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
                 WorldItemPickup pickup = go.GetComponent<WorldItemPickup>();
                 if (pickup != null) pickup.Initialize(item, 1);
@@ -156,6 +200,7 @@ namespace EmberIsle.Gameplay
         {
             if (!CanInteract(collector)) return;
             _sfx?.PlaySfx(SfxKind.BushRustle, transform.position, 0.8f);
+            _vfx?.PlayImpact(ImpactVfxKind.FoliageBurst, transform.position + Vector3.up * 0.6f, Vector3.up);
             if (_primaryDrop != null) collector.TryAddItem(_primaryDrop, _dropCount);
             if (_secondaryDrop != null) collector.TryAddItem(_secondaryDrop, _secondaryCount);
 

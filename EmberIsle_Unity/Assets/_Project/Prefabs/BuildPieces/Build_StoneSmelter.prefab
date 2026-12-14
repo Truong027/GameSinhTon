@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2291503836202500185}
   - component: {fileID: 5067883695408910814}
   - component: {fileID: 3754303326415675753}
-  - component: {fileID: 1535459984155424430}
+  - component: {fileID: 2960638206475474187}
   m_Layer: 0
   m_Name: Build_StoneSmelter
   m_TagString: Untagged
@@ -114,7 +114,7 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 21d8ce6fa699db8469b7e7ac850742ac, type: 2}
---- !u!114 &1535459984155424430
+--- !u!114 &2960638206475474187
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

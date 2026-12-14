@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6822150008354011519}
   - component: {fileID: 3124810466905361005}
   - component: {fileID: 8746528702437515857}
-  - component: {fileID: 4712406912214351165}
+  - component: {fileID: 6115645826082573253}
   m_Layer: 0
   m_Name: Build_SpikeTrap
   m_TagString: Untagged
@@ -113,7 +113,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.6, y: 0.9, z: 1.6}
   m_Center: {x: 0, y: 0.45, z: 0}
---- !u!114 &4712406912214351165
+--- !u!114 &6115645826082573253
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

@@ -1,8 +1,9 @@
 # design.md — EMBERISLE Game Design Document
 
-## 1. High Concept & Mashup Seam
-**EMBERISLE** is a Low-Poly Stylized 3D First-Person Survival game set on a mysterious island blending:
-- **Tactile 3D Items & Diegetic Cooking (*The Forest* / *Green Hell*):** Every single item is a bespoke 3D mesh in the world, in your hand, on the campfire grill, and inside the live 3D inspection preview.
+## 1. High Concept & Realistic PBR Art Direction
+**EMBERISLE** is a **Realistic Indie PBR 3D** First-Person Survival game (*The Forest* / *Green Hell* / *Stranded Deep* aesthetic) set on a mysterious island blending:
+- **Realistic Tactile 3D Items & Diegetic Cooking:** Every single item is a sculpted, smooth-shaded, UV-mapped multi-material PBR 3D mesh (real wood grain, leather wraps, forged steel, fractured flint, marbled meat) in the world, gripped by animated **first-person arms/hands**, on the campfire grill, and inside the live 3D inspection preview.
+- **Expressive Articulated Motion & VFX:** 3-phase melee/chop strike animations, articulated creature rigs (`WildBoar` & `ShadowStalker` with independent legs, head, and torso strides), tree wind-sway & physics-arc felling, pooled wood-chip/spark/dust impact bursts, physical `Skybox/Procedural`, and ACES Filmic URP post-processing.
 - **3-Slot Nutrition & Rested Shelter (*Valheim*):** Food raises Max HP and Max Stamina ceilings across 3 unique slots; enclosed bases with a fire grant the `Rested` buff.
 - **Fire-Against-Darkness & Blood Moon (*Don't Starve*):** Night spawns Shadow Stalkers that recoil from firelight; every 3rd night triggers a crimson Blood Moon siege.
 - **Branching Island Mystery (`inkle/ink`):** Castaway journals and an Ancient Conduit shrine lead to 3 distinct endings.

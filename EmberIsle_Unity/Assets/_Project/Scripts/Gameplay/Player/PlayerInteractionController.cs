@@ -9,7 +9,7 @@ namespace EmberIsle.Gameplay
         [SerializeField] private InteractionPromptEventChannelSO _promptChannel;
         [SerializeField] private float _maxInteractDistance = 3.8f;
 
-        private static readonly int HighlightId = Shader.PropertyToID("_HighlightIntensity");
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private PlayerInputReader _input;
         private IItemCollector _collector;
@@ -90,7 +90,7 @@ namespace EmberIsle.Gameplay
             if (_lastHighlightedRenderer != null)
             {
                 _lastHighlightedRenderer.GetPropertyBlock(_mpb);
-                _mpb.SetFloat(HighlightId, 0.75f);
+                _mpb.SetColor(EmissionColorId, new Color(0.22f, 0.16f, 0.08f, 1f));
                 _lastHighlightedRenderer.SetPropertyBlock(_mpb);
             }
         }
@@ -100,7 +100,7 @@ namespace EmberIsle.Gameplay
             if (_lastHighlightedRenderer != null)
             {
                 _lastHighlightedRenderer.GetPropertyBlock(_mpb);
-                _mpb.SetFloat(HighlightId, 0f);
+                _mpb.SetColor(EmissionColorId, Color.black);
                 _lastHighlightedRenderer.SetPropertyBlock(_mpb);
                 _lastHighlightedRenderer = null;
             }

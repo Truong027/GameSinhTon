@@ -21,13 +21,19 @@ namespace EmberIsle.Gameplay
         private float _hp;
         private float _attackCooldown;
         private float _hitFlashTimer;
+        private float _currentMoveSpeed;
         private Vector3 _wanderCenter;
         private Vector3 _wanderTarget;
         private float _wanderTimer;
         private PlayerSurvivalController _player;
         private DayNightController _dayNight;
         private ISfxService _sfx;
+        private ImpactVfxManager _vfx;
+        private ProceduralCreatureAnimator _animator;
         private Renderer[] _renderers;
+        private MaterialPropertyBlock _mpb;
+
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         public bool IsAlive => _hp > 0f;
         public CreatureArchetype Archetype => _archetype;
@@ -50,7 +56,10 @@ namespace EmberIsle.Gameplay
             _player = FindFirstObjectByType<PlayerSurvivalController>();
             _dayNight = FindFirstObjectByType<DayNightController>();
             _sfx = FindFirstObjectByType<AudioManager>();
+            _vfx = FindFirstObjectByType<ImpactVfxManager>();
+            _animator = GetComponent<ProceduralCreatureAnimator>();
             _renderers = GetComponentsInChildren<Renderer>();
+            _mpb = new MaterialPropertyBlock();
         }
 
         private void Update()
@@ -59,16 +68,16 @@ namespace EmberIsle.Gameplay
 
             float dt = Time.deltaTime;
             _attackCooldown = Mathf.Max(0f, _attackCooldown - dt);
+            _currentMoveSpeed = 0f;
 
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
-                if (_hitFlashTimer <= 0f) SetTint(Color.white);
+                if (_hitFlashTimer <= 0f) SetEmissionFlash(Color.black);
             }
 
             if (_archetype == CreatureArchetype.ShadowStalker && _dayNight != null && !_dayNight.IsNight)
             {
-                // Dissolve / vanish when dawn breaks
                 Destroy(gameObject);
                 return;
             }
@@ -79,7 +88,6 @@ namespace EmberIsle.Gameplay
 
             if (_archetype == CreatureArchetype.ShadowStalker)
             {
-                // Fire-repels-stalker invariant (held torch or campfire)
                 bool bloodMoon = _dayNight != null && _dayNight.IsBloodMoon;
                 bool repelledByTorch = !bloodMoon && _player.IsHoldingRepellingTorch && dist < 8.5f;
                 Vector3 fireRepelPos = FindNearestRepellingFire(out bool nearFire);
@@ -87,43 +95,52 @@ namespace EmberIsle.Gameplay
                 if (nearFire && !bloodMoon)
                 {
                     MoveAwayFrom(fireRepelPos, dt, _moveSpeed * 1.15f);
-                    return;
                 }
-                if (repelledByTorch)
+                else if (repelledByTorch)
                 {
                     MoveAwayFrom(_player.transform.position, dt, _moveSpeed * 1.1f);
-                    return;
                 }
-
-                if (dist < 28f)
+                else if (dist < 28f)
                 {
                     MoveTowards(_player.transform.position, dt, _moveSpeed * (bloodMoon ? 1.25f : 1f));
-                    if (dist <= 2.1f && _attackCooldown <= 0f)
+                    if (dist <= 2.2f && _attackCooldown <= 0f)
                     {
                         _attackCooldown = 1.35f;
+                        _animator?.TriggerAttackLunge();
                         _sfx?.PlaySfx(SfxKind.StalkerHiss, transform.position, 0.8f);
                         _player.ReceiveEnemyDamage(_attackDamage * (bloodMoon ? 1.35f : 1f));
                     }
-                    return;
+                }
+                else
+                {
+                    Wander(dt);
                 }
             }
             else
             {
-                // Wild Boar: wanders peacefully, charges if player gets very close
-                if (dist < 7.5f)
+                if (dist < 8.0f)
                 {
-                    MoveTowards(_player.transform.position, dt, _moveSpeed * 1.1f);
-                    if (dist <= 2.0f && _attackCooldown <= 0f)
+                    MoveTowards(_player.transform.position, dt, _moveSpeed * 1.12f);
+                    if (dist <= 2.1f && _attackCooldown <= 0f)
                     {
                         _attackCooldown = 1.6f;
+                        _animator?.TriggerAttackLunge();
                         _sfx?.PlaySfx(SfxKind.BoarGrunt, transform.position, 0.7f);
                         _player.ReceiveEnemyDamage(_attackDamage);
                     }
-                    return;
+                }
+                else
+                {
+                    Wander(dt);
                 }
             }
 
-            // Gentle wandering
+            SnapToGround(dt);
+            _animator?.SetMoveSpeed(_currentMoveSpeed);
+        }
+
+        private void Wander(float dt)
+        {
             _wanderTimer -= dt;
             if (_wanderTimer <= 0f || Vector3.Distance(transform.position, _wanderTarget) < 1.2f)
             {
@@ -132,6 +149,20 @@ namespace EmberIsle.Gameplay
                 _wanderTarget = _wanderCenter + new Vector3(rnd.x, 0f, rnd.y);
             }
             MoveTowards(_wanderTarget, dt, _moveSpeed * 0.55f);
+        }
+
+        private void SnapToGround(float dt)
+        {
+            Vector3 probe = transform.position + Vector3.up * 3.0f;
+            if (Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 9.0f))
+            {
+                if (hit.collider.GetComponentInParent<NightCreatureAI>() == null)
+                {
+                    Vector3 pos = transform.position;
+                    pos.y = Mathf.Lerp(pos.y, hit.point.y, dt * 14f);
+                    transform.position = pos;
+                }
+            }
         }
 
         private Vector3 FindNearestRepellingFire(out bool found)
@@ -157,8 +188,9 @@ namespace EmberIsle.Gameplay
         {
             Vector3 dir = target - transform.position;
             dir.y = 0f;
-            if (dir.sqrMagnitude < 0.01f) return;
+            if (dir.sqrMagnitude < 0.04f) return;
             dir.Normalize();
+            _currentMoveSpeed = speed;
             transform.position += dir * (speed * dt);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 8f);
         }
@@ -169,6 +201,7 @@ namespace EmberIsle.Gameplay
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
             dir.Normalize();
+            _currentMoveSpeed = speed;
             transform.position += dir * (speed * dt);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 8f);
         }
@@ -178,7 +211,9 @@ namespace EmberIsle.Gameplay
             if (!IsAlive) return;
             _hp -= amount;
             _hitFlashTimer = 0.14f;
-            SetTint(new Color(1f, 0.35f, 0.35f));
+            SetEmissionFlash(new Color(0.75f, 0.15f, 0.12f));
+            _animator?.TriggerHitStagger();
+            _vfx?.PlayImpact(ImpactVfxKind.HitBlood, hitPoint, hitNormal);
 
             _sfx?.PlaySfx(_archetype == CreatureArchetype.WildBoar ? SfxKind.BoarGrunt : SfxKind.StalkerHiss, hitPoint, 0.85f);
 
@@ -198,12 +233,17 @@ namespace EmberIsle.Gameplay
             }
         }
 
-        private void SetTint(Color color)
+        private void SetEmissionFlash(Color color)
         {
-            if (_renderers == null) return;
+            if (_renderers == null || _mpb == null) return;
             for (int i = 0; i < _renderers.Length; i++)
             {
-                if (_renderers[i] != null) _renderers[i].material.color = color;
+                if (_renderers[i] != null)
+                {
+                    _renderers[i].GetPropertyBlock(_mpb);
+                    _mpb.SetColor(EmissionColorId, color);
+                    _renderers[i].SetPropertyBlock(_mpb);
+                }
             }
         }
     }

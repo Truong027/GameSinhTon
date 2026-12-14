@@ -4,8 +4,9 @@
 ```text
 Assets/_Project/
 ├── Art/
-│   ├── Materials/           # Stylized vertex-lit, water, preview, ghost materials
-│   └── Meshes/              # Generated .asset low-poly meshes (24 items, 11 build pieces, 5 nodes, 2 creatures, island)
+│   ├── Materials/           # URP Lit PBR multi-material sets, Triplanar Terrain, Realistic Water, Skybox
+│   ├── Meshes/              # Smooth UV-mapped multi-submesh .asset meshes (24 items, 11 build pieces, 5 nodes, articulated creature parts, FP arms, island terrain)
+│   └── Textures/PBR/        # 18 seamless 512x512 Albedo + Normal + Metallic/Smoothness triplets (54 PNGs)
 ├── Config/
 │   ├── Modes/               # SurvivalModeConfigSO (Survival, BloodMoonHardcore, CozySandbox)
 │   ├── Items/               # 24 ItemDataSO assets
