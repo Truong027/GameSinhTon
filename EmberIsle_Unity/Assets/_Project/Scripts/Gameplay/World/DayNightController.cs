@@ -138,8 +138,8 @@ namespace EmberIsle.Gameplay
                 Color moonColor = Color.Lerp(new Color(0.42f, 0.58f, 0.92f), new Color(0.90f, 0.24f, 0.22f), bloodMoonFactor);
                 _sunLight.color = Color.Lerp(moonColor, dayColor, dayFactor);
 
-                float dayIntensity = Mathf.Lerp(0.45f, 1.55f, noonFactor);
-                float nightIntensity = Mathf.Lerp(0.32f, 0.58f, bloodMoonFactor);
+                float dayIntensity = Mathf.Lerp(0.45f, 1.50f, noonFactor);
+                float nightIntensity = Mathf.Lerp(0.20f, 0.52f, bloodMoonFactor);
                 float horizonDip = Mathf.SmoothStep(0f, 1f, Mathf.Abs(dayFactor - 0.35f) * 2.8f);
                 float weatherDim = _weather != null ? _weather.LightDimMultiplier : 1f;
                 _sunLight.intensity = Mathf.Lerp(nightIntensity, dayIntensity, dayFactor) * Mathf.Lerp(0.35f, 1f, horizonDip) * weatherDim;
@@ -149,36 +149,36 @@ namespace EmberIsle.Gameplay
             {
                 RenderSettings.skybox = _skyboxMaterial;
                 Color daySky = Color.Lerp(new Color(0.78f, 0.52f, 0.42f), new Color(0.44f, 0.65f, 0.88f), noonFactor);
-                Color nightSky = Color.Lerp(new Color(0.08f, 0.14f, 0.28f), new Color(0.38f, 0.08f, 0.08f), bloodMoonFactor);
+                Color nightSky = Color.Lerp(new Color(0.06f, 0.11f, 0.22f), new Color(0.38f, 0.08f, 0.08f), bloodMoonFactor);
                 Color skyTint = Color.Lerp(nightSky, daySky, dayFactor);
 
                 Color dayGround = Color.Lerp(new Color(0.22f, 0.17f, 0.14f), new Color(0.24f, 0.23f, 0.20f), noonFactor);
-                Color nightGround = Color.Lerp(new Color(0.03f, 0.04f, 0.08f), new Color(0.08f, 0.03f, 0.04f), bloodMoonFactor);
+                Color nightGround = Color.Lerp(new Color(0.022f, 0.030f, 0.060f), new Color(0.08f, 0.028f, 0.035f), bloodMoonFactor);
 
                 _skyboxMaterial.SetColor(SkyTintId, skyTint);
                 _skyboxMaterial.SetColor(GroundColorId, Color.Lerp(nightGround, dayGround, dayFactor));
                 _skyboxMaterial.SetFloat(AtmosphereId, Mathf.Lerp(0.85f, 1.65f, sunsetFactor * 0.85f + bloodMoonFactor * 0.65f));
-                _skyboxMaterial.SetFloat(ExposureId, Mathf.Lerp(Mathf.Lerp(0.42f, 0.72f, bloodMoonFactor), Mathf.Lerp(0.95f, 1.25f, noonFactor), dayFactor));
+                _skyboxMaterial.SetFloat(ExposureId, Mathf.Lerp(Mathf.Lerp(0.34f, 0.68f, bloodMoonFactor), Mathf.Lerp(0.92f, 1.18f, noonFactor), dayFactor));
             }
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            Color skyAmbDay = Color.Lerp(new Color(0.68f, 0.56f, 0.52f), new Color(0.56f, 0.70f, 0.86f), noonFactor);
-            Color skyAmbNight = Color.Lerp(new Color(0.11f, 0.16f, 0.28f), new Color(0.26f, 0.08f, 0.09f), bloodMoonFactor);
+            Color skyAmbDay = Color.Lerp(new Color(0.68f, 0.56f, 0.52f), new Color(0.54f, 0.68f, 0.82f), noonFactor);
+            Color skyAmbNight = Color.Lerp(new Color(0.065f, 0.105f, 0.19f), new Color(0.24f, 0.06f, 0.07f), bloodMoonFactor);
             RenderSettings.ambientSkyColor = Color.Lerp(skyAmbNight, skyAmbDay, dayFactor);
 
-            Color eqAmbDay = Color.Lerp(new Color(0.64f, 0.46f, 0.36f), new Color(0.46f, 0.52f, 0.54f), noonFactor);
-            Color eqAmbNight = Color.Lerp(new Color(0.07f, 0.10f, 0.18f), new Color(0.20f, 0.06f, 0.07f), bloodMoonFactor);
+            Color eqAmbDay = Color.Lerp(new Color(0.62f, 0.45f, 0.36f), new Color(0.42f, 0.48f, 0.50f), noonFactor);
+            Color eqAmbNight = Color.Lerp(new Color(0.04f, 0.065f, 0.12f), new Color(0.18f, 0.045f, 0.055f), bloodMoonFactor);
             RenderSettings.ambientEquatorColor = Color.Lerp(eqAmbNight, eqAmbDay, dayFactor);
 
-            Color grdAmbDay = new Color(0.22f, 0.21f, 0.18f);
-            Color grdAmbNight = Color.Lerp(new Color(0.04f, 0.05f, 0.08f), new Color(0.09f, 0.03f, 0.04f), bloodMoonFactor);
+            Color grdAmbDay = new Color(0.20f, 0.19f, 0.17f);
+            Color grdAmbNight = Color.Lerp(new Color(0.022f, 0.028f, 0.05f), new Color(0.08f, 0.025f, 0.03f), bloodMoonFactor);
             RenderSettings.ambientGroundColor = Color.Lerp(grdAmbNight, grdAmbDay, dayFactor);
 
-            Color dayFog = Color.Lerp(new Color(0.76f, 0.62f, 0.54f), new Color(0.60f, 0.74f, 0.84f), noonFactor);
-            Color nightFog = Color.Lerp(new Color(0.05f, 0.08f, 0.14f), new Color(0.22f, 0.05f, 0.07f), bloodMoonFactor);
+            Color dayFog = Color.Lerp(new Color(0.76f, 0.56f, 0.44f), new Color(0.58f, 0.69f, 0.76f), noonFactor);
+            Color nightFog = Color.Lerp(new Color(0.035f, 0.055f, 0.095f), new Color(0.22f, 0.045f, 0.065f), bloodMoonFactor);
             Color surfaceFogColor = Color.Lerp(nightFog, dayFog, dayFactor);
             float weatherFog = _weather != null ? _weather.FogDensityBonus : 0f;
-            float surfaceFogDensity = Mathf.Lerp(Mathf.Lerp(0.0056f, 0.0076f, bloodMoonFactor), Mathf.Lerp(0.0044f, 0.0028f, noonFactor), dayFactor) + weatherFog;
+            float surfaceFogDensity = Mathf.Lerp(Mathf.Lerp(0.0086f, 0.0115f, bloodMoonFactor), Mathf.Lerp(0.0068f, 0.0046f, noonFactor), dayFactor) + weatherFog;
 
             if (_fps != null && _fps.IsCameraUnderwater)
             {

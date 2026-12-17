@@ -1,30 +1,58 @@
+using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using EmberIsle.Core;
-using EmberIsle.Gameplay;
 
 namespace EmberIsle.UI
 {
     public sealed class BuildModeHud : MonoBehaviour
     {
+        [Header("Event Channels (Pure SO)")]
+        [SerializeField] private BuildModeStateEventChannelSO _buildStateEvent;
+        [SerializeField] private InventorySnapshotEventChannelSO _inventorySnapshotEvent;
+        [SerializeField] private IntEventChannelSO _selectPieceEvent;
+
+        [Header("UI References")]
         [SerializeField] private GameObject _root;
         [SerializeField] private Button[] _pieceButtons;
         [SerializeField] private Text[] _pieceLabels;
         [SerializeField] private Text _selectedCostText;
 
-        private BaseBuildingController _building;
+        private BuildModeStateSnapshot _latestBuildState;
+        private InventorySnapshot _latestInventory;
+        private readonly StringBuilder _sb = new StringBuilder(160);
 
-        public void Configure(GameObject root, Button[] pieceButtons, Text[] pieceLabels, Text selectedCostText)
+        private static readonly Color SelectedBg = new Color(0.96f, 0.58f, 0.14f, 0.88f);
+        private static readonly Color IdleBg = new Color(0.09f, 0.13f, 0.20f, 0.86f);
+
+        public void Configure(
+            BuildModeStateEventChannelSO buildStateEvent,
+            InventorySnapshotEventChannelSO inventorySnapshotEvent,
+            IntEventChannelSO selectPieceEvent,
+            GameObject root,
+            Button[] pieceButtons,
+            Text[] pieceLabels,
+            Text selectedCostText)
         {
+            _buildStateEvent = buildStateEvent;
+            _inventorySnapshotEvent = inventorySnapshotEvent;
+            _selectPieceEvent = selectPieceEvent;
             _root = root;
             _pieceButtons = pieceButtons;
             _pieceLabels = pieceLabels;
             _selectedCostText = selectedCostText;
         }
 
-        private void Awake()
+        private void OnEnable()
         {
-            _building = FindAnyObjectByType<BaseBuildingController>();
+            if (_buildStateEvent != null) _buildStateEvent.Raised += HandleBuildState;
+            if (_inventorySnapshotEvent != null) _inventorySnapshotEvent.Raised += HandleInventory;
+        }
+
+        private void OnDisable()
+        {
+            if (_buildStateEvent != null) _buildStateEvent.Raised -= HandleBuildState;
+            if (_inventorySnapshotEvent != null) _inventorySnapshotEvent.Raised -= HandleInventory;
         }
 
         private void Start()
@@ -36,19 +64,35 @@ namespace EmberIsle.UI
                     int idx = i;
                     if (_pieceButtons[i] != null)
                     {
-                        _pieceButtons[i].onClick.AddListener(() => _building?.SelectPiece(idx));
+                        _pieceButtons[i].onClick.AddListener(() => _selectPieceEvent?.Raise(idx));
                     }
                 }
             }
+            if (_root != null) _root.SetActive(false);
         }
 
-        private void Update()
+        private void HandleBuildState(BuildModeStateSnapshot state)
         {
-            if (_building == null || _root == null) return;
-            _root.SetActive(_building.IsBuildModeActive);
-            if (!_building.IsBuildModeActive) return;
+            _latestBuildState = state;
+            RefreshView();
+        }
 
-            BuildPieceDataSO[] pieces = _building.BuildPieces;
+        private void HandleInventory(InventorySnapshot snap)
+        {
+            _latestInventory = snap;
+            if (_latestBuildState != null && _latestBuildState.isActive)
+            {
+                RefreshView();
+            }
+        }
+
+        private void RefreshView()
+        {
+            if (_root == null || _latestBuildState == null) return;
+            _root.SetActive(_latestBuildState.isActive);
+            if (!_latestBuildState.isActive) return;
+
+            BuildPieceDataSO[] pieces = _latestBuildState.pieces;
             if (pieces != null && _pieceLabels != null)
             {
                 int count = Mathf.Min(pieces.Length, _pieceLabels.Length);
@@ -61,31 +105,40 @@ namespace EmberIsle.UI
                     if (_pieceButtons != null && i < _pieceButtons.Length && _pieceButtons[i] != null)
                     {
                         Image img = _pieceButtons[i].GetComponent<Image>();
-                        if (img != null)
-                        {
-                            img.color = i == _building.SelectedPieceIndex
-                                ? new Color(0.95f, 0.58f, 0.16f, 0.85f)
-                                : new Color(0.10f, 0.13f, 0.18f, 0.80f);
-                        }
+                        if (img != null) img.color = i == _latestBuildState.selectedIndex ? SelectedBg : IdleBg;
                     }
                 }
             }
 
-            BuildPieceDataSO sel = _building.SelectedPiece;
-            if (_selectedCostText != null && sel != null)
+            if (_selectedCostText == null || pieces == null || _latestBuildState.selectedIndex < 0 || _latestBuildState.selectedIndex >= pieces.Length)
+                return;
+
+            BuildPieceDataSO sel = pieces[_latestBuildState.selectedIndex];
+            if (sel == null) return;
+
+            _sb.Clear();
+            _sb.Append("<color=#F59E0B>").Append(sel.displayName.ToUpperInvariant()).Append("</color>  |  ");
+
+            if (_latestBuildState.freeBuildCost)
             {
-                string costStr = string.Empty;
-                if (sel.cost != null)
-                {
-                    for (int i = 0; i < sel.cost.Length; i++)
-                    {
-                        if (sel.cost[i].item == null) continue;
-                        if (i > 0) costStr += " · ";
-                        costStr += $"{sel.cost[i].item.displayName} x{sel.cost[i].count}";
-                    }
-                }
-                _selectedCostText.text = $"{sel.displayName} | Cost: {costStr} | [LMB] Place · [R] Rotate · [RMB/B] Exit";
+                _sb.Append("<color=#34D399>FREE (CozySandbox)</color>");
             }
+            else if (sel.cost != null && sel.cost.Length > 0)
+            {
+                float mult = Mathf.Max(0.05f, _latestBuildState.buildCostMultiplier);
+                for (int i = 0; i < sel.cost.Length; i++)
+                {
+                    IngredientAmount ing = sel.cost[i];
+                    if (ing.item == null) continue;
+                    if (i > 0) _sb.Append("  ·  ");
+                    int need = Mathf.Max(1, Mathf.CeilToInt(ing.count * mult));
+                    int have = _latestInventory != null ? _latestInventory.CountOf(ing.item) : 0;
+                    string hex = have >= need ? "#34D399" : "#F87171";
+                    _sb.Append("<color=").Append(hex).Append('>').Append(ing.item.displayName).Append(" [").Append(have).Append('/').Append(need).Append("]</color>");
+                }
+            }
+            _sb.Append("  |  <color=#94A3B8>[LMB] Place Blueprint · [R] Rotate · [RMB/B] Exit</color>");
+            _selectedCostText.text = _sb.ToString();
         }
     }
 }

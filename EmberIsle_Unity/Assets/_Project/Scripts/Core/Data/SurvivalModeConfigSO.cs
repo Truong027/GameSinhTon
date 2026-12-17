@@ -31,5 +31,13 @@ namespace EmberIsle.Core
 
         [Header("Building")]
         public bool freeBuildCost;
+        [Range(0.1f, 2f)]
+        public float buildCostMultiplier = 1f;
+
+        public int ResolveBuildCost(int baseCount)
+        {
+            if (freeBuildCost || baseCount <= 0) return 0;
+            return Mathf.Max(1, Mathf.CeilToInt(baseCount * Mathf.Max(0.05f, buildCostMultiplier)));
+        }
     }
 }

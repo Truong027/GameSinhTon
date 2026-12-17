@@ -104,8 +104,13 @@ Shader "EmberIsle/PBRTerrain"
                 half4 dZ = SAMPLE_TEXTURE2D(tex, samp, uvZ);
                 half4 detail = dX * weights.x + dY * weights.y + dZ * weights.z;
 
+                float2 mX = RotateUV(posWS.zy * _MacroTiling);
                 float2 mY = RotateUV(posWS.xz * _MacroTiling);
-                half4 macro = SAMPLE_TEXTURE2D(tex, samp, mY);
+                float2 mZ = RotateUV(posWS.xy * _MacroTiling);
+                half4 macroX = SAMPLE_TEXTURE2D(tex, samp, mX);
+                half4 macroY = SAMPLE_TEXTURE2D(tex, samp, mY);
+                half4 macroZ = SAMPLE_TEXTURE2D(tex, samp, mZ);
+                half4 macro = macroX * weights.x + macroY * weights.y + macroZ * weights.z;
                 return lerp(detail, macro, 0.24h);
             }
 
@@ -222,7 +227,7 @@ Shader "EmberIsle/PBRTerrain"
                 float3 n = normalize(sandN * wSand + grassN * wGrass + forestN * wForest + rockN * wRock);
 
                 half occlusion = saturate(sandMsk.g * wSand + grassMsk.g * wGrass + forestMsk.g * wForest + rockMsk.g * wRock);
-                half smoothness = saturate(sandMsk.a * wSand + grassMsk.a * wGrass + forestMsk.a * wForest + rockMsk.a * wRock);
+                half smoothness = saturate(sandMsk.a * wSand + grassMsk.a * wGrass + forestMsk.a * wForest + rockMsk.a * wRock) * 0.58h;
 
                 albedo *= lerp(1.0h, 0.44h, wetness);
                 smoothness = lerp(smoothness, 0.86h, wetness * 0.92h);
@@ -242,7 +247,7 @@ Shader "EmberIsle/PBRTerrain"
                 surfaceData.albedo = albedo;
                 surfaceData.metallic = 0.0h;
                 surfaceData.smoothness = smoothness;
-                surfaceData.occlusion = lerp(0.55h, 1.0h, occlusion);
+                surfaceData.occlusion = lerp(0.38h, 1.0h, occlusion);
                 surfaceData.emission = half3(1.6h, 0.42h, 0.06h) * magmaCrack;
                 surfaceData.alpha = 1.0h;
 

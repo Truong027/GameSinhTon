@@ -29,6 +29,9 @@ namespace EmberIsle.Core
         public bool repelsShadowStalkers;
         public bool isRangedWeapon;
         public ItemDataSO ammoItem;
+        public bool isFishingRod;
+        public bool isWateringTool;
+        public bool isCropSeed;
 
         [Header("Food / Nutrition (Valheim 3-Slot)")]
         public bool isFood;

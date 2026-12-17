@@ -177,6 +177,66 @@ namespace EmberIsle.Editor
                     mb.AddUvBox(new Vector3(0.012f, 0f, 0f), new Vector3(0.195f, 0.032f, 0.255f), Quaternion.identity, PbrMatId.PaperParchment);
                     mb.AddUvBox(new Vector3(0.095f, 0f, 0f), new Vector3(0.03f, 0.048f, 0.05f), Quaternion.identity, PbrMatId.IronForged);
                     break;
+
+                case ItemMeshShape.EmberHerbSeed:
+                    mb.AddSmoothSphere(Vector3.zero, new Vector3(0.050f, 0.078f, 0.050f), Quaternion.identity, 6, 10, PbrMatId.EmberGlow);
+                    mb.AddUvBox(new Vector3(0.040f, 0.052f, 0f), new Vector3(0.080f, 0.012f, 0.042f), Quaternion.Euler(0, 0, 28), PbrMatId.FoliagePine);
+                    break;
+
+                case ItemMeshShape.EmberHerb:
+                    for (int s = -1; s <= 1; s++)
+                    {
+                        mb.AddSmoothCylinder(new Vector3(s * 0.025f, -0.14f, 0f), new Vector3(s * 0.048f, 0.12f, 0f), 0.014f, 0.008f, 6, PbrMatId.FoliagePine);
+                        mb.AddSmoothSphere(new Vector3(s * 0.052f, 0.14f, 0f), new Vector3(0.032f, 0.044f, 0.032f), Quaternion.identity, 5, 8, PbrMatId.EmberGlow);
+                    }
+                    mb.AddSmoothCylinder(new Vector3(0f, -0.05f, 0f), new Vector3(0f, -0.01f, 0f), 0.038f, 0.038f, 8, PbrMatId.LeatherFabric);
+                    break;
+
+                case ItemMeshShape.SunRootSeed:
+                    mb.AddSmoothSphere(Vector3.zero, new Vector3(0.052f, 0.072f, 0.052f), Quaternion.identity, 6, 10, PbrMatId.WoodTimber);
+                    mb.AddSmoothCylinder(new Vector3(0f, 0.05f, 0f), new Vector3(0.02f, 0.12f, 0f), 0.014f, 0.006f, 6, PbrMatId.FoliagePine);
+                    break;
+
+                case ItemMeshShape.SunRoot:
+                    mb.AddSmoothCylinder(new Vector3(0f, -0.16f, 0f), new Vector3(0f, 0.06f, 0f), 0.018f, 0.064f, 10, PbrMatId.WoodTimber);
+                    mb.AddSmoothSphere(new Vector3(0f, 0.04f, 0f), new Vector3(0.075f, 0.065f, 0.075f), Quaternion.identity, 6, 10, PbrMatId.WoodTimber, 21, 0.12f);
+                    mb.AddUvBox(new Vector3(-0.04f, 0.11f, 0f), new Vector3(0.09f, 0.014f, 0.045f), Quaternion.Euler(0, 0, -24), PbrMatId.FoliagePine);
+                    mb.AddUvBox(new Vector3( 0.04f, 0.11f, 0f), new Vector3(0.09f, 0.014f, 0.045f), Quaternion.Euler(0, 0,  24), PbrMatId.FoliagePine);
+                    break;
+
+                case ItemMeshShape.FishingRod:
+                    mb.AddSmoothCylinder(new Vector3(0f, -0.32f, 0f), new Vector3(0f, -0.06f, 0f), 0.026f, 0.022f, 8, PbrMatId.LeatherFabric);
+                    mb.AddSmoothTube(
+                        new[] { new Vector3(0f, -0.06f, 0f), new Vector3(0f, 0.36f, 0.06f), new Vector3(0f, 0.72f, 0.24f), new Vector3(0f, 0.92f, 0.44f) },
+                        new[] { 0.020f, 0.015f, 0.010f, 0.005f }, 8, PbrMatId.WoodTimber);
+                    mb.AddSmoothCylinder(new Vector3(0.028f, -0.02f, 0.02f), new Vector3(-0.028f, -0.02f, 0.02f), 0.032f, 0.032f, 10, PbrMatId.IronForged);
+                    mb.AddSmoothSphere(new Vector3(0f, 0.64f, 0.44f), new Vector3(0.036f, 0.045f, 0.036f), Quaternion.identity, 5, 8, PbrMatId.BerryOrganic);
+                    break;
+
+                case ItemMeshShape.CoastalTrout:
+                    mb.AddSmoothSphere(Vector3.zero, new Vector3(0.062f, 0.095f, 0.26f), Quaternion.identity, 7, 12, PbrMatId.FishScale);
+                    mb.AddUvBox(new Vector3(0f, 0.01f, -0.25f), new Vector3(0.014f, 0.13f, 0.10f), Quaternion.Euler(22, 0, 0), PbrMatId.FishScale);
+                    mb.AddUvBox(new Vector3(0f, 0.085f, 0.01f), new Vector3(0.012f, 0.065f, 0.11f), Quaternion.Euler(-15, 0, 0), PbrMatId.FoliagePine);
+                    break;
+
+                case ItemMeshShape.LagoonPerch:
+                    mb.AddSmoothSphere(Vector3.zero, new Vector3(0.078f, 0.125f, 0.22f), Quaternion.identity, 7, 12, PbrMatId.FishScale);
+                    mb.AddUvBox(new Vector3(0f, 0.01f, -0.22f), new Vector3(0.014f, 0.14f, 0.09f), Quaternion.Euler(18, 0, 0), PbrMatId.FishScale);
+                    mb.AddUvBox(new Vector3(0f, 0.11f, 0.02f), new Vector3(0.014f, 0.075f, 0.12f), Quaternion.Euler(-10, 0, 0), PbrMatId.EmberGlow);
+                    break;
+
+                case ItemMeshShape.GrilledFish:
+                    mb.AddSmoothCylinder(new Vector3(0f, -0.22f, 0f), new Vector3(0f, 0.24f, 0f), 0.012f, 0.008f, 6, PbrMatId.WoodTimber);
+                    mb.AddSmoothSphere(new Vector3(0f, 0.04f, 0f), new Vector3(0.065f, 0.19f, 0.048f), Quaternion.identity, 7, 10, PbrMatId.MeatCooked, 17, 0.10f);
+                    break;
+
+                case ItemMeshShape.HeartyStew:
+                    mb.AddSmoothCylinder(new Vector3(0f, -0.06f, 0f), new Vector3(0f, 0.05f, 0f), 0.11f, 0.16f, 14, PbrMatId.WoodTimber);
+                    mb.AddSmoothCylinder(new Vector3(0f, 0.028f, 0f), new Vector3(0f, 0.046f, 0f), 0.138f, 0.138f, 14, PbrMatId.EmberGlow);
+                    mb.AddSmoothSphere(new Vector3(-0.04f, 0.05f, 0.02f), new Vector3(0.04f, 0.028f, 0.04f), Quaternion.identity, 5, 8, PbrMatId.MeatCooked);
+                    mb.AddSmoothSphere(new Vector3( 0.04f, 0.05f, -0.02f), new Vector3(0.036f, 0.024f, 0.036f), Quaternion.identity, 5, 8, PbrMatId.FoliagePine);
+                    mb.AddSmoothCylinder(new Vector3(0.03f, 0.04f, 0f), new Vector3(0.14f, 0.16f, 0f), 0.012f, 0.010f, 6, PbrMatId.WoodTimber);
+                    break;
             }
 
             return mb.Build($"Mesh_Item_{shape}", out mats);
@@ -219,8 +279,9 @@ namespace EmberIsle.Editor
                             new Vector3(0.18f + (i % 2) * 0.04f, 0.18f, 0.16f + (i % 3) * 0.03f),
                             Quaternion.Euler(i * 12f, i * 38f, 0f), i + 9, PbrMatId.StoneFlint);
                     }
-                    // Ash & glowing ember core bed (anchored below ground for sloped beaches)
-                    mb.AddSmoothSphere(new Vector3(0f, -0.02f, 0f), new Vector3(0.40f, 0.14f, 0.40f), Quaternion.identity, 5, 10, PbrMatId.EmberGlow, 7, 0.15f);
+                    // Charred organic ash ring + glowing ember core bed (anchored below ground for sloped beaches)
+                    mb.AddSmoothSphere(new Vector3(0f, -0.04f, 0f), new Vector3(0.64f, 0.10f, 0.64f), Quaternion.identity, 5, 12, PbrMatId.MeatBurnt, 13, 0.18f);
+                    mb.AddSmoothSphere(new Vector3(0f, -0.02f, 0f), new Vector3(0.36f, 0.12f, 0.36f), Quaternion.identity, 5, 10, PbrMatId.EmberGlow, 7, 0.15f);
                     // 5 crossed firewood logs
                     for (int l = 0; l < 5; l++)
                     {
@@ -228,7 +289,16 @@ namespace EmberIsle.Editor
                         Vector3 d = new Vector3(Mathf.Cos(la), 0f, Mathf.Sin(la));
                         mb.AddSmoothCylinder(-d * 0.38f + Vector3.up * 0.08f, d * 0.24f + Vector3.up * 0.26f, 0.068f, 0.054f, 9, PbrMatId.BarkPine);
                     }
-                    mb.AddUvBox(new Vector3(0f, 0.52f, 0f), new Vector3(0.92f, 0.032f, 0.54f), Quaternion.identity, PbrMatId.IronForged);
+                    // Forged iron 6-bar grate + support posts
+                    mb.AddSmoothCylinder(new Vector3(-0.44f, 0.52f, -0.24f), new Vector3(0.44f, 0.52f, -0.24f), 0.018f, 0.018f, 8, PbrMatId.IronForged);
+                    mb.AddSmoothCylinder(new Vector3(-0.44f, 0.52f,  0.24f), new Vector3(0.44f, 0.52f,  0.24f), 0.018f, 0.018f, 8, PbrMatId.IronForged);
+                    mb.AddSmoothCylinder(new Vector3(-0.44f, 0.52f, -0.24f), new Vector3(-0.44f, 0.52f, 0.24f), 0.018f, 0.018f, 8, PbrMatId.IronForged);
+                    mb.AddSmoothCylinder(new Vector3( 0.44f, 0.52f, -0.24f), new Vector3( 0.44f, 0.52f, 0.24f), 0.018f, 0.018f, 8, PbrMatId.IronForged);
+                    for (int g = 0; g < 6; g++)
+                    {
+                        float gz = Mathf.Lerp(-0.18f, 0.18f, g / 5f);
+                        mb.AddSmoothCylinder(new Vector3(-0.44f, 0.52f, gz), new Vector3(0.44f, 0.52f, gz), 0.011f, 0.011f, 6, PbrMatId.IronForged);
+                    }
                     mb.AddSmoothCylinder(new Vector3(-0.44f, -0.25f, 0f), new Vector3(-0.44f, 0.54f, 0f), 0.024f, 0.020f, 8, PbrMatId.IronForged);
                     mb.AddSmoothCylinder(new Vector3(0.44f, -0.25f, 0f), new Vector3(0.44f, 0.54f, 0f), 0.024f, 0.020f, 8, PbrMatId.IronForged);
                     break;
@@ -276,8 +346,41 @@ namespace EmberIsle.Editor
                     mb.AddSmoothCylinder(new Vector3(0f, 1.3f, 0f), new Vector3(0f, 1.95f, 0f), 0.29f, 0.25f, 12, PbrMatId.StoneFlint);
                     mb.AddUvBox(new Vector3(0f, 0.32f, 0.48f), new Vector3(0.38f, 0.42f, 0.25f), Quaternion.identity, PbrMatId.EmberGlow);
                     break;
+
+                case BuildPieceType.DeadfallTrap:
+                    // A-frame support uprights + trigger stake
+                    mb.AddSmoothCylinder(new Vector3(-0.92f, 0f, -0.45f), new Vector3(-0.92f, 1.48f, 0f), 0.068f, 0.056f, 8, PbrMatId.BarkPine);
+                    mb.AddSmoothCylinder(new Vector3(-0.92f, 0f,  0.45f), new Vector3(-0.92f, 1.48f, 0f), 0.068f, 0.056f, 8, PbrMatId.BarkPine);
+                    mb.AddSmoothCylinder(new Vector3( 0.92f, 0f, -0.45f), new Vector3( 0.92f, 1.48f, 0f), 0.068f, 0.056f, 8, PbrMatId.BarkPine);
+                    mb.AddSmoothCylinder(new Vector3( 0.92f, 0f,  0.45f), new Vector3( 0.92f, 1.48f, 0f), 0.068f, 0.056f, 8, PbrMatId.BarkPine);
+                    mb.AddSmoothCylinder(new Vector3(0f, 0f, 0f), new Vector3(0f, 0.55f, 0f), 0.036f, 0.022f, 6, PbrMatId.WoodTimber);
+                    mb.AddUvBox(new Vector3(0f, 0.04f, 0f), new Vector3(1.9f, 0.08f, 0.9f), Quaternion.identity, PbrMatId.WoodTimber);
+                    break;
+
+                case BuildPieceType.BrazierPalisade:
+                    // 5 sharpened lashed palisade logs + crossbeam + elevated iron fire basket
+                    for (int p = -2; p <= 2; p++)
+                    {
+                        float px = p * 0.56f;
+                        mb.AddSmoothCylinder(new Vector3(px, 0f, 0f), new Vector3(px, 1.95f, 0f), 0.14f, 0.12f, 9, PbrMatId.BarkPine);
+                        mb.AddSmoothCylinder(new Vector3(px, 1.95f, 0f), new Vector3(px, 2.38f, 0f), 0.12f, 0.01f, 9, PbrMatId.WoodTimber);
+                    }
+                    mb.AddUvBox(new Vector3(0f, 1.10f, 0f), new Vector3(2.85f, 0.16f, 0.24f), Quaternion.identity, PbrMatId.WoodTimber);
+                    mb.AddSmoothCylinder(new Vector3(0f, 1.55f, 0.30f), new Vector3(0f, 1.88f, 0.30f), 0.18f, 0.32f, 10, PbrMatId.IronForged);
+                    mb.AddSmoothSphere(new Vector3(0f, 1.86f, 0.30f), new Vector3(0.24f, 0.12f, 0.24f), Quaternion.identity, 5, 8, PbrMatId.EmberGlow);
+                    break;
             }
             return mb.Build($"Mesh_Build_{type}", out mats);
+        }
+
+        public static Mesh BuildDeadfallHeavyLogMesh(out PbrMatId[] mats)
+        {
+            var mb = new PbrMeshBuilder();
+            mb.AddSmoothCylinder(new Vector3(-1.05f, 0f, 0f), new Vector3(1.05f, 0f, 0f), 0.19f, 0.17f, 12, PbrMatId.BarkPine);
+            mb.AddCraggyRock(new Vector3(0f, 0.14f, 0f), new Vector3(0.38f, 0.28f, 0.34f), Quaternion.identity, 31, PbrMatId.StoneFlint);
+            mb.AddSmoothCylinder(new Vector3(-0.72f, 0f, 0f), new Vector3(-0.72f, -0.18f, 0f), 0.04f, 0.005f, 6, PbrMatId.IronForged);
+            mb.AddSmoothCylinder(new Vector3( 0.72f, 0f, 0f), new Vector3( 0.72f, -0.18f, 0f), 0.04f, 0.005f, 6, PbrMatId.IronForged);
+            return mb.Build("Mesh_Build_DeadfallHeavyLog", out mats);
         }
 
         public static Mesh BuildResourceNodeMesh(ResourceNodeKind kind, out PbrMatId[] mats)
@@ -806,18 +909,28 @@ namespace EmberIsle.Editor
         public static Mesh BuildFirstPersonArmsMesh(out PbrMatId[] mats)
         {
             var mb = new PbrMeshBuilder();
-            // Right forearm: rolled leather jacket cuff + tapered forearm + palm + thumb & curled fingers gripping socket (0,0,0)
+            // Right forearm: rolled leather jacket cuff + leather wrist-wrap + tapered forearm + sculpted palm & 5 grip fingers
             mb.AddSmoothTube(
                 new[] { new Vector3(0.21f, -0.32f, -0.46f), new Vector3(0.09f, -0.16f, -0.23f) },
                 new[] { 0.075f, 0.058f }, 12, PbrMatId.LeatherFabric);
-            mb.AddSmoothCylinder(new Vector3(0.098f, -0.17f, -0.24f), new Vector3(0.082f, -0.145f, -0.21f), 0.062f, 0.060f, 12, PbrMatId.LeatherFabric);
+            mb.AddSmoothCylinder(new Vector3(0.098f, -0.17f, -0.24f), new Vector3(0.068f, -0.128f, -0.185f), 0.062f, 0.056f, 12, PbrMatId.LeatherFabric);
             mb.AddSmoothTube(
-                new[] { new Vector3(0.085f, -0.15f, -0.22f), new Vector3(0.015f, -0.05f, -0.05f) },
-                new[] { 0.050f, 0.042f }, 12, PbrMatId.SkinHuman);
-            // Palm & curled grip fingers
-            mb.AddSmoothSphere(new Vector3(0.006f, -0.028f, 0.008f), new Vector3(0.046f, 0.046f, 0.056f), Quaternion.identity, 6, 10, PbrMatId.SkinHuman);
-            mb.AddSmoothTube(new[] { new Vector3(-0.025f, -0.01f, -0.01f), new Vector3(-0.036f, 0.022f, 0.025f), new Vector3(-0.015f, 0.034f, 0.042f) }, new[] { 0.014f, 0.012f, 0.009f }, 8, PbrMatId.SkinHuman);
-            mb.AddSmoothTube(new[] { new Vector3(0.028f, -0.02f, 0.02f), new Vector3(0.022f, 0.012f, 0.048f), new Vector3(-0.006f, 0.016f, 0.036f) }, new[] { 0.016f, 0.014f, 0.010f }, 8, PbrMatId.SkinHuman);
+                new[] { new Vector3(0.075f, -0.135f, -0.195f), new Vector3(0.014f, -0.048f, -0.045f) },
+                new[] { 0.048f, 0.041f }, 12, PbrMatId.SkinHuman);
+            // Wrist leather strap
+            mb.AddSmoothCylinder(new Vector3(0.036f, -0.082f, -0.105f), new Vector3(0.022f, -0.060f, -0.068f), 0.046f, 0.044f, 12, PbrMatId.LeatherFabric);
+            // Palm + 4 curled fingers + opposable thumb wrapping around grip socket (0,0,0)
+            mb.AddSmoothSphere(new Vector3(0.008f, -0.028f, 0.004f), new Vector3(0.044f, 0.042f, 0.054f), Quaternion.identity, 6, 10, PbrMatId.SkinHuman);
+            for (int f = 0; f < 4; f++)
+            {
+                float fy = 0.014f - f * 0.016f;
+                mb.AddSmoothTube(
+                    new[] { new Vector3(0.024f, fy, 0.018f), new Vector3(0.022f, fy + 0.006f, 0.044f), new Vector3(-0.005f, fy + 0.002f, 0.036f) },
+                    new[] { 0.0115f, 0.0095f, 0.0075f }, 7, PbrMatId.SkinHuman);
+            }
+            mb.AddSmoothTube(
+                new[] { new Vector3(-0.022f, -0.010f, -0.010f), new Vector3(-0.032f, 0.020f, 0.022f), new Vector3(-0.010f, 0.030f, 0.038f) },
+                new[] { 0.013f, 0.011f, 0.0085f }, 8, PbrMatId.SkinHuman);
 
             // Subtle Left support forearm resting low on left edge of camera view
             mb.AddSmoothTube(

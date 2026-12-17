@@ -60,16 +60,22 @@ namespace EmberIsle.Gameplay
             PrimaryPressed = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (pad != null && pad.rightTrigger.wasPressedThisFrame);
             SecondaryPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (pad != null && pad.leftTrigger.wasPressedThisFrame);
             InteractPressed = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
-            QuickEatPressed = kb != null && kb.fKey.wasPressedThisFrame;
+            QuickEatPressed = (kb != null && kb.fKey.wasPressedThisFrame) || (pad != null && pad.dpad.up.wasPressedThisFrame);
             DropPressed = kb != null && kb.qKey.wasPressedThisFrame;
             ToggleInventoryPressed = (kb != null && kb.tabKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
-            ToggleBuildPressed = kb != null && kb.bKey.wasPressedThisFrame;
-            RotateBuildPressed = kb != null && kb.rKey.wasPressedThisFrame;
-            ToggleMapPressed = kb != null && kb.mKey.wasPressedThisFrame;
+            ToggleBuildPressed = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.dpad.down.wasPressedThisFrame);
+            RotateBuildPressed = (kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
+            ToggleMapPressed = (kb != null && kb.mKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
             QuickSavePressed = kb != null && kb.f5Key.wasPressedThisFrame;
             QuickLoadPressed = kb != null && kb.f9Key.wasPressedThisFrame;
             PausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
-            ScrollDelta = mouse != null ? mouse.scroll.ReadValue().y : 0f;
+            float padScroll = 0f;
+            if (pad != null)
+            {
+                if (pad.dpad.left.wasPressedThisFrame) padScroll = 1f;
+                else if (pad.dpad.right.wasPressedThisFrame) padScroll = -1f;
+            }
+            ScrollDelta = (mouse != null ? mouse.scroll.ReadValue().y : 0f) + padScroll;
 
             HotbarNumberPressed = -1;
             if (kb != null)

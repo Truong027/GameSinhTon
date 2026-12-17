@@ -9,6 +9,10 @@ namespace EmberIsle.Gameplay
         [SerializeField] private BuildPieceDataSO[] _buildPieces;
         [SerializeField] private Material _ghostValidMat;
         [SerializeField] private Material _ghostInvalidMat;
+        [SerializeField] private Material _blueprintSiteMat;
+        [SerializeField] private ItemToastEventChannelSO _itemToastEvent;
+        [SerializeField] private BuildModeStateEventChannelSO _buildStateEvent;
+        [SerializeField] private IntEventChannelSO _selectPieceEvent;
         [SerializeField] private Transform _cameraTransform;
 
         private PlayerInputReader _input;
@@ -24,18 +28,48 @@ namespace EmberIsle.Gameplay
         private bool _canPlaceNow;
         private Vector3 _targetPlacePos;
         private Quaternion _targetPlaceRot;
+        private readonly BuildModeStateSnapshot _cachedState = new BuildModeStateSnapshot();
 
         public bool IsBuildModeActive { get; private set; }
         public int SelectedPieceIndex => _selectedIndex;
         public BuildPieceDataSO[] BuildPieces => _buildPieces;
         public BuildPieceDataSO SelectedPiece => (_buildPieces != null && _selectedIndex >= 0 && _selectedIndex < _buildPieces.Length) ? _buildPieces[_selectedIndex] : null;
 
-        public void Configure(Transform cameraTransform, BuildPieceDataSO[] pieces, Material validMat, Material invalidMat)
+        public void Configure(
+            Transform cameraTransform,
+            BuildPieceDataSO[] pieces,
+            Material validMat,
+            Material invalidMat,
+            Material blueprintSiteMat = null,
+            ItemToastEventChannelSO itemToastEvent = null,
+            BuildModeStateEventChannelSO buildStateEvent = null,
+            IntEventChannelSO selectPieceEvent = null)
         {
             _cameraTransform = cameraTransform;
             _buildPieces = pieces;
             _ghostValidMat = validMat;
             _ghostInvalidMat = invalidMat;
+            _blueprintSiteMat = blueprintSiteMat != null ? blueprintSiteMat : validMat;
+            _itemToastEvent = itemToastEvent;
+            _buildStateEvent = buildStateEvent;
+            _selectPieceEvent = selectPieceEvent;
+        }
+
+        private void OnEnable()
+        {
+            if (_selectPieceEvent != null) _selectPieceEvent.Raised += SelectPiece;
+            if (_session != null) _session.OnSessionUiStateChanged += PublishBuildState;
+        }
+
+        private void OnDisable()
+        {
+            if (_selectPieceEvent != null) _selectPieceEvent.Raised -= SelectPiece;
+            if (_session != null) _session.OnSessionUiStateChanged -= PublishBuildState;
+        }
+
+        private void Start()
+        {
+            PublishBuildState();
         }
 
         private void Awake()
@@ -61,6 +95,7 @@ namespace EmberIsle.Gameplay
                 IsBuildModeActive = !IsBuildModeActive;
                 SetGhostVisible(IsBuildModeActive);
                 if (IsBuildModeActive) UpdateGhostMesh();
+                PublishBuildState();
             }
 
             if (!IsBuildModeActive) return;
@@ -74,6 +109,7 @@ namespace EmberIsle.Gameplay
             {
                 IsBuildModeActive = false;
                 SetGhostVisible(false);
+                PublishBuildState();
                 return;
             }
 
@@ -90,6 +126,31 @@ namespace EmberIsle.Gameplay
             if (_buildPieces == null || index < 0 || index >= _buildPieces.Length) return;
             _selectedIndex = index;
             if (IsBuildModeActive) UpdateGhostMesh();
+            PublishBuildState();
+        }
+
+        public void SetBuildModeForTest(bool active, int pieceIndex = 0)
+        {
+            if (_buildPieces != null && _buildPieces.Length > 0)
+            {
+                _selectedIndex = Mathf.Clamp(pieceIndex, 0, _buildPieces.Length - 1);
+            }
+            IsBuildModeActive = active;
+            SetGhostVisible(active);
+            if (active) UpdateGhostMesh();
+            PublishBuildState();
+        }
+
+        public void PublishBuildState()
+        {
+            if (_buildStateEvent == null) return;
+            SurvivalModeConfigSO mode = _session != null ? _session.ActiveMode : null;
+            _cachedState.isActive = IsBuildModeActive;
+            _cachedState.selectedIndex = _selectedIndex;
+            _cachedState.pieces = _buildPieces;
+            _cachedState.freeBuildCost = mode != null && mode.freeBuildCost;
+            _cachedState.buildCostMultiplier = mode != null ? mode.buildCostMultiplier : 1f;
+            _buildStateEvent.Raise(_cachedState);
         }
 
         private void CreateGhostObject()
@@ -148,9 +209,8 @@ namespace EmberIsle.Gameplay
             _ghostInstance.transform.SetPositionAndRotation(_targetPlacePos, _targetPlaceRot);
 
             bool freeCost = _session != null && _session.ActiveMode != null && _session.ActiveMode.freeBuildCost;
-            bool hasCost = freeCost || (_player != null && _player.Inventory.HasIngredients(piece.cost));
             bool tooClose = Vector3.Distance(_targetPlacePos, transform.position) < 1.2f;
-            _canPlaceNow = hasCost && !tooClose && piece.placedPrefab != null;
+            _canPlaceNow = !tooClose && piece.placedPrefab != null;
 
             if (_ghostRenderer != null)
             {
@@ -163,25 +223,52 @@ namespace EmberIsle.Gameplay
             BuildPieceDataSO piece = SelectedPiece;
             if (!_canPlaceNow || piece == null || piece.placedPrefab == null)
             {
-                _player?.ShowToast("Missing materials or invalid spot!");
+                _player?.ShowToast("Too close or invalid placement spot!");
                 return;
             }
 
             bool freeCost = _session != null && _session.ActiveMode != null && _session.ActiveMode.freeBuildCost;
-            if (!freeCost && piece.cost != null)
+            if (freeCost || piece.cost == null || piece.cost.Length == 0)
             {
-                for (int i = 0; i < piece.cost.Length; i++)
-                {
-                    if (piece.cost[i].item != null)
-                    {
-                        _player.Inventory.RemoveItem(piece.cost[i].item, piece.cost[i].count);
-                    }
-                }
+                GameObject placed = Instantiate(piece.placedPrefab, _targetPlacePos, _targetPlaceRot);
+                placed.AddComponent<PlacedBuildPieceMarker>().pieceId = piece.pieceId;
+                _sfx?.PlaySfx(SfxKind.BuildSnap, _targetPlacePos, 0.9f);
+                return;
             }
 
-            GameObject placed = Instantiate(piece.placedPrefab, _targetPlacePos, _targetPlaceRot);
-            placed.AddComponent<PlacedBuildPieceMarker>().pieceId = piece.pieceId;
-            _sfx?.PlaySfx(SfxKind.BuildSnap, _targetPlacePos, 0.9f);
+            var siteGo = new GameObject($"Blueprint_{piece.pieceId}");
+            siteGo.transform.SetPositionAndRotation(_targetPlacePos, _targetPlaceRot);
+            siteGo.AddComponent<BlueprintSiteInteractable>().Initialize(piece, _blueprintSiteMat != null ? _blueprintSiteMat : _ghostValidMat, _itemToastEvent, ResolveScaledCosts(piece));
+            _sfx?.PlaySfx(SfxKind.BuildSnap, _targetPlacePos, 0.8f);
+            _player?.ShowToast($"Blueprint placed — press [E] to feed materials");
+        }
+
+        private IngredientAmount[] ResolveScaledCosts(BuildPieceDataSO piece)
+        {
+            SurvivalModeConfigSO mode = _session != null ? _session.ActiveMode : null;
+            if (mode == null || piece.cost == null || Mathf.Approximately(mode.buildCostMultiplier, 1f))
+                return piece.cost;
+
+            var scaled = new IngredientAmount[piece.cost.Length];
+            for (int i = 0; i < piece.cost.Length; i++)
+            {
+                scaled[i] = new IngredientAmount
+                {
+                    item = piece.cost[i].item,
+                    count = mode.ResolveBuildCost(piece.cost[i].count)
+                };
+            }
+            return scaled;
+        }
+
+        public BlueprintSiteInteractable PlaceBlueprintSiteAt(BuildPieceDataSO piece, Vector3 pos, Quaternion rot)
+        {
+            if (piece == null) return null;
+            var siteGo = new GameObject($"Blueprint_{piece.pieceId}");
+            siteGo.transform.SetPositionAndRotation(pos, rot);
+            var site = siteGo.AddComponent<BlueprintSiteInteractable>();
+            site.Initialize(piece, _blueprintSiteMat != null ? _blueprintSiteMat : _ghostValidMat, _itemToastEvent, ResolveScaledCosts(piece));
+            return site;
         }
 
         public void ClearAndRestorePlacedPieces(System.Collections.Generic.List<SavedBuildData> savedPieces)

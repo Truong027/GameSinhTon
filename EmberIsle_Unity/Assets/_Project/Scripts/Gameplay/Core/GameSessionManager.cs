@@ -11,20 +11,30 @@ namespace EmberIsle.Gameplay
         [SerializeField] private int _defaultModeIndex;
         [SerializeField] private ItemDataSO[] _starterItems;
 
+        [Header("Character Creation")]
+        [SerializeField] private CharacterProfileSO _characterProfile;
+        [SerializeField] private CharacterProfileEventChannelSO _profileEvent;
+        [SerializeField] private CharacterProfileEventChannelSO _confirmCharacterEvent;
+        [SerializeField] private CharacterCreatorStateEventChannelSO _creatorStateEvent;
+
         private PlayerInputReader _input;
         private PlayerSurvivalController _player;
         private DayNightController _dayNight;
         private NarrativeManager _narrative;
         private WorldExplorationManager _exploration;
         private Vector3 _initialSpawnPos;
+        private CharacterAppearanceData _activeAppearance;
 
         public SurvivalModeConfigSO[] AvailableModes => _availableModes;
         public SurvivalModeConfigSO ActiveMode { get; private set; }
         public int ActiveModeIndex { get; private set; }
         public bool IsModeMenuOpen { get; private set; }
+        public bool IsCharacterCreatorOpen { get; private set; }
         public bool IsInventoryOpen { get; private set; }
-        public bool IsPaused => IsModeMenuOpen;
-        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsInventoryOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
+        public bool HasCreatedCharacter => _activeAppearance.hasCreatedCharacter;
+        public CharacterAppearanceData ActiveAppearance => _activeAppearance;
+        public bool IsPaused => IsModeMenuOpen || IsCharacterCreatorOpen;
+        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsCharacterCreatorOpen || IsInventoryOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
 
         public event System.Action OnSessionUiStateChanged;
 
@@ -32,6 +42,18 @@ namespace EmberIsle.Gameplay
         {
             _availableModes = modes;
             _starterItems = starterItems;
+        }
+
+        public void ConfigureCharacterCreation(
+            CharacterProfileSO profile,
+            CharacterProfileEventChannelSO profileEvent,
+            CharacterProfileEventChannelSO confirmCharacterEvent,
+            CharacterCreatorStateEventChannelSO creatorStateEvent)
+        {
+            _characterProfile = profile;
+            _profileEvent = profileEvent;
+            _confirmCharacterEvent = confirmCharacterEvent;
+            _creatorStateEvent = creatorStateEvent;
         }
 
         private void Awake()
@@ -48,12 +70,32 @@ namespace EmberIsle.Gameplay
                 ActiveModeIndex = Mathf.Clamp(_defaultModeIndex, 0, _availableModes.Length - 1);
                 ActiveMode = _availableModes[ActiveModeIndex];
             }
+            if (_characterProfile != null)
+            {
+                _activeAppearance = _characterProfile.Sanitize(_characterProfile.activeAppearance);
+            }
+            else
+            {
+                _activeAppearance = new CharacterAppearanceData { survivorName = "Castaway" };
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (_confirmCharacterEvent != null) _confirmCharacterEvent.Raised += ConfirmCharacterCreation;
+        }
+
+        private void OnDisable()
+        {
+            if (_confirmCharacterEvent != null) _confirmCharacterEvent.Raised -= ConfirmCharacterCreation;
         }
 
         private void Start()
         {
             IsModeMenuOpen = true;
+            IsCharacterCreatorOpen = false;
             ApplyModeAndReset(ActiveMode);
+            _profileEvent?.Raise(_activeAppearance);
             SyncCursorState();
             OnSessionUiStateChanged?.Invoke();
         }
@@ -64,6 +106,12 @@ namespace EmberIsle.Gameplay
 
             if (_input.PausePressed)
             {
+                if (IsCharacterCreatorOpen)
+                {
+                    if (!_activeAppearance.hasCreatedCharacter) return;
+                    CloseCharacterCreation();
+                    return;
+                }
                 if (_exploration != null && _exploration.IsMapOpen)
                 {
                     _exploration.SetMapOpen(false);
@@ -79,7 +127,7 @@ namespace EmberIsle.Gameplay
                 SyncCursorState();
                 OnSessionUiStateChanged?.Invoke();
             }
-            else if (_input.ToggleInventoryPressed && !IsModeMenuOpen && (_narrative == null || !_narrative.IsDialogueOpen))
+            else if (_input.ToggleInventoryPressed && !IsModeMenuOpen && !IsCharacterCreatorOpen && (_narrative == null || !_narrative.IsDialogueOpen))
             {
                 IsInventoryOpen = !IsInventoryOpen;
                 SyncCursorState();
@@ -125,9 +173,92 @@ namespace EmberIsle.Gameplay
             OnSessionUiStateChanged?.Invoke();
         }
 
+        public void StartOrResumeFromMenu(SurvivalModeConfigSO mode = null)
+        {
+            if (mode != null)
+            {
+                SelectAndStartMode(mode);
+                if (!HasCreatedCharacter)
+                {
+                    OpenCharacterCreation(isFirstTime: true);
+                }
+                return;
+            }
+
+            if (!HasCreatedCharacter)
+            {
+                OpenCharacterCreation(isFirstTime: true);
+            }
+            else
+            {
+                ResumeGame();
+            }
+        }
+
+        public void OpenCharacterCreationFromItem() => OpenCharacterCreation(isFirstTime: false);
+        public void OpenCharacterCreationForTest() => OpenCharacterCreation(isFirstTime: false);
+
+        private void OpenCharacterCreation(bool isFirstTime)
+        {
+            IsModeMenuOpen = false;
+            IsInventoryOpen = false;
+            IsCharacterCreatorOpen = true;
+            _exploration?.SetMapOpen(false);
+            SyncCursorState();
+            _creatorStateEvent?.Raise(new CharacterCreatorState
+            {
+                isOpen = true,
+                modeDisplayName = ActiveMode != null ? ActiveMode.displayName : "Survival",
+                isFirstTimeRun = isFirstTime,
+                initialAppearance = _activeAppearance
+            });
+            OnSessionUiStateChanged?.Invoke();
+        }
+
+        public void CloseCharacterCreation()
+        {
+            IsCharacterCreatorOpen = false;
+            _creatorStateEvent?.Raise(new CharacterCreatorState { isOpen = false });
+            SyncCursorState();
+            OnSessionUiStateChanged?.Invoke();
+        }
+
+        public void ConfirmCharacterCreation(CharacterAppearanceData data)
+        {
+            if (_characterProfile != null)
+            {
+                data = _characterProfile.Sanitize(data);
+            }
+            data.hasCreatedCharacter = true;
+            _activeAppearance = data;
+            if (_characterProfile != null)
+            {
+                _characterProfile.activeAppearance = data;
+            }
+
+            IsCharacterCreatorOpen = false;
+            IsModeMenuOpen = false;
+            _profileEvent?.Raise(_activeAppearance);
+            _creatorStateEvent?.Raise(new CharacterCreatorState { isOpen = false });
+            SyncCursorState();
+            OnSessionUiStateChanged?.Invoke();
+        }
+
+        public void RestoreCharacterAppearance(CharacterAppearanceData data)
+        {
+            if (_characterProfile != null)
+            {
+                data = _characterProfile.Sanitize(data);
+                _characterProfile.activeAppearance = data;
+            }
+            _activeAppearance = data;
+            _profileEvent?.Raise(_activeAppearance);
+        }
+
         public void ResumeGame()
         {
             IsModeMenuOpen = false;
+            IsCharacterCreatorOpen = false;
             SyncCursorState();
             OnSessionUiStateChanged?.Invoke();
         }

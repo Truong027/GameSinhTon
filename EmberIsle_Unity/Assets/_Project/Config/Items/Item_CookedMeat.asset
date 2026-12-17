@@ -29,6 +29,9 @@ MonoBehaviour:
   repelsShadowStalkers: 0
   isRangedWeapon: 0
   ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
   isFood: 1
   nutritionBonusHp: 35
   nutritionBonusStamina: 20

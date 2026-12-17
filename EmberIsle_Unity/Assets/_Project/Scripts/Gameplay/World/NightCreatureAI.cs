@@ -151,17 +151,47 @@ namespace EmberIsle.Gameplay
             MoveTowards(_wanderTarget, dt, _moveSpeed * 0.55f);
         }
 
+        private static readonly RaycastHit[] GroundHitsBuffer = new RaycastHit[8];
+        private TerrainCollider _cachedTerrainCollider;
+
         private void SnapToGround(float dt)
         {
-            Vector3 probe = transform.position + Vector3.up * 3.0f;
-            if (Physics.Raycast(probe, Vector3.down, out RaycastHit hit, 9.0f))
+            Vector3 probe = transform.position + Vector3.up * 12.0f;
+            Ray downRay = new Ray(probe, Vector3.down);
+
+            if (_cachedTerrainCollider == null)
             {
-                if (hit.collider.GetComponentInParent<NightCreatureAI>() == null)
+                Terrain activeTerrain = Terrain.activeTerrain;
+                if (activeTerrain != null) _cachedTerrainCollider = activeTerrain.GetComponent<TerrainCollider>();
+            }
+
+            if (_cachedTerrainCollider != null && _cachedTerrainCollider.Raycast(downRay, out RaycastHit terrainHit, 30.0f))
+            {
+                Vector3 pos = transform.position;
+                pos.y = terrainHit.point.y;
+                transform.position = pos;
+                return;
+            }
+
+            int hitCount = Physics.RaycastNonAlloc(downRay, GroundHitsBuffer, 30.0f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            bool found = false;
+            for (int i = 0; i < hitCount; i++)
+            {
+                Collider col = GroundHitsBuffer[i].collider;
+                if (col == null || col.GetComponentInParent<NightCreatureAI>() != null) continue;
+                if (GroundHitsBuffer[i].point.y > bestY)
                 {
-                    Vector3 pos = transform.position;
-                    pos.y = Mathf.Lerp(pos.y, hit.point.y, dt * 14f);
-                    transform.position = pos;
+                    bestY = GroundHitsBuffer[i].point.y;
+                    found = true;
                 }
+            }
+
+            if (found)
+            {
+                Vector3 pos = transform.position;
+                pos.y = Mathf.Lerp(pos.y, bestY, Mathf.Clamp01(dt * 20f));
+                transform.position = pos;
             }
         }
 

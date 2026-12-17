@@ -7,7 +7,9 @@ namespace EmberIsle.Gameplay
     {
         [SerializeField] private Transform _cameraTransform;
         [SerializeField] private InteractionPromptEventChannelSO _promptChannel;
+        [SerializeField] private WorldBadgeEventChannelSO _worldBadgeChannel;
         [SerializeField] private float _maxInteractDistance = 3.8f;
+        [SerializeField] private float _maxBadgeDistance = 5.6f;
 
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
@@ -17,11 +19,13 @@ namespace EmberIsle.Gameplay
         private BaseBuildingController _building;
         private Renderer _lastHighlightedRenderer;
         private MaterialPropertyBlock _mpb;
+        private float _badgeTimer;
 
-        public void Configure(Transform cameraTransform, InteractionPromptEventChannelSO promptChannel)
+        public void Configure(Transform cameraTransform, InteractionPromptEventChannelSO promptChannel, WorldBadgeEventChannelSO worldBadgeChannel = null)
         {
             _cameraTransform = cameraTransform;
             _promptChannel = promptChannel;
+            _worldBadgeChannel = worldBadgeChannel;
         }
 
         private void Awake()
@@ -40,22 +44,42 @@ namespace EmberIsle.Gameplay
             {
                 ClearHighlight();
                 _promptChannel?.Raise(new InteractionPromptData { visible = false });
+                _worldBadgeChannel?.Raise(new WorldBadgeSnapshot { visible = false });
                 return;
             }
 
             IInteractable target = null;
+            IWorldBadgeSource badgeSource = null;
             Renderer targetRenderer = null;
 
-            if (Physics.Raycast(_cameraTransform.position, _cameraTransform.forward, out RaycastHit hit, _maxInteractDistance))
+            if (Physics.Raycast(_cameraTransform.position, _cameraTransform.forward, out RaycastHit hit, _maxBadgeDistance))
             {
-                target = hit.collider.GetComponentInParent<IInteractable>();
-                if (target != null)
+                badgeSource = hit.collider.GetComponentInParent<IWorldBadgeSource>();
+                if (hit.distance <= _maxInteractDistance)
                 {
-                    targetRenderer = hit.collider.GetComponent<Renderer>();
-                    if (targetRenderer == null)
+                    target = hit.collider.GetComponentInParent<IInteractable>();
+                    if (target != null)
                     {
-                        targetRenderer = hit.collider.GetComponentInChildren<Renderer>();
+                        targetRenderer = hit.collider.GetComponent<Renderer>();
+                        if (targetRenderer == null)
+                        {
+                            targetRenderer = hit.collider.GetComponentInChildren<Renderer>();
+                        }
                     }
+                }
+            }
+
+            _badgeTimer += Time.deltaTime;
+            if (_badgeTimer >= 0.08f)
+            {
+                _badgeTimer = 0f;
+                if (badgeSource != null && badgeSource.TryGetWorldBadge(out WorldBadgeSnapshot badge))
+                {
+                    _worldBadgeChannel?.Raise(badge);
+                }
+                else
+                {
+                    _worldBadgeChannel?.Raise(new WorldBadgeSnapshot { visible = false });
                 }
             }
 

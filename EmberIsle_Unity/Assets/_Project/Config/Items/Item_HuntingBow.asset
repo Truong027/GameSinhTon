@@ -29,6 +29,9 @@ MonoBehaviour:
   repelsShadowStalkers: 0
   isRangedWeapon: 1
   ammoItem: {fileID: 11400000, guid: c2665a13bfd9f524baf0d69367b38b73, type: 2}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
   isFood: 0
   nutritionBonusHp: 0
   nutritionBonusStamina: 0

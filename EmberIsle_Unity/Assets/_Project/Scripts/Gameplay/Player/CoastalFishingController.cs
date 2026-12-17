@@ -1,0 +1,257 @@
+using UnityEngine;
+using EmberIsle.Core;
+
+namespace EmberIsle.Gameplay
+{
+    public sealed class CoastalFishingController : MonoBehaviour
+    {
+        private enum FishingState
+        {
+            Idle = 0,
+            WaitingForBite = 1,
+            Biting = 2
+        }
+
+        [SerializeField] private Transform _cameraTransform;
+        [SerializeField] private Transform _rodTipSocket;
+        [SerializeField] private ItemDataSO _coastalTrout;
+        [SerializeField] private ItemDataSO _lagoonPerch;
+        [SerializeField] private ItemToastEventChannelSO _itemToastEvent;
+
+        private PlayerInputReader _input;
+        private PlayerSurvivalController _player;
+        private GameSessionManager _session;
+        private ISfxService _sfx;
+        private ImpactVfxManager _vfx;
+
+        private FishingState _state = FishingState.Idle;
+        private float _stateTimer;
+        private Vector3 _bobberPos;
+        private GameObject _bobberGo;
+        private LineRenderer _lineRenderer;
+
+        public bool IsCasting => _state != FishingState.Idle;
+        public bool IsBiting => _state == FishingState.Biting;
+
+        public void Configure(
+            Transform cameraTransform,
+            Transform rodTipSocket,
+            ItemDataSO coastalTrout,
+            ItemDataSO lagoonPerch,
+            ItemToastEventChannelSO itemToastEvent = null)
+        {
+            _cameraTransform = cameraTransform;
+            _rodTipSocket = rodTipSocket;
+            _coastalTrout = coastalTrout;
+            _lagoonPerch = lagoonPerch;
+            _itemToastEvent = itemToastEvent;
+        }
+
+        private void Awake()
+        {
+            _input = GetComponent<PlayerInputReader>();
+            _player = GetComponent<PlayerSurvivalController>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            _vfx = FindAnyObjectByType<ImpactVfxManager>();
+            EnsureVisuals();
+        }
+
+        private void Update()
+        {
+            if (_player == null || _input == null) return;
+            if (_session != null && _session.IsInventoryOrPauseOpen)
+            {
+                if (IsCasting) CancelCast();
+                return;
+            }
+
+            ItemDataSO held = _player.ActiveHeldItem;
+            bool holdingRod = held != null && held.isFishingRod;
+            if (!holdingRod)
+            {
+                if (IsCasting) CancelCast();
+                return;
+            }
+
+            if (_input.SecondaryPressed && IsCasting)
+            {
+                CancelCast();
+                return;
+            }
+
+            if (_input.PrimaryPressed)
+            {
+                HandlePrimaryPress();
+            }
+
+            TickState(Time.deltaTime);
+            UpdateVisualLine();
+        }
+
+        private void HandlePrimaryPress()
+        {
+            switch (_state)
+            {
+                case FishingState.Idle:
+                    TryCastLine();
+                    break;
+                case FishingState.WaitingForBite:
+                    _player?.ShowToast("Reeled in too early!");
+                    CancelCast();
+                    break;
+                case FishingState.Biting:
+                    ReelInCatch();
+                    break;
+            }
+        }
+
+        private void TryCastLine()
+        {
+            if (_cameraTransform == null) return;
+
+            bool foundWater = false;
+            Vector3 castSpot = Vector3.zero;
+            for (float dist = 4.0f; dist <= 14.0f; dist += 1.0f)
+            {
+                Vector3 sample = transform.position + _cameraTransform.forward * dist;
+                float groundY = IslandTopology.SampleHeight(sample.x, sample.z);
+                if (groundY < 0.08f)
+                {
+                    castSpot = new Vector3(sample.x, 0.04f, sample.z);
+                    foundWater = true;
+                    break;
+                }
+            }
+
+            if (!foundWater)
+            {
+                _player?.ShowToast("Face coastal ocean or Emerald Lagoon water to cast!");
+                return;
+            }
+
+            _bobberPos = castSpot;
+            _state = FishingState.WaitingForBite;
+            _stateTimer = Random.Range(3.0f, 5.0f);
+            _sfx?.PlaySfx(SfxKind.WaterSplash, _bobberPos, 0.75f);
+            _vfx?.PlayImpact(ImpactVfxKind.TreeFallDust, _bobberPos, Vector3.up);
+            _player?.ShowToast("Line cast... wait for a bite!");
+        }
+
+        private void TickState(float dt)
+        {
+            if (_state == FishingState.Idle) return;
+
+            if (Vector3.Distance(transform.position, _bobberPos) > 16.5f)
+            {
+                CancelCast();
+                return;
+            }
+
+            _stateTimer -= dt;
+            if (_state == FishingState.WaitingForBite && _stateTimer <= 0f)
+            {
+                _state = FishingState.Biting;
+                _stateTimer = 2.6f;
+                _sfx?.PlaySfx(SfxKind.WaterSplash, _bobberPos, 0.95f);
+                _vfx?.PlayImpact(ImpactVfxKind.TreeFallDust, _bobberPos, Vector3.up);
+                _player?.ShowToast("FISH ON! Click [LMB] to reel in!");
+            }
+            else if (_state == FishingState.Biting && _stateTimer <= 0f)
+            {
+                _player?.ShowToast("The fish slipped away...");
+                CancelCast();
+            }
+        }
+
+        private void ReelInCatch()
+        {
+            ItemDataSO fish = ResolveCatchForPosition(_bobberPos);
+            if (fish != null && _player != null && _player.TryAddItem(fish, 1))
+            {
+                _sfx?.PlaySfx(SfxKind.PickupPop, transform.position, 0.85f);
+                _itemToastEvent?.Raise(new ItemToastPayload
+                {
+                    item = fish,
+                    title = $"Caught {fish.displayName}!",
+                    subtitle = "Grill over a Campfire or cook Hearty Stew",
+                    kind = ToastKind.CaughtFish
+                });
+            }
+            CancelCast();
+        }
+
+        public ItemDataSO ResolveCatchForPosition(Vector3 worldPos)
+        {
+            RegionId reg = IslandRegionCatalog.GetRegionAt(worldPos).id;
+            string fishId = FishingRegionResolver.ResolveFishId(reg);
+            if (fishId == "LagoonPerch" && _lagoonPerch != null) return _lagoonPerch;
+            return _coastalTrout != null ? _coastalTrout : _lagoonPerch;
+        }
+
+        public void CancelCast()
+        {
+            _state = FishingState.Idle;
+            _stateTimer = 0f;
+            if (_bobberGo != null) _bobberGo.SetActive(false);
+            if (_lineRenderer != null) _lineRenderer.enabled = false;
+        }
+
+        private void EnsureVisuals()
+        {
+            if (_bobberGo == null)
+            {
+                _bobberGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                _bobberGo.name = "FishingBobber";
+                Destroy(_bobberGo.GetComponent<Collider>());
+                _bobberGo.transform.localScale = Vector3.one * 0.16f;
+                Renderer r = _bobberGo.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    Material mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    mat.SetColor("_BaseColor", new Color(0.92f, 0.24f, 0.18f, 1f));
+                    r.sharedMaterial = mat;
+                }
+                _bobberGo.SetActive(false);
+            }
+
+            if (_lineRenderer == null)
+            {
+                _lineRenderer = gameObject.AddComponent<LineRenderer>();
+                _lineRenderer.positionCount = 2;
+                _lineRenderer.startWidth = 0.012f;
+                _lineRenderer.endWidth = 0.008f;
+                Material lineMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
+                lineMat.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.90f, 0.9f));
+                _lineRenderer.sharedMaterial = lineMat;
+                _lineRenderer.enabled = false;
+            }
+        }
+
+        private void UpdateVisualLine()
+        {
+            if (_state == FishingState.Idle) return;
+
+            float bobOffset = _state == FishingState.Biting
+                ? Mathf.Sin(Time.time * 24f) * 0.08f - 0.05f
+                : Mathf.Sin(Time.time * 3.2f) * 0.03f;
+
+            Vector3 bobPos = _bobberPos + new Vector3(0f, bobOffset, 0f);
+            if (_bobberGo != null)
+            {
+                if (!_bobberGo.activeSelf) _bobberGo.SetActive(true);
+                _bobberGo.transform.position = bobPos;
+            }
+
+            if (_lineRenderer != null)
+            {
+                if (!_lineRenderer.enabled) _lineRenderer.enabled = true;
+                Vector3 tip = _rodTipSocket != null
+                    ? _rodTipSocket.position + _rodTipSocket.forward * 0.55f + Vector3.up * 0.35f
+                    : (_cameraTransform != null ? _cameraTransform.position + _cameraTransform.forward * 0.7f : transform.position + Vector3.up * 1.4f);
+                _lineRenderer.SetPosition(0, tip);
+                _lineRenderer.SetPosition(1, bobPos);
+            }
+        }
+    }
+}

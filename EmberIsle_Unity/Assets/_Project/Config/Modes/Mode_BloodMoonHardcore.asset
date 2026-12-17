@@ -27,3 +27,4 @@ MonoBehaviour:
   dropInventoryOnDeath: 0
   permadeath: 1
   freeBuildCost: 0
+  buildCostMultiplier: 1

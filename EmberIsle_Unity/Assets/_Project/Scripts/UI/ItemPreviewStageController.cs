@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using EmberIsle.Core;
 
 namespace EmberIsle.UI
@@ -10,6 +11,7 @@ namespace EmberIsle.UI
 
         private GameObject _spawnedPreview;
         private ItemDataSO _currentItem;
+        private bool _isDragging;
 
         public void Configure(Transform turntablePivot, Camera previewCamera)
         {
@@ -17,8 +19,19 @@ namespace EmberIsle.UI
             _previewCamera = previewCamera;
         }
 
+        public void SetDragging(bool dragging) => _isDragging = dragging;
+
+        public void RotateManual(float deltaYaw)
+        {
+            if (_turntablePivot != null)
+            {
+                _turntablePivot.Rotate(Vector3.up, deltaYaw, Space.World);
+            }
+        }
+
         public void ShowItem(ItemDataSO item)
         {
+            if (_previewCamera != null) _previewCamera.enabled = (item != null);
             if (_currentItem == item) return;
             _currentItem = item;
 
@@ -36,7 +49,7 @@ namespace EmberIsle.UI
             _spawnedPreview = Instantiate(source, _turntablePivot, false);
             _spawnedPreview.transform.localPosition = Vector3.zero;
             _spawnedPreview.transform.localRotation = Quaternion.Euler(14f, 25f, 0f);
-            _spawnedPreview.transform.localScale = Vector3.one * 1.4f;
+            _spawnedPreview.transform.localScale = Vector3.one * 1.45f;
 
             foreach (Collider col in _spawnedPreview.GetComponentsInChildren<Collider>()) col.enabled = false;
             foreach (Rigidbody rb in _spawnedPreview.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
@@ -44,10 +57,20 @@ namespace EmberIsle.UI
 
         private void Update()
         {
-            if (_turntablePivot != null && _spawnedPreview != null)
+            if (_turntablePivot != null && _spawnedPreview != null && !_isDragging)
             {
-                _turntablePivot.Rotate(Vector3.up, 42f * Time.unscaledDeltaTime, Space.World);
+                _turntablePivot.Rotate(Vector3.up, 38f * Time.unscaledDeltaTime, Space.World);
             }
         }
+    }
+
+    public sealed class PreviewDragRotator : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    {
+        [SerializeField] private ItemPreviewStageController _stage;
+
+        public void Configure(ItemPreviewStageController stage) => _stage = stage;
+        public void OnBeginDrag(PointerEventData eventData) => _stage?.SetDragging(true);
+        public void OnDrag(PointerEventData eventData) => _stage?.RotateManual(-eventData.delta.x * 0.65f);
+        public void OnEndDrag(PointerEventData eventData) => _stage?.SetDragging(false);
     }
 }

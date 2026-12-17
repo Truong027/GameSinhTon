@@ -407,7 +407,7 @@ def build_all():
     lichen = np.clip((fbm(10, 10, 4, 103, S_HI) - 0.58) * 3.4, 0.0, 1.0)
     alb = blend_color(h, (0.11, 0.07, 0.05), (0.35, 0.24, 0.15))
     alb = blend_color(lichen * 0.45, alb, (0.24, 0.31, 0.17))
-    save_triplet("Bark_Pine", alb, h, zero_h, 0.08 + h * 0.14, 13.0, 2.4)
+    save_triplet("Bark_Pine", alb, h, zero_h, 0.04 + h * 0.10, 13.0, 2.6)
 
     # 2. Terrain_Sand (1024 - coastal ripples + fine quartz grain + scattered pebbles)
     ripple = np.sin((xx_h * 13.0 + fbm(6, 6, 4, 701, S_HI) * 2.2) * np.pi * 2.0) * 0.5 + 0.5
@@ -417,7 +417,7 @@ def build_all():
     h = np.clip(ripple * 0.46 + grain * 0.38 + pebbles * 0.16, 0.0, 1.0)
     alb = blend_color(h, (0.56, 0.48, 0.35), (0.76, 0.68, 0.52))
     alb = blend_color(pebbles * 0.75, alb, (0.42, 0.39, 0.35))
-    save_triplet("Terrain_Sand", alb, h, zero_h, 0.18 + grain * 0.14 + pebbles * 0.25, 5.2, 1.6)
+    save_triplet("Terrain_Sand", alb, h, zero_h, 0.10 + grain * 0.10 + pebbles * 0.12, 5.6, 1.9)
 
     # 3. Terrain_Grass (1024 - lush wild meadow turf + soil + clover)
     turf = fbm(24, 24, 6, 801, S_HI)
@@ -427,7 +427,7 @@ def build_all():
     alb = blend_color(soil, (0.16, 0.13, 0.08), (0.14, 0.26, 0.09))
     alb = blend_color(turf, alb * 0.90, (0.24, 0.38, 0.13))
     alb = blend_color(np.clip((micro_blade - 0.52) * 2.4, 0.0, 0.42), alb, (0.33, 0.35, 0.15))
-    save_triplet("Terrain_Grass", alb, h, zero_h, 0.14 + micro_blade * 0.12, 8.2, 1.8)
+    save_triplet("Terrain_Grass", alb, h, zero_h, 0.08 + micro_blade * 0.10, 8.6, 2.1)
 
     # 4. Terrain_ForestFloor (1024 - damp dark woodland soil + fallen pine needles + moss)
     humus = fbm(12, 12, 5, 851, S_HI)
@@ -439,7 +439,7 @@ def build_all():
     alb = blend_color(np.clip((needles_l * 0.5 + needles_r * 0.5 - 0.42) * 2.2, 0.0, 0.72), alb, (0.31, 0.22, 0.11))
     moss_patch = np.clip((fbm(8, 8, 4, 855, S_HI) - 0.58) * 3.2, 0.0, 0.60)
     alb = blend_color(moss_patch, alb, (0.16, 0.25, 0.10))
-    save_triplet("Terrain_ForestFloor", alb, h, zero_h, 0.16 + humus * 0.12, 8.8, 2.2)
+    save_triplet("Terrain_ForestFloor", alb, h, zero_h, 0.08 + humus * 0.12, 9.2, 2.4)
 
     # 5. Terrain_Rock (1024 - Voronoi fractured coastal granite + strata + cliff moss)
     _, rock_edge, rock_cell = tileable_voronoi(10, 10, 904, S_HI, jitter=0.92)
@@ -450,7 +450,7 @@ def build_all():
     alb = blend_color(h, (0.16, 0.17, 0.19), (0.44, 0.44, 0.42))
     moss = np.clip((fbm(10, 10, 4, 903, S_HI) - 0.60) * 3.0, 0.0, 0.48)
     alb = blend_color(moss, alb, (0.18, 0.28, 0.13))
-    save_triplet("Terrain_Rock", alb, h, zero_h, 0.20 + vor_block * 0.24, 13.0, 2.5)
+    save_triplet("Terrain_Rock", alb, h, zero_h, 0.10 + vor_block * 0.14, 13.5, 2.7)
 
     # 6. Stone_Flint (1024)
     _, flint_edge, _ = tileable_voronoi(12, 12, 303, S_HI, jitter=0.88)
@@ -458,7 +458,7 @@ def build_all():
     micro = fbm(40, 40, 4, 302, S_HI)
     h = np.clip(np.clip(flint_edge * 2.1, 0.0, 1.0) * 0.45 + cracks * 0.35 + micro * 0.20, 0.0, 1.0)
     alb = blend_color(h, (0.14, 0.15, 0.18), (0.39, 0.41, 0.45))
-    save_triplet("Stone_Flint", alb, h, zero_h, 0.24 + (1.0 - cracks) * 0.28, 11.0, 2.2)
+    save_triplet("Stone_Flint", alb, h, zero_h, 0.10 + (1.0 - cracks) * 0.18, 11.5, 2.5)
 
     # 7. Wood_Timber (1024)
     grain_x = fbm(34, 4, 5, 201, S_HI)
@@ -467,7 +467,7 @@ def build_all():
     h = np.clip(grain_x * 0.55 + rings * 0.35 - plank_seam * 0.50, 0.0, 1.0)
     alb = blend_color(h, (0.29, 0.19, 0.10), (0.55, 0.38, 0.22))
     alb *= (1.0 - plank_seam[..., None] * 0.48)
-    save_triplet("Wood_Timber", alb, h, zero_h, 0.18 + rings * 0.16, 6.2, 2.2)
+    save_triplet("Wood_Timber", alb, h, zero_h, 0.10 + rings * 0.14, 6.8, 2.4)
 
     # 8. Water_Normal (1024 - seamless capillary ripple & swell normal map)
     w_a = fbm(12, 18, 5, 1901, S_HI)
@@ -481,7 +481,7 @@ def build_all():
     hide = fbm(12, 12, 4, 1402, S_HI)
     h = np.clip(bristle * 0.68 + hide * 0.32, 0.0, 1.0)
     alb = blend_color(h, (0.12, 0.08, 0.06), (0.31, 0.19, 0.12))
-    save_triplet("Skin_Boar", alb, h, zero_h, 0.14 + bristle * 0.10, 8.5, 1.8)
+    save_triplet("Skin_Boar", alb, h, zero_h, 0.08 + bristle * 0.10, 8.8, 2.0)
 
     # 10. Skin_Stalker (1024)
     sinew = ridge_fbm(18, 32, 6, 1501, S_HI)
@@ -515,14 +515,14 @@ def build_all():
     clumps = fbm(10, 10, 4, 602, S)
     h = np.clip(needles * 0.65 + clumps * 0.35, 0.0, 1.0)
     alb = blend_color(h, (0.07, 0.16, 0.08), (0.20, 0.36, 0.16))
-    save_triplet("Foliage_Pine", alb, h, zero, 0.15 + h * 0.14, 7.5, 1.8)
+    save_triplet("Foliage_Pine", alb, h, zero, 0.08 + h * 0.12, 7.8, 2.0)
 
     # 14. Leather_Fabric
     weave = (np.sin(xx * 96.0 * np.pi) * np.sin(yy * 96.0 * np.pi)) * 0.5 + 0.5
     creases = fbm(12, 12, 4, 1001, S)
     h = np.clip(creases * 0.72 + weave * 0.28, 0.0, 1.0)
     alb = blend_color(h, (0.26, 0.16, 0.10), (0.45, 0.29, 0.18))
-    save_triplet("Leather_Fabric", alb, h, zero, 0.22 + creases * 0.18, 5.5, 1.6)
+    save_triplet("Leather_Fabric", alb, h, zero, 0.12 + creases * 0.14, 6.0, 1.9)
 
     # 15-17. Meat Raw/Cooked/Burnt
     muscle = fbm(14, 14, 5, 1101, S)
@@ -541,14 +541,14 @@ def build_all():
 
     char = ridge_fbm(18, 18, 5, 1301, S)
     alb = blend_color(char, (0.05, 0.05, 0.05), (0.17, 0.14, 0.12))
-    save_triplet("Meat_Burnt", alb, char, zero, 0.08 + char * 0.08, 7.5, 2.0)
+    save_triplet("Meat_Burnt", alb, char, zero, 0.04 + char * 0.06, 7.8, 2.2)
 
     # 18. Skin_Human
     pores = fbm(42, 42, 3, 1601, S)
     tone = fbm(8, 8, 3, 1602, S)
     h = np.clip(pores * 0.55 + tone * 0.45, 0.0, 1.0)
     alb = blend_color(h, (0.58, 0.41, 0.32), (0.76, 0.57, 0.46))
-    save_triplet("Skin_Human", alb, h, zero, 0.28 + pores * 0.08, 2.2, 1.0)
+    save_triplet("Skin_Human", alb, h, zero, 0.14 + pores * 0.10, 2.8, 1.3)
 
     # 19. Crystal_Conduit
     facets = ridge_fbm(8, 8, 4, 1701, S)
@@ -560,10 +560,26 @@ def build_all():
     alb = blend_color(skin, (0.38, 0.08, 0.18), (0.68, 0.16, 0.28))
     save_triplet("Berry_Organic", alb, skin, zero, 0.42 + skin * 0.22, 3.8, 1.2)
 
-    # 21-24. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
+    # 21. Soil_Wet (512 - rich damp tilled garden soil with moisture sheen)
+    furrow = np.sin((xx * 6.0 + fbm(6, 6, 3, 2001, S) * 0.4) * np.pi * 2.0) * 0.5 + 0.5
+    clod = fbm(22, 22, 5, 2002, S)
+    micro_soil = fbm(54, 54, 3, 2003, S)
+    h_soil = np.clip(furrow * 0.38 + clod * 0.44 + micro_soil * 0.18, 0.0, 1.0)
+    alb_soil = blend_color(h_soil, (0.07, 0.045, 0.03), (0.16, 0.10, 0.06))
+    save_triplet("Soil_Wet", alb_soil, h_soil, zero, 0.58 + (1.0 - furrow) * 0.24, 9.0, 2.4)
+
+    # 22. Fish_Scale (512 - iridescent wet silver-teal overlapping fish scales)
+    _, sc_edge, sc_id = tileable_voronoi(18, 12, 2101, S, jitter=0.22)
+    scale_h = np.clip(sc_edge * 2.1, 0.0, 1.0) * 0.65 + (1.0 - yy) * 0.20 + fbm(36, 36, 3, 2102, S) * 0.15
+    alb_fish = blend_color(scale_h, (0.16, 0.26, 0.32), (0.58, 0.72, 0.76))
+    alb_fish = blend_color(sc_id * 0.35, alb_fish, (0.28, 0.55, 0.58))
+    met_fish = np.clip(0.25 + scale_h * 0.20, 0.0, 0.45)
+    save_triplet("Fish_Scale", alb_fish, scale_h, met_fish, 0.65 + scale_h * 0.23, 5.5, 1.6)
+
+    # 23-26. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
     build_alpha_foliage_cards()
     build_soft_vfx_textures()
-    print(f"Generated 19 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
+    print(f"Generated 21 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
 
 
 if __name__ == "__main__":

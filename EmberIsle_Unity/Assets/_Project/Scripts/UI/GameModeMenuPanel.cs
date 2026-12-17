@@ -11,6 +11,7 @@ namespace EmberIsle.UI
         [SerializeField] private Button[] _modeButtons;
         [SerializeField] private Text[] _modeLabels;
         [SerializeField] private Button _resumeButton;
+        [SerializeField] private Text _resumeLabel;
         [SerializeField] private Button _saveButton;
         [SerializeField] private Button _loadButton;
         [SerializeField] private Text _activeModeText;
@@ -67,7 +68,8 @@ namespace EmberIsle.UI
             }
             if (_resumeButton != null)
             {
-                _resumeButton.onClick.AddListener(() => _session?.ResumeGame());
+                _resumeLabel = _resumeButton.GetComponentInChildren<Text>();
+                _resumeButton.onClick.AddListener(() => _session?.StartOrResumeFromMenu());
             }
             if (_saveButton != null)
             {
@@ -109,13 +111,17 @@ namespace EmberIsle.UI
             {
                 _activeModeText.text = $"Current Mode: {_session.ActiveMode.displayName}";
             }
+            if (_resumeLabel != null)
+            {
+                _resumeLabel.text = _session.HasCreatedCharacter ? "RESUME SURVIVAL" : "START / CREATE SURVIVOR";
+            }
         }
 
         private void OnModeSelected(int index)
         {
             if (_session == null || _session.AvailableModes == null) return;
             if (index < 0 || index >= _session.AvailableModes.Length) return;
-            _session.SelectAndStartMode(_session.AvailableModes[index]);
+            _session.StartOrResumeFromMenu(_session.AvailableModes[index]);
         }
     }
 }

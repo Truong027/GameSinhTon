@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_22_HeartyStew
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 22_HeartyStew
+  outputItem: {fileID: 11400000, guid: ebcb592c3f3523142a2b1061af8def01, type: 2}
+  outputCount: 1
+  requiredStation: 1
+  ingredients:
+  - item: {fileID: 11400000, guid: 4402600f731e9734eb150f33371748c9, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 11ab42469ece8744cb2e14c93e228166, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 28ee2570c633df14c8b703668e53166d, type: 2}
+    count: 1

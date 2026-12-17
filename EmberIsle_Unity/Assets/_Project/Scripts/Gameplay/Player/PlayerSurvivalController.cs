@@ -11,6 +11,10 @@ namespace EmberIsle.Gameplay
         [SerializeField] private GameFeelConfigSO _feelConfig;
         [SerializeField] private VitalsEventChannelSO _vitalsEvent;
         [SerializeField] private StringEventChannelSO _toastEvent;
+        [SerializeField] private ItemToastEventChannelSO _itemToastEvent;
+        [SerializeField] private InventorySnapshotEventChannelSO _inventorySnapshotEvent;
+        [SerializeField] private CraftRequestEventChannelSO _craftRequestEvent;
+        [SerializeField] private InventoryActionEventChannelSO _inventoryActionEvent;
         [SerializeField] private ItemDataSO _arrowProjectileItem;
         [SerializeField] private ProjectileArrow _arrowPrefab;
         [SerializeField] private GameObject _deathPouchPrefab;
@@ -37,6 +41,12 @@ namespace EmberIsle.Gameplay
         private Vector3 _respawnPoint;
         private bool _hasDeathPending;
 
+        private readonly InventorySnapshot _cachedSnapshot = new InventorySnapshot { slots = new ItemStack[24] };
+        private CraftingStationType _lastPublishedStation = CraftingStationType.Hand;
+        private WeatherState _lastPublishedWeather = WeatherState.Clear;
+        private bool _lastPublishedSwimming;
+        private float _snapshotSyncTimer;
+
         public InventoryModel Inventory { get; } = new InventoryModel(24, 8);
         public SurvivalVitalsModel Vitals { get; } = new SurvivalVitalsModel(100f, 100f);
         public int SelectedHotbarIndex { get; private set; }
@@ -54,7 +64,11 @@ namespace EmberIsle.Gameplay
             StringEventChannelSO toastEvent,
             ItemDataSO arrowItem,
             ProjectileArrow arrowPrefab,
-            GameObject deathPouchPrefab = null)
+            GameObject deathPouchPrefab = null,
+            ItemToastEventChannelSO itemToastEvent = null,
+            InventorySnapshotEventChannelSO inventorySnapshotEvent = null,
+            CraftRequestEventChannelSO craftRequestEvent = null,
+            InventoryActionEventChannelSO inventoryActionEvent = null)
         {
             _cameraTransform = cameraTransform;
             _viewmodelRig = viewmodelRig;
@@ -64,6 +78,10 @@ namespace EmberIsle.Gameplay
             _arrowProjectileItem = arrowItem;
             _arrowPrefab = arrowPrefab;
             _deathPouchPrefab = deathPouchPrefab;
+            _itemToastEvent = itemToastEvent;
+            _inventorySnapshotEvent = inventorySnapshotEvent;
+            _craftRequestEvent = craftRequestEvent;
+            _inventoryActionEvent = inventoryActionEvent;
         }
 
         private void Awake()
@@ -84,7 +102,27 @@ namespace EmberIsle.Gameplay
                 _arrowPool = new ComponentPool<ProjectileArrow>(_arrowPrefab, null, 8);
             }
 
-            Inventory.OnChanged += RefreshHeldItemVisual;
+            Inventory.OnChanged += OnInventoryChanged;
+        }
+
+        private void OnEnable()
+        {
+            if (_craftRequestEvent != null) _craftRequestEvent.Raised += HandleCraftRequest;
+            if (_inventoryActionEvent != null) _inventoryActionEvent.Raised += HandleInventoryAction;
+            if (_session != null) _session.OnSessionUiStateChanged += PublishInventorySnapshot;
+        }
+
+        private void OnDisable()
+        {
+            if (_craftRequestEvent != null) _craftRequestEvent.Raised -= HandleCraftRequest;
+            if (_inventoryActionEvent != null) _inventoryActionEvent.Raised -= HandleInventoryAction;
+            if (_session != null) _session.OnSessionUiStateChanged -= PublishInventorySnapshot;
+        }
+
+        private void OnInventoryChanged()
+        {
+            RefreshHeldItemVisual();
+            PublishInventorySnapshot();
         }
 
         private void Start()
@@ -92,12 +130,14 @@ namespace EmberIsle.Gameplay
             ApplyModeConfig(_session != null ? _session.ActiveMode : null);
             RefreshHeldItemVisual();
             PublishVitals();
+            PublishInventorySnapshot();
         }
 
         public void ApplyModeConfig(SurvivalModeConfigSO mode)
         {
             Vitals.ConfigureFromMode(mode);
             PublishVitals();
+            PublishInventorySnapshot();
         }
 
         public void ResetStarterKit(ItemDataSO[] starterItems)
@@ -121,6 +161,7 @@ namespace EmberIsle.Gameplay
             SelectedHotbarIndex = 0;
             RefreshHeldItemVisual();
             PublishVitals();
+            PublishInventorySnapshot();
         }
 
         private void Update()
@@ -170,6 +211,7 @@ namespace EmberIsle.Gameplay
             if (index < 0 || index >= Inventory.HotbarCount) return;
             SelectedHotbarIndex = index;
             RefreshHeldItemVisual();
+            PublishInventorySnapshot();
         }
 
         private void HandleActions(float dt)
@@ -213,6 +255,11 @@ namespace EmberIsle.Gameplay
             {
                 OpenNarrativeKnot(item.inkKnotOnRead);
                 _actionCooldownTimer = 0.4f;
+                return;
+            }
+
+            if (item != null && item.isFishingRod)
+            {
                 return;
             }
 
@@ -326,17 +373,19 @@ namespace EmberIsle.Gameplay
             return true;
         }
 
-        private void DropActiveWorldItem()
+        private void DropActiveWorldItem() => DropSlotWorldItem(SelectedHotbarIndex);
+
+        private void DropSlotWorldItem(int slotIndex)
         {
-            ItemStack held = Inventory.GetSlot(SelectedHotbarIndex);
-            if (held.IsEmpty || held.item.worldPrefab == null || _cameraTransform == null) return;
+            ItemStack stack = Inventory.GetSlot(slotIndex);
+            if (stack.IsEmpty || stack.item.worldPrefab == null || _cameraTransform == null) return;
 
             Vector3 dropPos = _cameraTransform.position + _cameraTransform.forward * 1.15f;
-            GameObject go = Instantiate(held.item.worldPrefab, dropPos, Quaternion.identity);
+            GameObject go = Instantiate(stack.item.worldPrefab, dropPos, Quaternion.identity);
             WorldItemPickup pickup = go.GetComponent<WorldItemPickup>();
             if (pickup != null)
             {
-                pickup.Initialize(held.item, 1, held.durability);
+                pickup.Initialize(stack.item, 1, stack.durability);
             }
             Rigidbody rb = go.GetComponent<Rigidbody>();
             if (rb != null)
@@ -344,7 +393,7 @@ namespace EmberIsle.Gameplay
                 rb.linearVelocity = _cameraTransform.forward * 4.5f + Vector3.up * 1.8f;
             }
 
-            Inventory.RemoveFromSlot(SelectedHotbarIndex, 1);
+            Inventory.RemoveFromSlot(slotIndex, 1);
         }
 
         private void TickEnvironmentAndVitals(float dt)
@@ -410,6 +459,18 @@ namespace EmberIsle.Gameplay
                 _vitalsEmitTimer = 0f;
                 PublishVitals();
             }
+
+            _snapshotSyncTimer += dt;
+            if (_snapshotSyncTimer >= 0.2f)
+            {
+                _snapshotSyncTimer = 0f;
+                WeatherState wx = _weather != null ? _weather.CurrentWeather : WeatherState.Clear;
+                bool swim = _fps != null && _fps.IsSwimming;
+                if (NearbyStation != _lastPublishedStation || wx != _lastPublishedWeather || swim != _lastPublishedSwimming)
+                {
+                    PublishInventorySnapshot();
+                }
+            }
         }
 
         public void ReceiveEnemyDamage(float rawDamage)
@@ -463,9 +524,29 @@ namespace EmberIsle.Gameplay
             bool addedAny = leftover < count;
             if (addedAny)
             {
+                int addedCount = count - leftover;
                 _sfx?.PlaySfx(SfxKind.PickupPop, transform.position, 0.6f);
+                _itemToastEvent?.Raise(new ItemToastPayload
+                {
+                    item = item,
+                    title = $"+{addedCount} {item.displayName}",
+                    subtitle = $"{item.category} · Total {Inventory.CountOf(item)}",
+                    kind = ToastKind.Pickup
+                });
             }
             return addedAny;
+        }
+
+        public void NotifyCrafted(ItemDataSO item, int count)
+        {
+            if (item == null) return;
+            _itemToastEvent?.Raise(new ItemToastPayload
+            {
+                item = item,
+                title = $"Crafted {item.displayName} x{Mathf.Max(1, count)}",
+                subtitle = "Added to Inventory",
+                kind = ToastKind.Crafted
+            });
         }
 
         public void RestoreFromConsumable(ItemDataSO item)
@@ -521,6 +602,7 @@ namespace EmberIsle.Gameplay
             Vitals.SetExactVitals(hp, stam, thirst, warmth);
             RefreshHeldItemVisual();
             PublishVitals();
+            PublishInventorySnapshot();
         }
 
         public void OpenNarrativeKnot(string knotName)
@@ -548,6 +630,76 @@ namespace EmberIsle.Gameplay
         private void PublishVitals()
         {
             _vitalsEvent?.Raise(Vitals.ToSnapshot());
+        }
+
+        public void PublishInventorySnapshot()
+        {
+            if (_inventorySnapshotEvent == null) return;
+            if (_cachedSnapshot.slots == null || _cachedSnapshot.slots.Length != Inventory.SlotCount)
+            {
+                _cachedSnapshot.slots = new ItemStack[Inventory.SlotCount];
+            }
+
+            int used = 0;
+            for (int i = 0; i < Inventory.SlotCount; i++)
+            {
+                ItemStack s = Inventory.GetSlot(i);
+                _cachedSnapshot.slots[i] = s;
+                if (!s.IsEmpty) used++;
+            }
+
+            SurvivalModeConfigSO mode = _session != null ? _session.ActiveMode : null;
+            WeatherState wx = _weather != null ? _weather.CurrentWeather : WeatherState.Clear;
+            bool swim = _fps != null && _fps.IsSwimming;
+
+            _cachedSnapshot.selectedHotbarIndex = SelectedHotbarIndex;
+            _cachedSnapshot.nearbyStation = NearbyStation;
+            _cachedSnapshot.freeBuildCost = mode != null && mode.freeBuildCost;
+            _cachedSnapshot.buildCostMultiplier = mode != null ? mode.buildCostMultiplier : 1f;
+            _cachedSnapshot.weatherName = wx.ToString().ToUpperInvariant();
+            _cachedSnapshot.isSwimming = swim;
+            _cachedSnapshot.usedSlotCount = used;
+            _cachedSnapshot.isInventoryOpen = _session != null && _session.IsInventoryOpen;
+
+            _lastPublishedStation = NearbyStation;
+            _lastPublishedWeather = wx;
+            _lastPublishedSwimming = swim;
+
+            _inventorySnapshotEvent.Raise(_cachedSnapshot);
+        }
+
+        private void HandleCraftRequest(CraftingRecipeSO recipe)
+        {
+            if (recipe == null || recipe.outputItem == null) return;
+            bool freeCraft = _session != null && _session.ActiveMode != null && _session.ActiveMode.freeBuildCost;
+            if (CraftingLogic.TryCraft(recipe, Inventory, NearbyStation, freeCraft))
+            {
+                _sfx?.PlayUiSfx(SfxKind.CraftChime, 0.85f);
+                ShowToast($"Crafted {recipe.outputItem.displayName} x{recipe.outputCount}!");
+                NotifyCrafted(recipe.outputItem, recipe.outputCount);
+                PublishInventorySnapshot();
+            }
+            else
+            {
+                _sfx?.PlayUiSfx(SfxKind.UiClick, 0.6f);
+                ShowToast("Missing materials or required station!");
+            }
+        }
+
+        private void HandleInventoryAction(InventorySlotAction action)
+        {
+            switch (action.kind)
+            {
+                case SlotActionKind.SelectHotbar:
+                    SelectHotbar(action.slotIndex);
+                    break;
+                case SlotActionKind.UseOrConsume:
+                    TryConsumeSlot(action.slotIndex);
+                    break;
+                case SlotActionKind.Drop:
+                    DropSlotWorldItem(action.slotIndex);
+                    break;
+            }
         }
     }
 

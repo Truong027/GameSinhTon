@@ -3,7 +3,7 @@ using EmberIsle.Core;
 
 namespace EmberIsle.Gameplay
 {
-    public sealed class CampfireStation : MonoBehaviour, IInteractable, IWarmthSource, IStationProvider
+    public sealed class CampfireStation : MonoBehaviour, IInteractable, IWarmthSource, IStationProvider, IWorldBadgeSource
     {
         private struct GrillSlot
         {
@@ -304,6 +304,44 @@ namespace EmberIsle.Gameplay
             if (ps == null) return;
             if (lit && !ps.isPlaying) ps.Play();
             else if (!lit && ps.isPlaying) ps.Stop();
+        }
+
+        public bool TryGetWorldBadge(out WorldBadgeSnapshot snapshot)
+        {
+            int occupied = CountOccupiedSlots();
+            float maxProgress = 0f;
+            string cookNote = string.Empty;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                ItemDataSO sItem = _slots[i].item;
+                if (sItem == null) continue;
+                if (sItem.isCookable && sItem.cookSeconds > 0f)
+                {
+                    float p = Mathf.Clamp01(_slots[i].elapsed / sItem.cookSeconds);
+                    if (p >= maxProgress)
+                    {
+                        maxProgress = p;
+                        cookNote = $" · Grilling {sItem.displayName} {Mathf.RoundToInt(p * 100f)}%";
+                    }
+                }
+                else
+                {
+                    cookNote = $" · {sItem.displayName} Ready!";
+                    maxProgress = 1f;
+                }
+            }
+
+            snapshot = new WorldBadgeSnapshot
+            {
+                visible = true,
+                worldPosition = transform.position + Vector3.up * 1.28f,
+                title = IsWarmthActive ? $"Campfire · Fuel {_fuelRemainingSeconds:0}s" : "Campfire (Unlit)",
+                subtitle = occupied > 0 ? $"Grill {occupied}/3{cookNote}" : (IsWarmthActive ? "Hold Raw Meat/Fish or Wood [E]" : "Add Wood or Stick Bundle [E]"),
+                progress = occupied > 0 ? maxProgress : Mathf.Clamp01(_fuelRemainingSeconds / 120f),
+                showProgress = IsWarmthActive || occupied > 0,
+                accentColor = IsWarmthActive ? new Color(1.0f, 0.58f, 0.20f, 1f) : new Color(0.62f, 0.68f, 0.75f, 1f)
+            };
+            return true;
         }
     }
 }

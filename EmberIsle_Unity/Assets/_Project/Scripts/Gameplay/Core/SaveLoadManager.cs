@@ -89,7 +89,13 @@ namespace EmberIsle.Gameplay
                 thirst = _player.Vitals.Thirst,
                 warmth = _player.Vitals.Warmth,
                 restedSeconds = _player.Vitals.RestedRemainingSeconds,
-                selectedHotbarIndex = _player.SelectedHotbarIndex
+                selectedHotbarIndex = _player.SelectedHotbarIndex,
+                hasCreatedCharacter = _session != null && _session.HasCreatedCharacter,
+                survivorName = _session != null ? _session.ActiveAppearance.survivorName : "Castaway",
+                bodyPreset = _session != null ? _session.ActiveAppearance.bodyPreset : 0,
+                hairStyle = _session != null ? _session.ActiveAppearance.hairStyle : 0,
+                skinToneIndex = _session != null ? _session.ActiveAppearance.skinToneIndex : 1,
+                outfitIndex = _session != null ? _session.ActiveAppearance.outfitIndex : 0
             };
 
             for (int i = 0; i < _player.Inventory.SlotCount; i++)
@@ -170,6 +176,18 @@ namespace EmberIsle.Gameplay
 
             _exploration?.SetDiscoveredRegions(data.discoveredRegions);
             _building?.ClearAndRestorePlacedPieces(data.placedBuildings);
+            if (_session != null && data.hasCreatedCharacter)
+            {
+                _session.RestoreCharacterAppearance(new CharacterAppearanceData
+                {
+                    hasCreatedCharacter = data.hasCreatedCharacter,
+                    survivorName = data.survivorName,
+                    bodyPreset = data.bodyPreset,
+                    hairStyle = data.hairStyle,
+                    skinToneIndex = data.skinToneIndex,
+                    outfitIndex = data.outfitIndex
+                });
+            }
 
             _sfx?.PlayUiSfx(SfxKind.PickupPop, 0.75f);
             _toastChannel?.Raise("Save Loaded (F9)");

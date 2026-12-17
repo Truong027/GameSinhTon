@@ -28,7 +28,12 @@ namespace EmberIsle.Editor
         GrassField = 20,
         FernCard = 21,
         BushLeafCard = 22,
-        ForestFloor = 23
+        ForestFloor = 23,
+        SoilWet = 24,
+        FishScale = 25,
+        ClothTunic = 26,
+        ClothTrousers = 27,
+        HairMat = 28
     }
 
     public sealed class PbrMeshBuilder

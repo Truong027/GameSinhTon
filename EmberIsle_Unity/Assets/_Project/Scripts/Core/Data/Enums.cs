@@ -46,7 +46,16 @@ namespace EmberIsle.Core
         BerrySeed = 20,
         AncientShard = 21,
         RadioBattery = 22,
-        CastawayJournal = 23
+        CastawayJournal = 23,
+        EmberHerbSeed = 24,
+        EmberHerb = 25,
+        SunRootSeed = 26,
+        SunRoot = 27,
+        FishingRod = 28,
+        CoastalTrout = 29,
+        LagoonPerch = 30,
+        GrilledFish = 31,
+        HeartyStew = 32
     }
 
     public enum CraftingStationType
@@ -69,7 +78,9 @@ namespace EmberIsle.Core
         StorageChest = 7,
         SpikeTrap = 8,
         CropPlot = 9,
-        StoneSmelter = 10
+        StoneSmelter = 10,
+        DeadfallTrap = 11,
+        BrazierPalisade = 12
     }
 
     public enum RecipeCraftStatus

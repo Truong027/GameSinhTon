@@ -41,4 +41,9 @@ namespace EmberIsle.Core
         void PlaySfx(SfxKind kind, Vector3 worldPos, float volume = 0.85f);
         void PlayUiSfx(SfxKind kind, float volume = 0.7f);
     }
+
+    public interface IWorldBadgeSource
+    {
+        bool TryGetWorldBadge(out WorldBadgeSnapshot snapshot);
+    }
 }

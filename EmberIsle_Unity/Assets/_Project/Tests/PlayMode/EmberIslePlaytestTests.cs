@@ -8,6 +8,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using EmberIsle.Core;
 using EmberIsle.Gameplay;
+using EmberIsle.UI;
 
 namespace EmberIsle.Tests.PlayMode
 {
@@ -333,6 +334,280 @@ namespace EmberIsle.Tests.PlayMode
             Assert.Greater(player.transform.position.y, 10.0f, "Loaded player should return stably to Signal Cliffs plateau.");
             Assert.IsEmpty(_errorLogs, "Console errors logged during core loop & save/load playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during core loop & save/load playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_Stage3_FarmingFishingTrapsBlueprint_AndCaptureVisuals()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            BaseBuildingController building = Object.FindAnyObjectByType<BaseBuildingController>();
+            CoastalFishingController fishing = Object.FindAnyObjectByType<CoastalFishingController>();
+            CropPlotStation cropPlot = Object.FindAnyObjectByType<CropPlotStation>();
+            DeadfallTrapStation deadfall = Object.FindAnyObjectByType<DeadfallTrapStation>();
+            BrazierPalisadeStation palisade = Object.FindAnyObjectByType<BrazierPalisadeStation>();
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(dayNight);
+            Assert.IsNotNull(building);
+            Assert.IsNotNull(fishing);
+            Assert.IsNotNull(cropPlot, "Expected demo CropPlotStation in Castaway Cove.");
+            Assert.IsNotNull(deadfall, "Expected demo DeadfallTrapStation in Castaway Cove.");
+            Assert.IsNotNull(palisade, "Expected demo BrazierPalisadeStation in Castaway Cove.");
+            Assert.IsTrue(deadfall.IsArmed);
+            Assert.IsTrue(palisade.RepelsShadowStalkers);
+
+            // Resolve Stage 3 assets directly from runtime scene references
+            ItemDataSO emberSeed = FindLoadedAsset<ItemDataSO>("Item_EmberHerbSeed");
+            ItemDataSO waterFlask = FindLoadedAsset<ItemDataSO>("Item_WaterFlask");
+            ItemDataSO grilledFish = FindLoadedAsset<ItemDataSO>("Item_GrilledFish");
+            ItemDataSO woodLog = FindLoadedAsset<ItemDataSO>("Item_WoodLog");
+            BuildPieceDataSO floorPiece = building.BuildPieces != null && building.BuildPieces.Length > 0 ? building.BuildPieces[0] : null;
+
+            Assert.IsNotNull(emberSeed);
+            Assert.IsNotNull(waterFlask);
+            Assert.IsNotNull(grilledFish);
+            Assert.IsNotNull(woodLog);
+            Assert.IsNotNull(floorPiece);
+
+            // 1. Test multi-crop planting & WaterFlask irrigation
+            Assert.IsTrue(player.TryAddItem(emberSeed, 1));
+            int seedSlot = FindHotbarSlot(player, emberSeed);
+            Assert.GreaterOrEqual(seedSlot, 0);
+            player.SelectHotbar(seedSlot);
+            Assert.IsTrue(cropPlot.CanInteract(player));
+            cropPlot.Interact(player);
+            Assert.IsTrue(cropPlot.IsPlanted);
+
+            int flaskSlot = FindHotbarSlot(player, waterFlask);
+            Assert.GreaterOrEqual(flaskSlot, 0);
+            player.SelectHotbar(flaskSlot);
+            Assert.IsTrue(cropPlot.CanInteract(player));
+            cropPlot.Interact(player);
+            Assert.IsTrue(cropPlot.IsWatered, "CropPlot should be watered after using WaterFlask.");
+            player.SelectHotbar(0);
+
+            // 2. Test Blueprint incremental construction
+            Assert.IsTrue(player.TryAddItem(woodLog, 2));
+            BlueprintSiteInteractable site = building.PlaceBlueprintSiteAt(floorPiece, new Vector3(11f, 2.0f, -92f), Quaternion.identity);
+            Assert.IsNotNull(site);
+            Assert.IsTrue(site.CanInteract(player));
+            site.Interact(player);
+            Assert.AreEqual(1, site.ProgressModel.TotalDelivered);
+            site.Interact(player);
+            yield return null;
+            Assert.IsTrue(site == null, "Completed BlueprintSiteInteractable should destroy itself and spawn finished piece.");
+
+            // 3. Test fishing region resolution
+            ItemDataSO lagoonCatch = fishing.ResolveCatchForPosition(new Vector3(-102f, 0f, -8f));
+            Assert.AreEqual("LagoonPerch", lagoonCatch.itemId);
+            ItemDataSO shoreCatch = fishing.ResolveCatchForPosition(new Vector3(0f, 0f, -135f));
+            Assert.AreEqual("CoastalTrout", shoreCatch.itemId);
+
+            // 4. Capture multi-angle Art Director verification screenshots
+            Camera cam = Camera.main;
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            ItemToastEventChannelSO toastCh = FindLoadedAsset<ItemToastEventChannelSO>("Ev_ItemToast");
+            WorldBadgeEventChannelSO badgeCh = FindLoadedAsset<WorldBadgeEventChannelSO>("Ev_WorldBadge");
+
+            if (cam != null)
+            {
+                // Shot 2: Shoreline + EmberIsle_Water
+                fps.TeleportTo(new Vector3(6f, 2.2f, -110f));
+                yield return null;
+                cam.transform.LookAt(new Vector3(18f, 0.4f, -118f));
+                CaptureCameraPng(cam, "playtest_shoreline_water.png");
+
+                // Shot 3: Signal Cliffs Triplanar steep rock wall + Depth Fog
+                fps.TeleportTo(new Vector3(76f, 11f, 68f));
+                yield return null;
+                cam.transform.LookAt(new Vector3(92f, 18f, 82f));
+                CaptureCameraPng(cam, "playtest_cliff_triplanar.png");
+
+                // Shot 4: Blood Moon Night around Campfire & BrazierPalisade + BloodMoonAlertBanner
+                RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+                try
+                {
+                    if (hudCanvas != null)
+                    {
+                        hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        hudCanvas.worldCamera = cam;
+                        hudCanvas.planeDistance = 0.35f;
+                    }
+
+                    dayNight.RestoreTime(3, 0.04f); // Blood Moon night
+                    fps.TeleportTo(new Vector3(-1.5f, 2.3f, -96f));
+                    yield return new WaitForSeconds(0.55f);
+                    cam.transform.LookAt(new Vector3(3.5f, 1.4f, -92f));
+                    CaptureCameraPng(cam, "playtest_night_campfire.png");
+
+                    // Shot 5: Daytime Glassmorphic HUD + Spinning 3D Item Toast + World-Space Badge over CropPlot
+                    dayNight.RestoreTime(1, 0.42f);
+                    fps.TeleportTo(new Vector3(3.5f, 2.3f, -93.8f));
+                    yield return null;
+                    cam.transform.LookAt(cropPlot.transform.position + Vector3.up * 0.65f);
+                    var toastPayload = new ItemToastPayload
+                    {
+                        item = grilledFish,
+                        title = "Cooked Grilled Island Fish",
+                        subtitle = "+38 MaxHP · +28 MaxStam (210s)",
+                        kind = ToastKind.CaughtFish
+                    };
+                    ItemToast3DPanel toastPanel = Object.FindAnyObjectByType<ItemToast3DPanel>();
+                    if (toastPanel != null) toastPanel.ShowImmediate(toastPayload);
+                    else toastCh?.Raise(toastPayload);
+                    if (cropPlot.TryGetWorldBadge(out WorldBadgeSnapshot badge))
+                    {
+                        badgeCh?.Raise(badge);
+                    }
+                    yield return new WaitForSeconds(0.65f);
+                    CaptureCameraPng(cam, "playtest_hud_toast_3d.png");
+                }
+                finally
+                {
+                    if (hudCanvas != null)
+                    {
+                        hudCanvas.renderMode = origMode;
+                    }
+                }
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Stage 3 PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Stage 3 PlayMode playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_UiRedesign_AndCharacterCreation_OncePerRunAndVisuals()
+        {
+            SceneManager.LoadScene("EmberIsle_Main");
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            BaseBuildingController building = Object.FindAnyObjectByType<BaseBuildingController>();
+            CharacterCreationPanel charPanel = Object.FindAnyObjectByType<CharacterCreationPanel>();
+            CraftingInventoryPanel craftPanel = Object.FindAnyObjectByType<CraftingInventoryPanel>();
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(building);
+            Assert.IsNotNull(charPanel);
+            Assert.IsNotNull(craftPanel);
+
+            // 1. Verify Once-Per-Run Character Creator flow
+            Assert.IsTrue(session.IsModeMenuOpen, "Mode Menu should open on fresh start.");
+            Assert.IsFalse(session.HasCreatedCharacter, "Fresh run must not have created character yet.");
+
+            session.StartOrResumeFromMenu();
+            yield return null;
+            Assert.IsTrue(session.IsCharacterCreatorOpen, "First StartOrResumeFromMenu must open Character Creator.");
+
+            charPanel.SelectBody(1);
+            charPanel.SelectHair(1);
+            charPanel.SelectSkin(2);
+            charPanel.SelectOutfit(1);
+            yield return null;
+
+            Camera cam = Camera.main;
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+
+            try
+            {
+                if (cam != null && hudCanvas != null)
+                {
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = cam;
+                    hudCanvas.planeDistance = 0.35f;
+                }
+
+                if (cam != null)
+                {
+                    CaptureCameraPng(cam, "playtest_character_creator.png");
+                }
+
+                // Confirm character -> locks HasCreatedCharacter = true & closes creator
+                charPanel.ConfirmSelection();
+                yield return null;
+                Assert.IsTrue(session.HasCreatedCharacter, "Confirming character must mark HasCreatedCharacter = true.");
+                Assert.IsFalse(session.IsCharacterCreatorOpen, "Creator must close after confirmation.");
+
+                // Second StartOrResumeFromMenu must NOT reopen Creator
+                session.StartOrResumeFromMenu();
+                yield return null;
+                Assert.IsFalse(session.IsCharacterCreatorOpen, "Once-per-run rule violated: creator reopened on second start.");
+
+                // Dedicated test trigger MUST still allow opening Creator for isolated tests
+                session.OpenCharacterCreationForTest();
+                yield return null;
+                Assert.IsTrue(session.IsCharacterCreatorOpen, "OpenCharacterCreationForTest must open Creator.");
+                session.CloseCharacterCreation();
+                yield return null;
+
+                if (cam != null)
+                {
+                    // Shot A: Clean redesigned HUD (daytime beach, unclipped VitalsPanel, dark empty Radial360 food rings)
+                    fps.TeleportTo(new Vector3(0f, 2.2f, -95f));
+                    yield return new WaitForSeconds(0.15f);
+                    cam.transform.LookAt(new Vector3(3.5f, 1.4f, -92f));
+                    CaptureCameraPng(cam, "playtest_hud_normal.png");
+
+                    // Shot B: 3-Column Crafting Menu (Tab)
+                    session.SetInventoryOpen(true);
+                    craftPanel.SetActiveTab(true);
+                    craftPanel.SelectRecipeIndex(0);
+                    yield return new WaitForSeconds(0.15f);
+                    CaptureCameraPng(cam, "playtest_craft_3col.png");
+
+                    // Shot C: Spacious Inventory Tab (Tab -> Inventory)
+                    craftPanel.SetActiveTab(false);
+                    yield return new WaitForSeconds(0.15f);
+                    CaptureCameraPng(cam, "playtest_inventory_tab.png");
+                    session.SetInventoryOpen(false);
+                    yield return null;
+
+                    // Shot D: Build Mode Bar (B) with rich [Have/Need] breakdown clear of VitalsPanel
+                    building.SetBuildModeForTest(true, 11);
+                    yield return new WaitForSeconds(0.15f);
+                    CaptureCameraPng(cam, "playtest_build_mode.png");
+                    building.SetBuildModeForTest(false);
+                }
+            }
+            finally
+            {
+                building.SetBuildModeForTest(false);
+                session.SetInventoryOpen(false);
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                }
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during UI & Character Creator PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during UI & Character Creator PlayMode playtest.");
+        }
+
+        private static T FindLoadedAsset<T>(string assetName) where T : Object
+        {
+            T[] all = Resources.FindObjectsOfTypeAll<T>();
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && all[i].name == assetName) return all[i];
+            }
+            return null;
+        }
+
+        private static int FindHotbarSlot(PlayerSurvivalController player, ItemDataSO item)
+        {
+            for (int i = 0; i < player.Inventory.HotbarCount; i++)
+            {
+                if (player.Inventory.GetSlot(i).item == item) return i;
+            }
+            return -1;
         }
     }
 }

@@ -244,6 +244,12 @@ namespace EmberIsle.Core
         public float warmth;
         public float restedSeconds;
         public int selectedHotbarIndex;
+        public bool hasCreatedCharacter;
+        public string survivorName;
+        public int bodyPreset;
+        public int hairStyle;
+        public int skinToneIndex;
+        public int outfitIndex;
         public List<SavedSlotData> inventorySlots = new List<SavedSlotData>();
         public List<int> discoveredRegions = new List<int>();
         public List<SavedBuildData> placedBuildings = new List<SavedBuildData>();
