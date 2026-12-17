@@ -3,33 +3,6 @@ using UnityEngine;
 
 namespace EmberIsle.Core
 {
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Void Event Channel", fileName = "Ev_Void")]
-    public sealed class VoidEventChannelSO : ScriptableObject
-    {
-        public event Action Raised;
-        public void Raise() => Raised?.Invoke();
-    }
-
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Float Event Channel", fileName = "Ev_Float")]
-    public sealed class FloatEventChannelSO : ScriptableObject
-    {
-        public event Action<float> Raised;
-        public void Raise(float value) => Raised?.Invoke(value);
-    }
-
-    [CreateAssetMenu(menuName = "EmberIsle/Events/String Event Channel", fileName = "Ev_String")]
-    public sealed class StringEventChannelSO : ScriptableObject
-    {
-        public event Action<string> Raised;
-        public void Raise(string value) => Raised?.Invoke(value);
-    }
-
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Item Event Channel", fileName = "Ev_Item")]
-    public sealed class ItemEventChannelSO : ScriptableObject
-    {
-        public event Action<ItemDataSO> Raised;
-        public void Raise(ItemDataSO item) => Raised?.Invoke(item);
-    }
 
     [Serializable]
     public struct FoodSlotSnapshot
@@ -56,13 +29,6 @@ namespace EmberIsle.Core
         public FoodSlotSnapshot slot2;
     }
 
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Vitals Event Channel", fileName = "Ev_Vitals")]
-    public sealed class VitalsEventChannelSO : ScriptableObject
-    {
-        public event Action<VitalsSnapshot> Raised;
-        public void Raise(VitalsSnapshot snapshot) => Raised?.Invoke(snapshot);
-    }
-
     [Serializable]
     public struct TimeSnapshot
     {
@@ -73,13 +39,6 @@ namespace EmberIsle.Core
         public float ambientTempCelsius;
     }
 
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Time Event Channel", fileName = "Ev_Time")]
-    public sealed class TimeEventChannelSO : ScriptableObject
-    {
-        public event Action<TimeSnapshot> Raised;
-        public void Raise(TimeSnapshot snapshot) => Raised?.Invoke(snapshot);
-    }
-
     [Serializable]
     public struct InteractionPromptData
     {
@@ -87,13 +46,6 @@ namespace EmberIsle.Core
         public string actionKey;
         public string label;
         public string subLabel;
-    }
-
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Interaction Prompt Event Channel", fileName = "Ev_InteractPrompt")]
-    public sealed class InteractionPromptEventChannelSO : ScriptableObject
-    {
-        public event Action<InteractionPromptData> Raised;
-        public void Raise(InteractionPromptData data) => Raised?.Invoke(data);
     }
 
     [Serializable]
@@ -111,12 +63,5 @@ namespace EmberIsle.Core
         public string bodyText;
         public string endingId;
         public NarrativeChoiceData[] choices = Array.Empty<NarrativeChoiceData>();
-    }
-
-    [CreateAssetMenu(menuName = "EmberIsle/Events/Narrative Event Channel", fileName = "Ev_Narrative")]
-    public sealed class NarrativeEventChannelSO : ScriptableObject
-    {
-        public event Action<NarrativePayload> Raised;
-        public void Raise(NarrativePayload payload) => Raised?.Invoke(payload);
     }
 }

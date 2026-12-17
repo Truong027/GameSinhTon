@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: StoneAxe
   displayName: Stone Axe
-  description: 2.5x tree chopping efficiency and sturdy melee weapon.
+  description: 2.6x tree chopping efficiency and sturdy melee weapon.
   category: 1
   meshShape: 6
   accentColor: {r: 0.6, g: 0.62, b: 0.66, a: 1}

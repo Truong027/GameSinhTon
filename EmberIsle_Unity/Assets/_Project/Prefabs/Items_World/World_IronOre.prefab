@@ -66,7 +66,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: 62312c9d028454149a8d3237ecd809ca, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -144,8 +144,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.45, y: 0.45, z: 0.45}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 0.3753596, y: 0.3571334, z: 0.35747784}
+  m_Center: {x: -0.002692446, y: 0.0012947619, z: -0.002518244}
 --- !u!54 &8046459041328382306
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -155,8 +155,8 @@ Rigidbody:
   m_GameObject: {fileID: 9084431510933828061}
   serializedVersion: 5
   m_Mass: 0.5
-  m_LinearDamping: 0
-  m_AngularDamping: 0.05
+  m_LinearDamping: 2
+  m_AngularDamping: 3
   m_CenterOfMass: {x: 0, y: 0, z: 0}
   m_InertiaTensor: {x: 1, y: 1, z: 1}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}

@@ -42,8 +42,8 @@ namespace EmberIsle.Gameplay
         {
             _input = GetComponent<PlayerInputReader>();
             _player = GetComponent<PlayerSurvivalController>();
-            _session = FindFirstObjectByType<GameSessionManager>();
-            _sfx = FindFirstObjectByType<AudioManager>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
             CreateGhostObject();
         }
 
@@ -179,8 +179,35 @@ namespace EmberIsle.Gameplay
                 }
             }
 
-            Instantiate(piece.placedPrefab, _targetPlacePos, _targetPlaceRot);
+            GameObject placed = Instantiate(piece.placedPrefab, _targetPlacePos, _targetPlaceRot);
+            placed.AddComponent<PlacedBuildPieceMarker>().pieceId = piece.pieceId;
             _sfx?.PlaySfx(SfxKind.BuildSnap, _targetPlacePos, 0.9f);
+        }
+
+        public void ClearAndRestorePlacedPieces(System.Collections.Generic.List<SavedBuildData> savedPieces)
+        {
+            PlacedBuildPieceMarker[] existing = FindObjectsByType<PlacedBuildPieceMarker>();
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (savedPieces == null || _buildPieces == null) return;
+            for (int i = 0; i < savedPieces.Count; i++)
+            {
+                SavedBuildData sb = savedPieces[i];
+                if (sb == null || string.IsNullOrEmpty(sb.pieceId)) continue;
+                for (int p = 0; p < _buildPieces.Length; p++)
+                {
+                    BuildPieceDataSO bp = _buildPieces[p];
+                    if (bp != null && bp.pieceId == sb.pieceId && bp.placedPrefab != null)
+                    {
+                        GameObject go = Instantiate(bp.placedPrefab, sb.position, sb.rotation);
+                        go.AddComponent<PlacedBuildPieceMarker>().pieceId = bp.pieceId;
+                        break;
+                    }
+                }
+            }
         }
     }
 }

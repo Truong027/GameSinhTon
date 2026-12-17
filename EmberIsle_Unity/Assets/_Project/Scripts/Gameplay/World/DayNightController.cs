@@ -8,6 +8,7 @@ namespace EmberIsle.Gameplay
         [Header("Lighting, Sky & Events")]
         [SerializeField] private Light _sunLight;
         [SerializeField] private Material _skyboxMaterial;
+        [SerializeField] private ReflectionProbe _reflectionProbe;
         [SerializeField] private TimeEventChannelSO _timeEventChannel;
         [SerializeField] private StringEventChannelSO _toastChannel;
 
@@ -18,9 +19,15 @@ namespace EmberIsle.Gameplay
 
         private readonly DayNightModel _model = new DayNightModel(1, 0.28f);
         private GameSessionManager _session;
+        private WeatherController _weather;
+        private FirstPersonController _fps;
+        private WorldExplorationManager _exploration;
         private ISfxService _sfx;
         private float _emitTimer;
+        private float _lastProbeNormTime = -1f;
 
+        public int CurrentDay => _model.DayCount;
+        public float NormalizedTime => _model.NormalizedTime;
         public bool IsNight => _model.IsNight;
         public bool IsBloodMoon
         {
@@ -36,29 +43,49 @@ namespace EmberIsle.Gameplay
             get
             {
                 int interval = _session != null && _session.ActiveMode != null ? _session.ActiveMode.bloodMoonIntervalDays : 3;
-                return _model.GetAmbientTempCelsius(interval);
+                float baseTemp = _model.GetAmbientTempCelsius(interval);
+                if (_weather != null) baseTemp += _weather.TemperatureOffsetCelsius;
+                if (_exploration != null) baseTemp += IslandRegionCatalog.GetRegion(_exploration.CurrentRegion).tempOffsetCelsius;
+                return baseTemp;
             }
         }
 
-        public void Configure(Light sunLight, Material skyboxMaterial, TimeEventChannelSO timeChannel, StringEventChannelSO toastChannel)
+        public void Configure(Light sunLight, Material skyboxMaterial, TimeEventChannelSO timeChannel, StringEventChannelSO toastChannel, ReflectionProbe reflectionProbe = null)
         {
             _sunLight = sunLight;
             _skyboxMaterial = skyboxMaterial;
             _timeEventChannel = timeChannel;
             _toastChannel = toastChannel;
+            _reflectionProbe = reflectionProbe;
         }
 
         private void Awake()
         {
-            _session = FindFirstObjectByType<GameSessionManager>();
-            _sfx = FindFirstObjectByType<AudioManager>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _weather = FindAnyObjectByType<WeatherController>();
+            _fps = FindAnyObjectByType<FirstPersonController>();
+            _exploration = FindAnyObjectByType<WorldExplorationManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            if (_reflectionProbe == null) _reflectionProbe = FindAnyObjectByType<ReflectionProbe>();
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+        }
+
+        public void RestoreTime(int dayCount, float normalizedTime)
+        {
+            _model.Reset(Mathf.Max(1, dayCount), Mathf.Repeat(normalizedTime, 1f));
+            _lastProbeNormTime = -1f;
+            ApplyLighting();
+            if (_reflectionProbe != null) _reflectionProbe.RenderProbe();
+            PublishTime();
         }
 
         public void ResetToMode(SurvivalModeConfigSO mode)
         {
             float startNorm = mode != null ? mode.startingNormalizedTime : 0.28f;
             _model.Reset(1, startNorm);
+            _lastProbeNormTime = -1f;
             ApplyLighting();
+            if (_reflectionProbe != null) _reflectionProbe.RenderProbe();
             PublishTime();
         }
 
@@ -93,65 +120,82 @@ namespace EmberIsle.Gameplay
 
         private void ApplyLighting()
         {
-            float angle = (_model.NormalizedTime - 0.25f) * 360f;
-            float sunElev = Mathf.Clamp01(Mathf.Sin((_model.NormalizedTime - 0.25f) * Mathf.PI * 2f) * 0.5f + 0.5f);
+            float sunAngle = (_model.NormalizedTime - 0.25f) * 360f;
+            float sunElevRaw = Mathf.Sin((_model.NormalizedTime - 0.25f) * Mathf.PI * 2f);
+            float dayFactor = IslandTopology.SmoothRange(-0.14f, 0.22f, sunElevRaw);
+            float noonFactor = Mathf.Clamp01(sunElevRaw);
+            float sunsetFactor = Mathf.Clamp01(1f - Mathf.Abs(sunElevRaw - 0.04f) / 0.26f);
+            float bloodMoonFactor = IsBloodMoon ? (1f - dayFactor) : 0f;
 
             if (_sunLight != null)
             {
-                _sunLight.transform.rotation = Quaternion.Euler(angle, 145f, 0f);
+                // Track sun during day, smoothly cross over to moon arc at night with zero shadow popping
+                float lightPitch = dayFactor >= 0.35f ? sunAngle : sunAngle + 180f;
+                _sunLight.transform.rotation = Quaternion.Euler(lightPitch, 145f, 0f);
                 RenderSettings.sun = _sunLight;
-                if (IsBloodMoon)
-                {
-                    _sunLight.color = new Color(0.86f, 0.24f, 0.22f);
-                    _sunLight.intensity = 0.55f;
-                }
-                else if (_model.IsNight)
-                {
-                    _sunLight.color = new Color(0.36f, 0.50f, 0.80f);
-                    _sunLight.intensity = 0.26f;
-                }
-                else
-                {
-                    Color dawnColor = new Color(1.0f, 0.72f, 0.45f);
-                    Color noonColor = new Color(1.0f, 0.96f, 0.88f);
-                    _sunLight.color = Color.Lerp(dawnColor, noonColor, sunElev);
-                    _sunLight.intensity = Mathf.Lerp(0.85f, 1.45f, sunElev);
-                }
+
+                Color dayColor = Color.Lerp(new Color(1.0f, 0.62f, 0.36f), new Color(1.0f, 0.96f, 0.90f), noonFactor);
+                Color moonColor = Color.Lerp(new Color(0.42f, 0.58f, 0.92f), new Color(0.90f, 0.24f, 0.22f), bloodMoonFactor);
+                _sunLight.color = Color.Lerp(moonColor, dayColor, dayFactor);
+
+                float dayIntensity = Mathf.Lerp(0.45f, 1.55f, noonFactor);
+                float nightIntensity = Mathf.Lerp(0.32f, 0.58f, bloodMoonFactor);
+                float horizonDip = Mathf.SmoothStep(0f, 1f, Mathf.Abs(dayFactor - 0.35f) * 2.8f);
+                float weatherDim = _weather != null ? _weather.LightDimMultiplier : 1f;
+                _sunLight.intensity = Mathf.Lerp(nightIntensity, dayIntensity, dayFactor) * Mathf.Lerp(0.35f, 1f, horizonDip) * weatherDim;
             }
 
             if (_skyboxMaterial != null)
             {
                 RenderSettings.skybox = _skyboxMaterial;
-                if (IsBloodMoon)
-                {
-                    _skyboxMaterial.SetColor(SkyTintId, new Color(0.36f, 0.08f, 0.08f));
-                    _skyboxMaterial.SetColor(GroundColorId, new Color(0.08f, 0.03f, 0.04f));
-                    _skyboxMaterial.SetFloat(AtmosphereId, 1.45f);
-                    _skyboxMaterial.SetFloat(ExposureId, 0.72f);
-                }
-                else if (_model.IsNight)
-                {
-                    _skyboxMaterial.SetColor(SkyTintId, new Color(0.08f, 0.14f, 0.28f));
-                    _skyboxMaterial.SetColor(GroundColorId, new Color(0.03f, 0.04f, 0.08f));
-                    _skyboxMaterial.SetFloat(AtmosphereId, 0.75f);
-                    _skyboxMaterial.SetFloat(ExposureId, 0.42f);
-                }
-                else
-                {
-                    _skyboxMaterial.SetColor(SkyTintId, new Color(0.46f, 0.64f, 0.84f));
-                    _skyboxMaterial.SetColor(GroundColorId, new Color(0.24f, 0.22f, 0.19f));
-                    _skyboxMaterial.SetFloat(AtmosphereId, Mathf.Lerp(1.35f, 0.85f, sunElev));
-                    _skyboxMaterial.SetFloat(ExposureId, Mathf.Lerp(0.95f, 1.25f, sunElev));
-                }
+                Color daySky = Color.Lerp(new Color(0.78f, 0.52f, 0.42f), new Color(0.44f, 0.65f, 0.88f), noonFactor);
+                Color nightSky = Color.Lerp(new Color(0.08f, 0.14f, 0.28f), new Color(0.38f, 0.08f, 0.08f), bloodMoonFactor);
+                Color skyTint = Color.Lerp(nightSky, daySky, dayFactor);
+
+                Color dayGround = Color.Lerp(new Color(0.22f, 0.17f, 0.14f), new Color(0.24f, 0.23f, 0.20f), noonFactor);
+                Color nightGround = Color.Lerp(new Color(0.03f, 0.04f, 0.08f), new Color(0.08f, 0.03f, 0.04f), bloodMoonFactor);
+
+                _skyboxMaterial.SetColor(SkyTintId, skyTint);
+                _skyboxMaterial.SetColor(GroundColorId, Color.Lerp(nightGround, dayGround, dayFactor));
+                _skyboxMaterial.SetFloat(AtmosphereId, Mathf.Lerp(0.85f, 1.65f, sunsetFactor * 0.85f + bloodMoonFactor * 0.65f));
+                _skyboxMaterial.SetFloat(ExposureId, Mathf.Lerp(Mathf.Lerp(0.42f, 0.72f, bloodMoonFactor), Mathf.Lerp(0.95f, 1.25f, noonFactor), dayFactor));
             }
 
-            RenderSettings.ambientLight = IsBloodMoon
-                ? new Color(0.22f, 0.07f, 0.08f)
-                : (_model.IsNight ? new Color(0.09f, 0.12f, 0.19f) : new Color(0.42f, 0.46f, 0.50f));
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            Color skyAmbDay = Color.Lerp(new Color(0.68f, 0.56f, 0.52f), new Color(0.56f, 0.70f, 0.86f), noonFactor);
+            Color skyAmbNight = Color.Lerp(new Color(0.11f, 0.16f, 0.28f), new Color(0.26f, 0.08f, 0.09f), bloodMoonFactor);
+            RenderSettings.ambientSkyColor = Color.Lerp(skyAmbNight, skyAmbDay, dayFactor);
 
-            RenderSettings.fogColor = IsBloodMoon
-                ? new Color(0.22f, 0.05f, 0.07f)
-                : (_model.IsNight ? new Color(0.05f, 0.08f, 0.14f) : new Color(0.56f, 0.70f, 0.80f));
+            Color eqAmbDay = Color.Lerp(new Color(0.64f, 0.46f, 0.36f), new Color(0.46f, 0.52f, 0.54f), noonFactor);
+            Color eqAmbNight = Color.Lerp(new Color(0.07f, 0.10f, 0.18f), new Color(0.20f, 0.06f, 0.07f), bloodMoonFactor);
+            RenderSettings.ambientEquatorColor = Color.Lerp(eqAmbNight, eqAmbDay, dayFactor);
+
+            Color grdAmbDay = new Color(0.22f, 0.21f, 0.18f);
+            Color grdAmbNight = Color.Lerp(new Color(0.04f, 0.05f, 0.08f), new Color(0.09f, 0.03f, 0.04f), bloodMoonFactor);
+            RenderSettings.ambientGroundColor = Color.Lerp(grdAmbNight, grdAmbDay, dayFactor);
+
+            Color dayFog = Color.Lerp(new Color(0.76f, 0.62f, 0.54f), new Color(0.60f, 0.74f, 0.84f), noonFactor);
+            Color nightFog = Color.Lerp(new Color(0.05f, 0.08f, 0.14f), new Color(0.22f, 0.05f, 0.07f), bloodMoonFactor);
+            Color surfaceFogColor = Color.Lerp(nightFog, dayFog, dayFactor);
+            float weatherFog = _weather != null ? _weather.FogDensityBonus : 0f;
+            float surfaceFogDensity = Mathf.Lerp(Mathf.Lerp(0.0056f, 0.0076f, bloodMoonFactor), Mathf.Lerp(0.0044f, 0.0028f, noonFactor), dayFactor) + weatherFog;
+
+            if (_fps != null && _fps.IsCameraUnderwater)
+            {
+                RenderSettings.fogColor = new Color(0.04f, 0.24f, 0.28f);
+                RenderSettings.fogDensity = 0.065f;
+            }
+            else
+            {
+                RenderSettings.fogColor = surfaceFogColor;
+                RenderSettings.fogDensity = surfaceFogDensity;
+            }
+
+            if (_reflectionProbe != null && Mathf.Abs(_model.NormalizedTime - _lastProbeNormTime) >= 0.06f)
+            {
+                _lastProbeNormTime = _model.NormalizedTime;
+                _reflectionProbe.RenderProbe();
+            }
         }
 
         private void PublishTime()

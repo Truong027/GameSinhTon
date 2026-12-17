@@ -34,16 +34,30 @@ namespace EmberIsle.Editor
             camGo.transform.LookAt(pivotGo.transform.position);
             Camera previewCam = camGo.AddComponent<Camera>();
             previewCam.clearFlags = CameraClearFlags.SolidColor;
-            previewCam.backgroundColor = new Color(0.06f, 0.08f, 0.12f, 1f);
+            previewCam.backgroundColor = new Color(0.05f, 0.07f, 0.11f, 1f);
             previewCam.fieldOfView = 34f;
+            previewCam.nearClipPlane = 0.05f;
+            previewCam.farClipPlane = 8f;
             previewCam.targetTexture = previewRt;
 
+            // Local Point Lights only (never Directional, which would illuminate the main island!)
             var keyLightGo = new GameObject("PreviewKeyLight");
             keyLightGo.transform.SetParent(studioGo.transform, false);
-            keyLightGo.transform.rotation = Quaternion.Euler(35f, -35f, 0f);
+            keyLightGo.transform.localPosition = new Vector3(1.0f, 0.9f, -1.25f);
             Light keyLight = keyLightGo.AddComponent<Light>();
-            keyLight.type = LightType.Directional;
-            keyLight.intensity = 1.4f;
+            keyLight.type = LightType.Point;
+            keyLight.color = new Color(1.0f, 0.95f, 0.88f);
+            keyLight.range = 6f;
+            keyLight.intensity = 4.2f;
+
+            var rimLightGo = new GameObject("PreviewRimLight");
+            rimLightGo.transform.SetParent(studioGo.transform, false);
+            rimLightGo.transform.localPosition = new Vector3(-1.1f, 0.5f, 0.9f);
+            Light rimLight = rimLightGo.AddComponent<Light>();
+            rimLight.type = LightType.Point;
+            rimLight.color = new Color(0.55f, 0.78f, 1.0f);
+            rimLight.range = 5f;
+            rimLight.intensity = 1.8f;
 
             ItemPreviewStageController stage = studioGo.AddComponent<ItemPreviewStageController>();
             stage.Configure(pivotGo.transform, previewCam);
@@ -74,12 +88,27 @@ namespace EmberIsle.Editor
             Image crosshair = CreatePanel(canvasGo.transform, "Crosshair", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f), new Color(1f, 1f, 1f, 0.85f));
             crosshair.raycastTarget = false;
 
-            // Top-Center Time & Status Pill
-            Image timeCard = CreatePanel(canvasGo.transform, "TimeBadge", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -34f), new Vector2(460f, 44f), glassDark);
-            Text timeText = CreateText(timeCard.transform, "TimeText", "DAY 1 · 06:45 · DAY · 20°C", 18, TextAnchor.MiddleCenter, Color.white, font);
+            // Top-Center Compass Strip, Time & Status Pill
+            Image compassCard = CreatePanel(canvasGo.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(680f, 34f), glassDark);
+            Text compassBearing = CreateText(compassCard.transform, "Bearing", "W · · NW · · [N] · · NE · · E", 15, TextAnchor.MiddleCenter, new Color(1f, 0.86f, 0.52f), font);
+            Text regionBadge = CreateText(compassCard.transform, "RegionName", "CASTAWAY COVE · [M] Map", 13, TextAnchor.MiddleLeft, new Color(0.68f, 0.94f, 0.86f), font);
+            regionBadge.rectTransform.offsetMin = new Vector2(14f, 0f);
+            Text nearestPoi = CreateText(compassCard.transform, "NearestPoi", "Nearest: Whispering Pines 85m N", 12, TextAnchor.MiddleRight, new Color(0.76f, 0.84f, 0.92f), font);
+            nearestPoi.rectTransform.offsetMax = new Vector2(-14f, 0f);
 
-            Image statusCard = CreatePanel(canvasGo.transform, "StatusBadge", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -78f), new Vector2(360f, 30f), new Color(0.08f, 0.12f, 0.16f, 0.72f));
-            Text statusText = CreateText(statusCard.transform, "StatusText", "EXPOSED", 14, TextAnchor.MiddleCenter, new Color(0.75f, 0.92f, 0.88f), font);
+            Image timeCard = CreatePanel(canvasGo.transform, "TimeBadge", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -64f), new Vector2(560f, 38f), glassDark);
+            Text timeText = CreateText(timeCard.transform, "TimeText", "DAY 1 · 06:45 · DAY · CLEAR · 20°C", 16, TextAnchor.MiddleCenter, Color.white, font);
+
+            Image statusCard = CreatePanel(canvasGo.transform, "StatusBadge", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(400f, 28f), new Color(0.08f, 0.12f, 0.16f, 0.72f));
+            Text statusText = CreateText(statusCard.transform, "StatusText", "EXPOSED", 13, TextAnchor.MiddleCenter, new Color(0.75f, 0.92f, 0.88f), font);
+
+            // Region Discovery Banner
+            Image discBanner = CreatePanel(canvasGo.transform, "DiscoveryBanner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 215f), new Vector2(620f, 82f), new Color(0.05f, 0.09f, 0.14f, 0.88f));
+            CanvasGroup discCg = discBanner.gameObject.AddComponent<CanvasGroup>();
+            Text discTitle = CreateText(discBanner.transform, "Title", "DISCOVERED: CASTAWAY COVE", 22, TextAnchor.UpperCenter, new Color(1f, 0.82f, 0.34f), font);
+            discTitle.rectTransform.offsetMax = new Vector2(-12f, -10f);
+            Text discSub = CreateText(discBanner.transform, "Sub", "Sunlit Southern Landing & Wooden Jetty", 14, TextAnchor.LowerCenter, new Color(0.82f, 0.92f, 0.96f), font);
+            discSub.rectTransform.offsetMin = new Vector2(12f, 12f);
 
             // Bottom-Left Vitals + 3 Valheim Food Slots
             Image vitalsCard = CreatePanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(210f, 130f), new Vector2(360f, 210f), glassDark);
@@ -131,7 +160,7 @@ namespace EmberIsle.Editor
             promptSub.rectTransform.offsetMax = new Vector2(-12f, -30f);
 
             // Toast Notification
-            Image toastCard = CreatePanel(canvasGo.transform, "ToastBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -124f), new Vector2(600f, 42f), new Color(0.14f, 0.20f, 0.26f, 0.92f));
+            Image toastCard = CreatePanel(canvasGo.transform, "ToastBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -148f), new Vector2(640f, 40f), new Color(0.14f, 0.20f, 0.26f, 0.92f));
             Text toastText = CreateText(toastCard.transform, "ToastText", "", 16, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.48f), font);
 
             SurvivalHudController hudCtrl = canvasGo.AddComponent<SurvivalHudController>();
@@ -256,18 +285,55 @@ namespace EmberIsle.Editor
             Text controlsHelp = CreateText(
                 modeRoot.transform,
                 "ControlsGuide",
-                "CONTROLS: WASD Move | Shift Sprint | Space Jump | LMB Chop/Attack/Build | E Interact/Cook/Harvest\nF Quick-Eat | Q Drop 3D Item | 1-8 Hotbar | Tab Inventory, Crafting & 3D Inspector | B Build | R Rotate | Esc Menu",
-                14,
+                "CONTROLS: WASD Move/Swim | Shift Sprint | Space Jump/Swim Up | LMB Chop/Attack/Build | E Interact/Cook/Loot\nF Quick-Eat | Q Drop 3D Item | 1-8 Hotbar | Tab Craft & 3D Inspect | B Build | R Rotate | M Island Map | F5/F9 Save/Load | Esc Menu",
+                13,
                 TextAnchor.MiddleCenter,
                 new Color(0.84f, 0.88f, 0.94f),
                 font);
             controlsHelp.rectTransform.offsetMin = new Vector2(24f, 95f);
             controlsHelp.rectTransform.offsetMax = new Vector2(-24f, -380f);
 
-            Button resumeBtn = CreateButton(modeRoot.transform, "ResumeBtn", new Vector2(0f, -225f), new Vector2(260f, 52f), new Color(0.18f, 0.56f, 0.34f, 0.95f), font, "RESUME / PLAY", 18, out _);
+            Button resumeBtn = CreateButton(modeRoot.transform, "ResumeBtn", new Vector2(0f, -225f), new Vector2(250f, 52f), new Color(0.18f, 0.56f, 0.34f, 0.95f), font, "RESUME / PLAY", 18, out _);
+            Button saveBtn = CreateButton(modeRoot.transform, "SaveBtn", new Vector2(-280f, -225f), new Vector2(210f, 46f), glassAccent, font, "SAVE GAME (F5)", 15, out _);
+            Button loadBtn = CreateButton(modeRoot.transform, "LoadBtn", new Vector2( 280f, -225f), new Vector2(210f, 46f), glassAccent, font, "LOAD GAME (F9)", 15, out _);
 
             GameModeMenuPanel modePanel = canvasGo.AddComponent<GameModeMenuPanel>();
-            modePanel.Configure(modeRoot.gameObject, modeBtns, modeTxts, resumeBtn, activeModeText);
+            modePanel.Configure(modeRoot.gameObject, modeBtns, modeTxts, resumeBtn, activeModeText, saveBtn, loadBtn);
+
+            // 8. Interactive Island Cartography Map Overlay (M)
+            Image mapRoot = CreatePanel(canvasGo.transform, "IslandMapPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 710f), new Color(0.04f, 0.06f, 0.10f, 0.95f));
+            Text mapTitle = CreateText(mapRoot.transform, "MapTitle", "EMBERISLE — CARTOGRAPHY MAP (6 REGIONS)", 22, TextAnchor.UpperCenter, new Color(1f, 0.80f, 0.36f), font);
+            mapTitle.rectTransform.offsetMax = new Vector2(-16f, -18f);
+
+            var mapImgGo = new GameObject("MapTextureImage");
+            mapImgGo.transform.SetParent(mapRoot.transform, false);
+            RectTransform mapImgRt = mapImgGo.AddComponent<RectTransform>();
+            mapImgRt.anchoredPosition = new Vector2(0f, -10f);
+            mapImgRt.sizeDelta = new Vector2(540f, 540f);
+            RawImage mapRawImg = mapImgGo.AddComponent<RawImage>();
+
+            RectTransform[] pinRts = new RectTransform[6];
+            Text[] pinTexts = new Text[6];
+            for (int i = 0; i < 6; i++)
+            {
+                var pinGo = new GameObject($"RegionPin_{i}");
+                pinGo.transform.SetParent(mapImgGo.transform, false);
+                RectTransform prt = pinGo.AddComponent<RectTransform>();
+                prt.sizeDelta = new Vector2(160f, 28f);
+                Text pt = CreateText(pinGo.transform, "PinLabel", "Region", 12, TextAnchor.MiddleCenter, Color.white, font);
+                pinRts[i] = prt;
+                pinTexts[i] = pt;
+            }
+
+            Image playerArrow = CreatePanel(mapImgGo.transform, "PlayerArrow", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(14f, 20f), new Color(1f, 0.92f, 0.25f, 1f));
+            Text mapStats = CreateText(mapRoot.transform, "MapStats", "Regions Explored: 1 / 6 | Press [M] or [Esc] to close", 15, TextAnchor.LowerCenter, new Color(0.75f, 0.92f, 0.88f), font);
+            mapStats.rectTransform.offsetMin = new Vector2(16f, 16f);
+
+            CompassAndMapHud compassHud = canvasGo.AddComponent<CompassAndMapHud>();
+            compassHud.Configure(
+                compassBearing, regionBadge, nearestPoi,
+                discBanner.gameObject, discTitle, discSub, discCg,
+                mapRoot.gameObject, mapRawImg, playerArrow.rectTransform, mapStats, pinRts, pinTexts);
         }
 
         private static Image CreatePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 size, Color color)

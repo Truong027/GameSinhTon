@@ -36,7 +36,7 @@ namespace EmberIsle.UI
 
         private void Awake()
         {
-            _manager = FindFirstObjectByType<NarrativeManager>();
+            _manager = FindAnyObjectByType<NarrativeManager>();
         }
 
         private void OnEnable()

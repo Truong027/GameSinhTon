@@ -16,6 +16,7 @@ namespace EmberIsle.Gameplay
         private Quaternion _baseSocketRot;
         private Vector3 _baseArmsPos;
         private Quaternion _baseArmsRot;
+        private Vector3 _baseTorchLightLocalPos;
         private float _swingTimer;
         private float _swingTotalDuration = 0.34f;
         private float _equipRaiseTimer;
@@ -46,6 +47,10 @@ namespace EmberIsle.Gameplay
             {
                 _baseArmsPos = _armsRoot.localPosition;
                 _baseArmsRot = _armsRoot.localRotation;
+            }
+            if (_torchLight != null)
+            {
+                _baseTorchLightLocalPos = _torchLight.transform.localPosition;
             }
         }
 
@@ -143,14 +148,28 @@ namespace EmberIsle.Gameplay
 
             if (_torchLight != null && _torchLight.enabled)
             {
-                _torchLight.intensity = 3.2f + Mathf.PerlinNoise(Time.time * 9f, 0.3f) * 0.9f;
+                float t = Time.time;
+                float n1 = Mathf.PerlinNoise(t * 9.2f, 0.3f);
+                float n2 = Mathf.PerlinNoise(t * 17.5f, 2.8f);
+                float flicker = n1 * 0.68f + n2 * 0.32f;
+                _torchLight.intensity = 3.1f + flicker * 1.45f;
+                _torchLight.color = Color.Lerp(new Color(1.0f, 0.46f, 0.14f), new Color(1.0f, 0.68f, 0.28f), flicker);
+                _torchLight.transform.localPosition = _baseTorchLightLocalPos + new Vector3((n1 - 0.5f) * 0.04f, (n2 - 0.5f) * 0.03f, 0f);
             }
         }
 
         private void UpdateTorchLight(ItemDataSO item)
         {
-            if (_torchLight == null) return;
-            _torchLight.enabled = item != null && item.repelsShadowStalkers;
+            bool active = item != null && item.repelsShadowStalkers;
+            if (_torchLight != null) _torchLight.enabled = active;
+            if (_currentVisual != null)
+            {
+                foreach (ParticleSystem ps in _currentVisual.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (active && !ps.isPlaying) ps.Play();
+                    else if (!active && ps.isPlaying) ps.Stop();
+                }
+            }
         }
     }
 }

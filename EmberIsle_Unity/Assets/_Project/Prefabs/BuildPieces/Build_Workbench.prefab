@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 7725422897316886029}
   - component: {fileID: 1325065953858778588}
   - component: {fileID: 3558503571256139163}
-  - component: {fileID: 9142491807679587401}
+  - component: {fileID: 2086258485252224288}
   m_Layer: 0
   m_Name: Build_Workbench
   m_TagString: Untagged
@@ -68,7 +68,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
+  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - {fileID: 2100000, guid: 2ec6e5e4facb7e94284ec1b5f724fb61, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -114,7 +116,7 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: e6bf14b5316dcac4bb9fd944797aac2e, type: 2}
---- !u!114 &9142491807679587401
+--- !u!114 &2086258485252224288
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -123,6 +125,6 @@ MonoBehaviour:
   m_GameObject: {fileID: 4255240448451859144}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bf2c903e4115c2b49bdb264e82c97aba, type: 3}
+  m_Script: {fileID: 11500000, guid: 9c34ab7bca71e934d8c553b5faeabc6c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.WorkbenchStation

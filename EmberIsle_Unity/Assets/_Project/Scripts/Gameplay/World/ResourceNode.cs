@@ -55,8 +55,8 @@ namespace EmberIsle.Gameplay
             _baseRotation = transform.rotation;
             _colliders = GetComponentsInChildren<Collider>(true);
             _renderers = GetComponentsInChildren<Renderer>(true);
-            _sfx = FindFirstObjectByType<AudioManager>();
-            _vfx = FindFirstObjectByType<ImpactVfxManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            _vfx = FindAnyObjectByType<ImpactVfxManager>();
             _sway = GetComponent<WindSwayAnimation>();
         }
 

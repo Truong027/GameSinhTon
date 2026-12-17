@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: HuntingBow
   displayName: Hunting Bow
-  description: Silent ranged bow. Fires Wood Arrows.
+  description: Silent recurve bow. Fires Wood Arrows.
   category: 2
   meshShape: 9
   accentColor: {r: 0.7, g: 0.5, b: 0.28, a: 1}

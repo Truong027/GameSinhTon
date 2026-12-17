@@ -21,9 +21,13 @@ namespace EmberIsle.Gameplay
         [Header("Visual Links")]
         [SerializeField] private Light _fireLight;
         [SerializeField] private ParticleSystem _flameParticles;
+        [SerializeField] private ParticleSystem[] _extraFireSystems;
         [SerializeField] private Transform[] _grillAnchors;
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private readonly GrillSlot[] _slots = new GrillSlot[3];
+        private MaterialPropertyBlock _mpb;
+        private Vector3 _baseLightLocalPos;
         private ISfxService _sfx;
         private float _sizzleTimer;
 
@@ -34,17 +38,20 @@ namespace EmberIsle.Gameplay
         public bool RepelsShadowStalkers => _fuelRemainingSeconds > 0f;
         public Vector3 Position => transform.position;
 
-        public void Configure(Light fireLight, ParticleSystem flameParticles, Transform[] grillAnchors, float initialFuel = 90f)
+        public void Configure(Light fireLight, ParticleSystem flameParticles, Transform[] grillAnchors, float initialFuel = 90f, ParticleSystem[] extraFireSystems = null)
         {
             _fireLight = fireLight;
             _flameParticles = flameParticles;
+            _extraFireSystems = extraFireSystems;
             _grillAnchors = grillAnchors;
             _fuelRemainingSeconds = initialFuel;
         }
 
         private void Awake()
         {
-            _sfx = FindFirstObjectByType<AudioManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            _mpb = new MaterialPropertyBlock();
+            if (_fireLight != null) _baseLightLocalPos = _fireLight.transform.localPosition;
             UpdateFireVisuals();
         }
 
@@ -58,7 +65,16 @@ namespace EmberIsle.Gameplay
                 _fuelRemainingSeconds = Mathf.Max(0f, _fuelRemainingSeconds - dt);
                 if (_fireLight != null)
                 {
-                    _fireLight.intensity = 3.6f + Mathf.PerlinNoise(Time.time * 8f, 1.7f) * 1.1f;
+                    float t = Time.time;
+                    float n1 = Mathf.PerlinNoise(t * 7.5f, 1.7f);
+                    float n2 = Mathf.PerlinNoise(t * 16.0f, 5.3f);
+                    float flicker = n1 * 0.7f + n2 * 0.3f;
+                    _fireLight.intensity = 3.8f + flicker * 1.65f;
+                    _fireLight.color = Color.Lerp(new Color(1.0f, 0.48f, 0.14f), new Color(1.0f, 0.68f, 0.28f), flicker);
+                    _fireLight.transform.localPosition = _baseLightLocalPos + new Vector3(
+                        (n1 - 0.5f) * 0.08f,
+                        (n2 - 0.5f) * 0.06f,
+                        (Mathf.PerlinNoise(t * 6.2f, 9.1f) - 0.5f) * 0.08f);
                 }
 
                 bool anyCooking = TickGrillSlots(dt);
@@ -250,10 +266,15 @@ namespace EmberIsle.Gameplay
         private void TintSlotVisual(int index, Color tint)
         {
             Renderer[] rends = _slots[index].renderers;
-            if (rends == null) return;
+            if (rends == null || _mpb == null) return;
             for (int i = 0; i < rends.Length; i++)
             {
-                if (rends[i] != null) rends[i].material.color = tint;
+                if (rends[i] != null)
+                {
+                    rends[i].GetPropertyBlock(_mpb);
+                    _mpb.SetColor(BaseColorId, tint);
+                    rends[i].SetPropertyBlock(_mpb);
+                }
             }
         }
 
@@ -268,11 +289,21 @@ namespace EmberIsle.Gameplay
         {
             bool lit = IsWarmthActive;
             if (_fireLight != null) _fireLight.enabled = lit;
-            if (_flameParticles != null)
+            ToggleParticle(_flameParticles, lit);
+            if (_extraFireSystems != null)
             {
-                if (lit && !_flameParticles.isPlaying) _flameParticles.Play();
-                else if (!lit && _flameParticles.isPlaying) _flameParticles.Stop();
+                for (int i = 0; i < _extraFireSystems.Length; i++)
+                {
+                    ToggleParticle(_extraFireSystems[i], lit);
+                }
             }
+        }
+
+        private static void ToggleParticle(ParticleSystem ps, bool lit)
+        {
+            if (ps == null) return;
+            if (lit && !ps.isPlaying) ps.Play();
+            else if (!lit && ps.isPlaying) ps.Stop();
         }
     }
 }

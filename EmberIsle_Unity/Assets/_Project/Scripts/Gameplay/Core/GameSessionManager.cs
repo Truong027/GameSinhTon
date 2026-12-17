@@ -15,14 +15,16 @@ namespace EmberIsle.Gameplay
         private PlayerSurvivalController _player;
         private DayNightController _dayNight;
         private NarrativeManager _narrative;
+        private WorldExplorationManager _exploration;
         private Vector3 _initialSpawnPos;
 
         public SurvivalModeConfigSO[] AvailableModes => _availableModes;
         public SurvivalModeConfigSO ActiveMode { get; private set; }
+        public int ActiveModeIndex { get; private set; }
         public bool IsModeMenuOpen { get; private set; }
         public bool IsInventoryOpen { get; private set; }
         public bool IsPaused => IsModeMenuOpen;
-        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsInventoryOpen || (_narrative != null && _narrative.IsDialogueOpen);
+        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsInventoryOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
 
         public event System.Action OnSessionUiStateChanged;
 
@@ -34,15 +36,17 @@ namespace EmberIsle.Gameplay
 
         private void Awake()
         {
-            _input = FindFirstObjectByType<PlayerInputReader>();
-            _player = FindFirstObjectByType<PlayerSurvivalController>();
-            _dayNight = FindFirstObjectByType<DayNightController>();
-            _narrative = FindFirstObjectByType<NarrativeManager>();
+            _input = FindAnyObjectByType<PlayerInputReader>();
+            _player = FindAnyObjectByType<PlayerSurvivalController>();
+            _dayNight = FindAnyObjectByType<DayNightController>();
+            _narrative = FindAnyObjectByType<NarrativeManager>();
+            _exploration = FindAnyObjectByType<WorldExplorationManager>();
 
             if (_player != null) _initialSpawnPos = _player.transform.position;
             if (_availableModes != null && _availableModes.Length > 0)
             {
-                ActiveMode = _availableModes[Mathf.Clamp(_defaultModeIndex, 0, _availableModes.Length - 1)];
+                ActiveModeIndex = Mathf.Clamp(_defaultModeIndex, 0, _availableModes.Length - 1);
+                ActiveMode = _availableModes[ActiveModeIndex];
             }
         }
 
@@ -60,7 +64,11 @@ namespace EmberIsle.Gameplay
 
             if (_input.PausePressed)
             {
-                if (IsInventoryOpen)
+                if (_exploration != null && _exploration.IsMapOpen)
+                {
+                    _exploration.SetMapOpen(false);
+                }
+                else if (IsInventoryOpen)
                 {
                     IsInventoryOpen = false;
                 }
@@ -85,10 +93,34 @@ namespace EmberIsle.Gameplay
 
         public void SelectAndStartMode(SurvivalModeConfigSO mode)
         {
-            if (mode != null) ActiveMode = mode;
+            if (mode != null)
+            {
+                ActiveMode = mode;
+                if (_availableModes != null)
+                {
+                    for (int i = 0; i < _availableModes.Length; i++)
+                    {
+                        if (_availableModes[i] == mode) { ActiveModeIndex = i; break; }
+                    }
+                }
+            }
             IsModeMenuOpen = false;
             IsInventoryOpen = false;
+            _exploration?.SetMapOpen(false);
             ApplyModeAndReset(ActiveMode);
+            SyncCursorState();
+            OnSessionUiStateChanged?.Invoke();
+        }
+
+        public void SetModeSilent(int index)
+        {
+            if (_availableModes == null || _availableModes.Length == 0) return;
+            ActiveModeIndex = Mathf.Clamp(index, 0, _availableModes.Length - 1);
+            ActiveMode = _availableModes[ActiveModeIndex];
+            IsModeMenuOpen = false;
+            IsInventoryOpen = false;
+            _exploration?.SetMapOpen(false);
+            _player?.ApplyModeConfig(ActiveMode);
             SyncCursorState();
             OnSessionUiStateChanged?.Invoke();
         }

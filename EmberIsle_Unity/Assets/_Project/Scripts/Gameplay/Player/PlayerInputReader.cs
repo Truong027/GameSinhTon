@@ -9,6 +9,7 @@ namespace EmberIsle.Gameplay
         public Vector2 LookDelta { get; private set; }
         public bool SprintHeld { get; private set; }
         public bool JumpPressed { get; private set; }
+        public bool JumpHeld { get; private set; }
         public bool PrimaryPressed { get; private set; }
         public bool SecondaryPressed { get; private set; }
         public bool InteractPressed { get; private set; }
@@ -17,6 +18,9 @@ namespace EmberIsle.Gameplay
         public bool ToggleInventoryPressed { get; private set; }
         public bool ToggleBuildPressed { get; private set; }
         public bool RotateBuildPressed { get; private set; }
+        public bool ToggleMapPressed { get; private set; }
+        public bool QuickSavePressed { get; private set; }
+        public bool QuickLoadPressed { get; private set; }
         public bool PausePressed { get; private set; }
         public int HotbarNumberPressed { get; private set; } = -1;
         public float ScrollDelta { get; private set; }
@@ -52,6 +56,7 @@ namespace EmberIsle.Gameplay
 
             SprintHeld = (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed);
             JumpPressed = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
+            JumpHeld = (kb != null && kb.spaceKey.isPressed) || (pad != null && pad.buttonSouth.isPressed);
             PrimaryPressed = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (pad != null && pad.rightTrigger.wasPressedThisFrame);
             SecondaryPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (pad != null && pad.leftTrigger.wasPressedThisFrame);
             InteractPressed = (kb != null && kb.eKey.wasPressedThisFrame) || (pad != null && pad.buttonWest.wasPressedThisFrame);
@@ -60,6 +65,9 @@ namespace EmberIsle.Gameplay
             ToggleInventoryPressed = (kb != null && kb.tabKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
             ToggleBuildPressed = kb != null && kb.bKey.wasPressedThisFrame;
             RotateBuildPressed = kb != null && kb.rKey.wasPressedThisFrame;
+            ToggleMapPressed = kb != null && kb.mKey.wasPressedThisFrame;
+            QuickSavePressed = kb != null && kb.f5Key.wasPressedThisFrame;
+            QuickLoadPressed = kb != null && kb.f9Key.wasPressedThisFrame;
             PausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
             ScrollDelta = mouse != null ? mouse.scroll.ReadValue().y : 0f;
 

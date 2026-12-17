@@ -151,6 +151,14 @@ namespace EmberIsle.Core
             Warmth = Mathf.Clamp(Warmth + delta, 0f, MaxWarmth);
         }
 
+        public void SetExactVitals(float hp, float stamina, float thirst, float warmth)
+        {
+            Hp = Mathf.Clamp(hp, 1f, MaxHp);
+            Stamina = Mathf.Clamp(stamina, 0f, MaxStamina);
+            Thirst = Mathf.Clamp(thirst, 0f, MaxThirst);
+            Warmth = Mathf.Clamp(warmth, 0f, MaxWarmth);
+        }
+
         public bool ApplyConsumable(ItemDataSO item, out string feedback)
         {
             if (item == null)

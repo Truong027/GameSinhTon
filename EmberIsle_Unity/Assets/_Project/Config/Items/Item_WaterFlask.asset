@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: WaterFlask
   displayName: Water Flask
-  description: Fresh spring water canteen (+45 Thirst).
+  description: Stitched leather water canteen (+45 Thirst).
   category: 5
   meshShape: 18
   accentColor: {r: 0.26, g: 0.62, b: 0.88, a: 1}

@@ -207,5 +207,25 @@ namespace EmberIsle.Core
             for (int i = 0; i < _slots.Length; i++) _slots[i].Clear();
             OnChanged?.Invoke();
         }
+
+        public void SetSlotDirect(int index, ItemDataSO item, int count, float durability)
+        {
+            if (index < 0 || index >= _slots.Length) return;
+            if (item == null || count <= 0)
+            {
+                _slots[index].Clear();
+            }
+            else
+            {
+                _slots[index] = new ItemStack
+                {
+                    item = item,
+                    count = count,
+                    durability = item.hasDurability ? durability : 0f
+                };
+            }
+        }
+
+        public void NotifyChanged() => OnChanged?.Invoke();
     }
 }

@@ -20,7 +20,7 @@ MonoBehaviour:
   startingHp: 100
   startingStamina: 100
   dayLengthSeconds: 240
-  startingNormalizedTime: 0.28
+  startingNormalizedTime: 0.34
   bloodMoonIntervalDays: 3
   spawnNightStalkers: 1
   enemyDamageMultiplier: 1

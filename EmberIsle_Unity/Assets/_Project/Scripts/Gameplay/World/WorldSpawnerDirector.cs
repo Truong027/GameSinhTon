@@ -14,6 +14,7 @@ namespace EmberIsle.Gameplay
         private DayNightController _dayNight;
         private GameSessionManager _session;
         private PlayerSurvivalController _player;
+        private WorldExplorationManager _exploration;
         private float _timer;
 
         public void Configure(GameObject stalkerPrefab, GameObject boarPrefab)
@@ -24,9 +25,10 @@ namespace EmberIsle.Gameplay
 
         private void Awake()
         {
-            _dayNight = FindFirstObjectByType<DayNightController>();
-            _session = FindFirstObjectByType<GameSessionManager>();
-            _player = FindFirstObjectByType<PlayerSurvivalController>();
+            _dayNight = FindAnyObjectByType<DayNightController>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _player = FindAnyObjectByType<PlayerSurvivalController>();
+            _exploration = FindAnyObjectByType<WorldExplorationManager>();
         }
 
         private void Update()
@@ -41,6 +43,7 @@ namespace EmberIsle.Gameplay
             }
 
             int cap = _dayNight.IsBloodMoon ? 6 : 3;
+            if (_exploration != null && _exploration.CurrentRegion == RegionId.AshenCaldera) cap += 2;
             if (_activeStalkers.Count >= cap) return;
 
             _timer += Time.deltaTime;

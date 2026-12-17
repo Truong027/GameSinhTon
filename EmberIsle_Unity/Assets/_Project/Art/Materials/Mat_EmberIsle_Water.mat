@@ -22,16 +22,26 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _WaterNormal:
+        m_Texture: {fileID: 2800000, guid: 0806939c5b094774497ec9245190e73f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AbsorptionDepth: 2.6
+    - _FoamDepth: 0.72
+    - _NormalStrength: 0.85
+    - _NormalTiling: 0.18
+    - _RefractionStrength: 0.032
     - _WaveHeight: 0.14
     - _WaveScale: 0.22
-    - _WaveSpeed: 1.2
+    - _WaveSpeed: 1.05
     m_Colors:
-    - _DeepColor: {r: 0.04, g: 0.23999995, b: 0.41999996, a: 0.94}
-    - _FoamColor: {r: 0.85, g: 0.95, b: 1, a: 0.95}
-    - _ShallowColor: {r: 0.11999995, g: 0.62, b: 0.72, a: 0.82}
+    - _DeepColor: {r: 0.015, g: 0.085, b: 0.16, a: 1}
+    - _FoamColor: {r: 0.9, g: 0.95, b: 0.98, a: 1}
+    - _ScatterColor: {r: 0.08, g: 0.56, b: 0.48, a: 1}
+    - _ShallowColor: {r: 0.06, g: 0.44, b: 0.46, a: 1}
     - _SkyReflectColor: {r: 0.52, g: 0.7, b: 0.86, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -30,6 +30,30 @@ The transceiver accepts a yellow-steel Radio Battery salvaged from the highland 
 #grant_item: WoodArrow:4
 -> END
 
+=== shipwreck_captains_log ===
+#speaker: Captain's Waterlogged Log (Shipwreck Reef)
+"The Sea-Ember struck the eastern shoals before dawn. Our salvage crates washed onto the sandbar—and the radio cell fell near the Signal Cliffs relay tower to the north."
+* [Salvage a forged iron bar from the locker] -> shipwreck_salvage_reward
+* [Close the logbook and keep exploring] -> END
+
+=== shipwreck_salvage_reward ===
+#speaker: Salvage Note
+You pry loose an intact bar of shipwright's iron from the rusted chest.
+#grant_item: IronIngot:1
+-> END
+
+=== caldera_tablet_lore ===
+#speaker: Scorched Basalt Tablet (Ashen Caldera)
+"When the Blood Moon rises over the caldera rim, ignite the ancient stone braziers with timber or torchlight. Their sacred embers carve a sanctuary through the stalking dark."
+* [Gather luminescent fungi growing along the warm stone] -> caldera_fungus_reward
+* [Step toward the Ancient Conduit] -> END
+
+=== caldera_fungus_reward ===
+#speaker: Explorer Note
+You harvest two glowing mushrooms thriving beside the volcanic vent.
+#grant_item: GlowMushroom:2
+-> END
+
 === ancient_conduit_gate ===
 #speaker: Ancient Conduit Obelisk (Act III)
 Teal runes pulse beneath moss-covered basalt. This monolith anchors the mist—and the Shadow Stalkers—to EmberIsle.

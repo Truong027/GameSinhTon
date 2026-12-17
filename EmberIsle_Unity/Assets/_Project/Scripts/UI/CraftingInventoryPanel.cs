@@ -46,9 +46,9 @@ namespace EmberIsle.UI
 
         private void Awake()
         {
-            _player = FindFirstObjectByType<PlayerSurvivalController>();
-            _session = FindFirstObjectByType<GameSessionManager>();
-            _sfx = FindFirstObjectByType<AudioManager>();
+            _player = FindAnyObjectByType<PlayerSurvivalController>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
         }
 
         private void OnEnable()

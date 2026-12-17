@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: StonePickaxe
   displayName: Stone Pickaxe
-  description: 2.5x rock and iron vein mining efficiency.
+  description: 2.6x rock and iron vein mining efficiency.
   category: 1
   meshShape: 7
   accentColor: {r: 0.55, g: 0.58, b: 0.64, a: 1}

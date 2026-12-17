@@ -9,6 +9,6 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 4ea29199e68224141a8b59d28c715ae2, type: 3}
   m_Name: Ev_Narrative
-  m_EditorClassIdentifier: EmberIsle.Core:EmberIsle.Core:NarrativeEventChannelSO
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.NarrativeEventChannelSO

@@ -25,7 +25,10 @@ namespace EmberIsle.Editor
         PaperParchment = 17,
         StalkerEyeGlow = 18,
         FoliageCard = 19,
-        GrassField = 20
+        GrassField = 20,
+        FernCard = 21,
+        BushLeafCard = 22,
+        ForestFloor = 23
     }
 
     public sealed class PbrMeshBuilder
@@ -310,18 +313,68 @@ namespace EmberIsle.Editor
         public void AddGrassClump(Vector3 basePos, float width, float height, float yawDeg, PbrMatId mat)
         {
             int sub = GetSubmesh(mat);
-            for (int b = 0; b < 3; b++)
+            for (int b = 0; b < 4; b++)
             {
-                Quaternion rot = Quaternion.Euler(0f, yawDeg + b * 60f, 0f);
+                float pitchLean = ((b % 2 == 0) ? 10f : -10f);
+                Quaternion rot = Quaternion.Euler(pitchLean, yawDeg + b * 45f, 0f);
                 Vector3 right = rot * new Vector3(width * 0.5f, 0f, 0f);
-                Vector3 lean = rot * new Vector3(0f, 0f, width * 0.14f);
+                Vector3 lean = rot * new Vector3(0f, 0f, width * 0.16f);
 
                 int i0 = AddVertex(basePos - right, new Vector2(0f, 0f));
                 int i1 = AddVertex(basePos + right, new Vector2(1f, 0f));
-                int i2 = AddVertex(basePos + right * 1.1f + Vector3.up * height + lean, new Vector2(1f, 1f));
-                int i3 = AddVertex(basePos - right * 1.1f + Vector3.up * height + lean, new Vector2(0f, 1f));
+                int i2 = AddVertex(basePos + right * 0.65f + Vector3.up * (height * 0.55f) + lean * 0.4f, new Vector2(0.88f, 0.52f));
+                int i3 = AddVertex(basePos - right * 0.65f + Vector3.up * (height * 0.55f) + lean * 0.4f, new Vector2(0.12f, 0.52f));
+                int i4 = AddVertex(basePos + right * 1.15f + Vector3.up * height + lean, new Vector2(1f, 1f));
+                int i5 = AddVertex(basePos - right * 1.15f + Vector3.up * height + lean, new Vector2(0f, 1f));
                 AddTriIndices(sub, i0, i3, i2);
                 AddTriIndices(sub, i0, i2, i1);
+                AddTriIndices(sub, i3, i5, i4);
+                AddTriIndices(sub, i3, i4, i2);
+            }
+        }
+
+        public void AddFernClump(Vector3 basePos, float radius, float height, float yawDeg, PbrMatId mat)
+        {
+            int sub = GetSubmesh(mat);
+            int fronds = 6;
+            for (int f = 0; f < fronds; f++)
+            {
+                float yaw = yawDeg + f * (360f / fronds) + ((f % 2 == 0) ? 8f : -8f);
+                Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+                float frondLen = radius * (0.85f + (f % 2) * 0.25f);
+                float frondWidth = radius * 0.58f;
+                float frondArch = height * (0.85f + (f % 3) * 0.14f);
+
+                int rows = 3;
+                int cols = 2;
+                int stride = cols + 1;
+                int baseVert = _verts.Count;
+                for (int r = 0; r <= rows; r++)
+                {
+                    float v = (float)r / rows;
+                    float z = v * frondLen;
+                    float y = Mathf.Sin(v * Mathf.PI * 0.72f) * frondArch - (v * v) * frondArch * 0.28f;
+                    for (int c = 0; c <= cols; c++)
+                    {
+                        float u = (float)c / cols;
+                        float x = (u - 0.5f) * frondWidth * (0.7f + 0.5f * Mathf.Sin(v * Mathf.PI));
+                        float cup = (1f - Mathf.Abs(u - 0.5f) * 2f) * 0.04f * frondWidth;
+                        Vector3 worldP = basePos + rot * new Vector3(x, y + cup, z);
+                        AddVertex(worldP, new Vector2(u, v));
+                    }
+                }
+                for (int r = 0; r < rows; r++)
+                {
+                    for (int c = 0; c < cols; c++)
+                    {
+                        int i00 = baseVert + r * stride + c;
+                        int i10 = baseVert + (r + 1) * stride + c;
+                        int i11 = baseVert + (r + 1) * stride + c + 1;
+                        int i01 = baseVert + r * stride + c + 1;
+                        AddTriIndices(sub, i00, i10, i11);
+                        AddTriIndices(sub, i00, i11, i01);
+                    }
+                }
             }
         }
 

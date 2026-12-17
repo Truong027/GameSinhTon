@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 3960567625283246064}
   - component: {fileID: 6724224454089237172}
   - component: {fileID: 3969909763679102688}
+  - component: {fileID: 3405622773257218703}
   m_Layer: 0
   m_Name: Node_BerryBush
   m_TagString: Untagged
@@ -68,7 +69,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - {fileID: 2100000, guid: fd6f62a08cbdb8a46a0e0f359cd58db7, type: 2}
+  - {fileID: 2100000, guid: de60e8dde5dc26b42bfe75453a74de5a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -133,3 +136,17 @@ MonoBehaviour:
   _secondaryCount: 2
   _allowDirectHarvestInteract: 1
   _respawnSeconds: 120
+--- !u!114 &3405622773257218703
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7033929457016650327}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 51063e5163ad5144fb34fa90ecc71db4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.WindSwayAnimation
+  _swayAngle: 2.6
+  _swaySpeed: 1.15

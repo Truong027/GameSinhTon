@@ -12,11 +12,28 @@ using EmberIsle.Narrative;
 
 namespace EmberIsle.Editor
 {
+    [InitializeOnLoad]
     public static class EmberIsleProjectBuilder
     {
         private const string Root = "Assets/_Project";
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
+        private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
+        private const string CurrentBuildVersion = "EmberIsle_GroundedWorld_v7";
+
+        static EmberIsleProjectBuilder()
+        {
+            if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (EditorPrefs.GetString(BuildVersionKey, string.Empty) == CurrentBuildVersion) return;
+
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+                if (EditorPrefs.GetString(BuildVersionKey, string.Empty) == CurrentBuildVersion) return;
+                EditorPrefs.SetString(BuildVersionKey, CurrentBuildVersion);
+                BuildAll();
+            };
+        }
 
         public static void BuildAllFromCli()
         {
@@ -26,18 +43,20 @@ namespace EmberIsle.Editor
         [MenuItem("EmberIsle/Rebuild All Assets & Main Scene")]
         public static void BuildAll()
         {
+            EditorPrefs.SetString(BuildVersionKey, CurrentBuildVersion);
             EnsureFolders();
             AssetDatabase.Refresh();
+            ConfigureUrpQualitySettings();
 
-            // 1. Import PBR textures cleanly and build Material Library
+            // 1. Import PBR & VFX textures cleanly and build Material Library
             Dictionary<PbrMatId, Material> pbrMats = BuildPbrMaterialLibrary();
             Material terrainMat = BuildTerrainPbrMaterial();
-            Material waterMat = CreateOrUpdateShaderMaterial(Root + "/Art/Materials/Mat_EmberIsle_Water.mat", "EmberIsle/StylizedWater");
+            Material waterMat = BuildWaterMaterial();
             Material skyboxMat = CreateOrUpdateShaderMaterial(Root + "/Art/Materials/Mat_EmberIsle_Sky.mat", "Skybox/Procedural");
             if (skyboxMat != null)
             {
-                skyboxMat.SetFloat("_SunSize", 0.04f);
-                skyboxMat.SetFloat("_SunSizeConvergence", 6f);
+                skyboxMat.SetFloat("_SunSize", 0.032f);
+                skyboxMat.SetFloat("_SunSizeConvergence", 7.5f);
                 skyboxMat.SetFloat("_AtmosphereThickness", 0.95f);
                 skyboxMat.SetFloat("_Exposure", 1.15f);
                 EditorUtility.SetDirty(skyboxMat);
@@ -45,6 +64,10 @@ namespace EmberIsle.Editor
 
             Material ghostValidMat = CreateGhostMaterial(Root + "/Art/Materials/Mat_GhostValid.mat", new Color(0.20f, 0.92f, 0.55f, 0.42f));
             Material ghostInvalidMat = CreateGhostMaterial(Root + "/Art/Materials/Mat_GhostInvalid.mat", new Color(0.95f, 0.24f, 0.24f, 0.42f));
+
+            Material fxFlameMat = CreateParticleMaterial(Root + "/Art/Materials/Mat_FX_Flame.mat", "FX_FlameSoft", additive: true);
+            Material fxSmokeMat = CreateParticleMaterial(Root + "/Art/Materials/Mat_FX_Smoke.mat", "FX_SmokePuff", additive: false);
+            Material fxSparkMat = CreateParticleMaterial(Root + "/Art/Materials/Mat_FX_Spark.mat", "FX_SparkEmber", additive: true);
 
             // 2. Event Channels & Configs
             var vitalsEv = CreateOrLoadAsset<VitalsEventChannelSO>(Root + "/Config/Events/Ev_Vitals.asset");
@@ -58,19 +81,20 @@ namespace EmberIsle.Editor
             SurvivalModeConfigSO[] modes = BuildModes();
 
             // 3. All 24 Bespoke Realistic 3D Items
-            Dictionary<string, ItemDataSO> items = BuildAll24Items(pbrMats);
+            Dictionary<string, ItemDataSO> items = BuildAll24Items(pbrMats, fxFlameMat, fxSparkMat);
 
             // 4. All 18 Crafting Recipes
             CraftingRecipeSO[] recipes = BuildAll18Recipes(items);
 
             // 5. All 11 Build Pieces + Multi-Material Prefabs
-            BuildPieceDataSO[] buildPieces = BuildAll11BuildPieces(items, pbrMats);
+            BuildPieceDataSO[] buildPieces = BuildAll11BuildPieces(items, pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat);
 
-            // 6. Resource Nodes, Articulated Creatures, Arrow Projectile, First-Person Arms
+            // 6. Resource Nodes, Articulated Creatures, Arrow Projectile, Death Pouch, First-Person Arms
             GameObject[] nodePrefabs = BuildResourceNodePrefabs(items, pbrMats);
             GameObject boarPrefab = BuildArticulatedBoarPrefab(items["RawMeat"], pbrMats);
             GameObject stalkerPrefab = BuildArticulatedStalkerPrefab(items["AncientShard"], pbrMats);
             ProjectileArrow arrowPrefab = BuildArrowProjectilePrefab(items["WoodArrow"], pbrMats);
+            GameObject deathPouchPrefab = BuildDeathPouchPrefab(pbrMats);
             Mesh fpArmsMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildFirstPersonArmsMesh(out PbrMatId[] fpArmSlots), Root + "/Art/Meshes/Mesh_FirstPerson_Arms.asset");
             Material[] fpArmMats = ResolveMaterialArray(fpArmSlots, pbrMats);
 
@@ -84,14 +108,78 @@ namespace EmberIsle.Editor
             // 8. Build Main Scene via EditorSceneManager
             BuildMainScene(
                 terrainMat, waterMat, skyboxMat, ghostValidMat, ghostInvalidMat, pbrMats,
+                fxFlameMat, fxSmokeMat, fxSparkMat,
                 vitalsEv, timeEv, promptEv, toastEv, narrativeEv,
                 feelConfig, modes, items, recipes, buildPieces,
-                nodePrefabs, boarPrefab, stalkerPrefab, arrowPrefab,
+                nodePrefabs, boarPrefab, stalkerPrefab, arrowPrefab, deathPouchPrefab,
                 fpArmsMesh, fpArmMats, volumeProfile, previewRt);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[EmberIsleProjectBuilder] Completed Realistic PBR 3D rebuild: 54 PBR textures, 24 multi-material 3D items, articulated creatures, FP arms, ACES Volume, and EmberIsle_Main.unity.");
+            Debug.Log("[EmberIsleProjectBuilder] Completed 6-Region Mega-Island rebuild (370x370m): Castaway Cove, Whispering Pines, Shipwreck Reef, Emerald Lagoon, Signal Cliffs, Ashen Caldera.");
+        }
+
+        private static void ConfigureUrpQualitySettings()
+        {
+            var rpAsset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
+            if (rpAsset != null)
+            {
+                var so = new SerializedObject(rpAsset);
+                SetInt(so, "m_RequireDepthTexture", 1);
+                SetInt(so, "m_RequireOpaqueTexture", 1);
+                SetInt(so, "m_SupportsHDR", 1);
+                SetInt(so, "m_ColorGradingMode", 1); // HDR ACES
+                SetInt(so, "m_MainLightShadowmapResolution", 4096);
+                SetInt(so, "m_AdditionalLightsShadowmapResolution", 2048);
+                SetInt(so, "m_AdditionalLightsShadowResolutionTierHigh", 512);
+                SetInt(so, "m_AdditionalLightsShadowResolutionTierMedium", 512);
+                SetInt(so, "m_AdditionalLightsShadowResolutionTierLow", 256);
+                SetInt(so, "m_AdditionalLightShadowsSupported", 1);
+                SetFloat(so, "m_ShadowDistance", 120f);
+                SetInt(so, "m_ShadowCascadeCount", 4);
+                SetVec3(so, "m_Cascade4Split", new Vector3(0.08f, 0.22f, 0.48f));
+                SetInt(so, "m_SoftShadowQuality", 3);
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(rpAsset);
+            }
+
+            Object[] rendererSubs = AssetDatabase.LoadAllAssetsAtPath("Assets/Settings/PC_Renderer.asset");
+            if (rendererSubs != null)
+            {
+                for (int i = 0; i < rendererSubs.Length; i++)
+                {
+                    Object sub = rendererSubs[i];
+                    if (sub == null || sub.GetType().Name != "ScreenSpaceAmbientOcclusion") continue;
+                    var so = new SerializedObject(sub);
+                    SerializedProperty activeProp = so.FindProperty("m_Active");
+                    if (activeProp != null) activeProp.boolValue = true;
+                    SetFloat(so, "m_Settings.Intensity", 0.62f);
+                    SetFloat(so, "m_Settings.DirectLightingStrength", 0.18f);
+                    SetFloat(so, "m_Settings.Radius", 0.42f);
+                    SetInt(so, "m_Settings.Samples", 1);
+                    SetInt(so, "m_Settings.BlurQuality", 0);
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    EditorUtility.SetDirty(sub);
+                }
+            }
+        }
+
+        private static void SetInt(SerializedObject so, string prop, int val)
+        {
+            SerializedProperty p = so.FindProperty(prop);
+            if (p != null) p.intValue = val;
+        }
+
+        private static void SetFloat(SerializedObject so, string prop, float val)
+        {
+            SerializedProperty p = so.FindProperty(prop);
+            if (p != null) p.floatValue = val;
+        }
+
+        private static void SetVec3(SerializedObject so, string prop, Vector3 val)
+        {
+            SerializedProperty p = so.FindProperty(prop);
+            if (p != null) p.vector3Value = val;
         }
 
         private static void EnsureFolders()
@@ -167,12 +255,15 @@ namespace EmberIsle.Editor
                     mat.SetFloat("_Smoothness", smoothScale);
                     mat.SetFloat("_Metallic", 1.0f);
                     mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                    mat.SetTexture("_OcclusionMap", msk);
+                    mat.SetFloat("_OcclusionStrength", 0.75f);
+                    mat.EnableKeyword("_OCCLUSIONMAP");
                 }
 
+                mat.EnableKeyword("_EMISSION");
                 if (emission != default && emission.maxColorComponent > 0.01f)
                 {
                     mat.SetColor("_EmissionColor", emission);
-                    mat.EnableKeyword("_EMISSION");
                 }
                 else
                 {
@@ -200,13 +291,14 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 1.0f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
             MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 1.0f);
             MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.1f, 0.8f);
+            MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.15f, 0.85f);
             MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.45f, 0.10f), 1.0f, 0.4f, new Color(1.0f, 0.42f, 0.08f) * 2.8f);
             MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(1.9f, 1.75f, 1.48f), 0.45f, 0.5f);
             MakePbr(PbrMatId.StalkerEyeGlow, "Crystal_Conduit", new Color(1.0f, 0.16f, 0.18f), 0.3f, 0.9f, new Color(1.0f, 0.14f, 0.16f) * 3.2f);
 
-            // Alpha-cutout Wind-Sway Foliage & Meadow Grass Materials
+            // Alpha-cutout Wind-Sway Foliage, Ferns, Bush Leaves & Meadow Grass Materials
             Shader foliageShader = Shader.Find("EmberIsle/FoliageWind") ?? urpLit;
-            Material MakeFoliageMat(PbrMatId id, string texPrefix, float windStrength, float windSpeed, Color subColor)
+            Material MakeFoliageMat(PbrMatId id, string texPrefix, float windStrength, float windSpeed, Color subColor, Color tipColor, float cutoff = 0.36f)
             {
                 string matPath = $"{Root}/Art/Materials/Mat_PBR_{id}.mat";
                 Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
@@ -222,17 +314,21 @@ namespace EmberIsle.Editor
                 mat.SetTexture("_BaseMap", LoadTexture($"{TexRoot}/{texPrefix}_Albedo.png", false, false, isAlphaCutout: true));
                 mat.SetTexture("_BumpMap", LoadTexture($"{TexRoot}/{texPrefix}_Normal.png", true, false, isAlphaCutout: true));
                 mat.SetColor("_BaseColor", Color.white);
+                mat.SetColor("_TipColor", tipColor);
                 mat.SetColor("_SubsurfaceColor", subColor);
-                mat.SetFloat("_Cutoff", 0.40f);
+                mat.SetFloat("_Cutoff", cutoff);
                 mat.SetFloat("_WindSpeed", windSpeed);
                 mat.SetFloat("_WindStrength", windStrength);
+                mat.SetFloat("_VariationStrength", 0.18f);
                 EditorUtility.SetDirty(mat);
                 dict[id] = mat;
                 return mat;
             }
 
-            MakeFoliageMat(PbrMatId.FoliageCard, "Foliage_PineBranch", 0.045f, 1.8f, new Color(0.28f, 0.48f, 0.14f));
-            MakeFoliageMat(PbrMatId.GrassField, "Grass_Tuft", 0.14f, 2.3f, new Color(0.45f, 0.58f, 0.16f));
+            MakeFoliageMat(PbrMatId.FoliageCard, "Foliage_PineBranch", 0.048f, 1.85f, new Color(0.26f, 0.48f, 0.14f), new Color(1.08f, 1.06f, 0.90f), 0.36f);
+            MakeFoliageMat(PbrMatId.GrassField, "Grass_Tuft", 0.14f, 2.35f, new Color(0.45f, 0.62f, 0.16f), new Color(1.16f, 1.08f, 0.82f), 0.34f);
+            MakeFoliageMat(PbrMatId.FernCard, "Foliage_Fern", 0.085f, 2.0f, new Color(0.32f, 0.56f, 0.15f), new Color(1.10f, 1.08f, 0.85f), 0.36f);
+            MakeFoliageMat(PbrMatId.BushLeafCard, "Foliage_BushLeaves", 0.065f, 2.1f, new Color(0.36f, 0.58f, 0.16f), new Color(1.12f, 1.06f, 0.86f), 0.36f);
 
             return dict;
         }
@@ -242,18 +338,49 @@ namespace EmberIsle.Editor
             Material mat = CreateOrUpdateShaderMaterial(Root + "/Art/Materials/Mat_EmberIsle_Terrain.mat", "EmberIsle/PBRTerrain");
             mat.SetTexture("_SandMap", LoadTexture($"{TexRoot}/Terrain_Sand_Albedo.png", false, false));
             mat.SetTexture("_SandNormal", LoadTexture($"{TexRoot}/Terrain_Sand_Normal.png", true, false));
+            mat.SetTexture("_SandMask", LoadTexture($"{TexRoot}/Terrain_Sand_Mask.png", false, true));
+
             mat.SetTexture("_GrassMap", LoadTexture($"{TexRoot}/Terrain_Grass_Albedo.png", false, false));
             mat.SetTexture("_GrassNormal", LoadTexture($"{TexRoot}/Terrain_Grass_Normal.png", true, false));
+            mat.SetTexture("_GrassMask", LoadTexture($"{TexRoot}/Terrain_Grass_Mask.png", false, true));
+
+            mat.SetTexture("_ForestMap", LoadTexture($"{TexRoot}/Terrain_ForestFloor_Albedo.png", false, false));
+            mat.SetTexture("_ForestNormal", LoadTexture($"{TexRoot}/Terrain_ForestFloor_Normal.png", true, false));
+            mat.SetTexture("_ForestMask", LoadTexture($"{TexRoot}/Terrain_ForestFloor_Mask.png", false, true));
+
             mat.SetTexture("_RockMap", LoadTexture($"{TexRoot}/Terrain_Rock_Albedo.png", false, false));
             mat.SetTexture("_RockNormal", LoadTexture($"{TexRoot}/Terrain_Rock_Normal.png", true, false));
-            mat.SetFloat("_Tiling", 0.24f);
-            mat.SetFloat("_NormalStrength", 1.15f);
-            mat.SetFloat("_WetShoreHeight", 1.15f);
+            mat.SetTexture("_RockMask", LoadTexture($"{TexRoot}/Terrain_Rock_Mask.png", false, true));
+
+            mat.SetFloat("_Tiling", 0.26f);
+            mat.SetFloat("_MacroTiling", 0.065f);
+            mat.SetFloat("_NormalStrength", 1.25f);
+            mat.SetFloat("_WetShoreHeight", 1.25f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
-        private static Texture2D LoadTexture(string path, bool isNormal, bool isMask, bool isAlphaCutout = false)
+        private static Material BuildWaterMaterial()
+        {
+            Material mat = CreateOrUpdateShaderMaterial(Root + "/Art/Materials/Mat_EmberIsle_Water.mat", "EmberIsle/StylizedWater");
+            mat.SetTexture("_WaterNormal", LoadTexture($"{TexRoot}/Water_Normal.png", isNormal: true, isMask: false, isAlphaCutout: false));
+            mat.SetColor("_ShallowColor", new Color(0.06f, 0.44f, 0.46f, 1.0f));
+            mat.SetColor("_DeepColor", new Color(0.015f, 0.085f, 0.16f, 1.0f));
+            mat.SetColor("_ScatterColor", new Color(0.08f, 0.56f, 0.48f, 1.0f));
+            mat.SetColor("_FoamColor", new Color(0.90f, 0.95f, 0.98f, 1.0f));
+            mat.SetFloat("_AbsorptionDepth", 2.6f);
+            mat.SetFloat("_RefractionStrength", 0.032f);
+            mat.SetFloat("_FoamDepth", 0.72f);
+            mat.SetFloat("_WaveSpeed", 1.05f);
+            mat.SetFloat("_WaveHeight", 0.14f);
+            mat.SetFloat("_WaveScale", 0.22f);
+            mat.SetFloat("_NormalTiling", 0.18f);
+            mat.SetFloat("_NormalStrength", 0.85f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D LoadTexture(string path, bool isNormal, bool isMask, bool isAlphaCutout = false, bool isParticle = false)
         {
             TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer != null)
@@ -269,20 +396,27 @@ namespace EmberIsle.Editor
                     importer.sRGBTexture = false;
                     changed = true;
                 }
-                if (isAlphaCutout && !isNormal && !importer.alphaIsTransparency)
+                if ((isAlphaCutout || isParticle) && !isNormal && !importer.alphaIsTransparency)
                 {
                     importer.alphaIsTransparency = true;
                     changed = true;
                 }
-                TextureWrapMode desiredWrap = isAlphaCutout ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                TextureWrapMode desiredWrap = (isAlphaCutout || isParticle) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
                 if (importer.wrapMode != desiredWrap)
                 {
                     importer.wrapMode = desiredWrap;
                     changed = true;
                 }
-                if (importer.anisoLevel != 4)
+                int desiredAniso = isNormal ? 8 : 4;
+                if (importer.anisoLevel != desiredAniso)
                 {
-                    importer.anisoLevel = 4;
+                    importer.anisoLevel = desiredAniso;
+                    changed = true;
+                }
+                float desiredMipBias = isAlphaCutout ? -0.5f : 0f;
+                if (Mathf.Abs(importer.mipMapBias - desiredMipBias) > 0.01f)
+                {
+                    importer.mipMapBias = desiredMipBias;
                     changed = true;
                 }
                 if (changed) importer.SaveAndReimport();
@@ -359,7 +493,7 @@ namespace EmberIsle.Editor
             return new[] { survival, hardcore, cozy };
         }
 
-        private static Dictionary<string, ItemDataSO> BuildAll24Items(Dictionary<PbrMatId, Material> pbrMats)
+        private static Dictionary<string, ItemDataSO> BuildAll24Items(Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSparkMat)
         {
             var dict = new Dictionary<string, ItemDataSO>(24);
 
@@ -389,7 +523,7 @@ namespace EmberIsle.Editor
 
                 so.itemMesh = mesh;
                 so.worldPrefab = SaveWorldItemPrefab(id, so, mesh, mats);
-                so.viewmodelPrefab = SaveViewmodelPrefab(id, mesh, mats);
+                so.viewmodelPrefab = SaveViewmodelPrefab(id, mesh, mats, fxFlameMat, fxSparkMat);
                 EditorUtility.SetDirty(so);
                 dict[id] = so;
                 return so;
@@ -543,7 +677,7 @@ namespace EmberIsle.Editor
             return list.ToArray();
         }
 
-        private static BuildPieceDataSO[] BuildAll11BuildPieces(Dictionary<string, ItemDataSO> items, Dictionary<PbrMatId, Material> pbrMats)
+        private static BuildPieceDataSO[] BuildAll11BuildPieces(Dictionary<string, ItemDataSO> items, Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat)
         {
             var list = new List<BuildPieceDataSO>(11);
 
@@ -567,7 +701,7 @@ namespace EmberIsle.Editor
                 Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Build_{id}.asset");
                 Material[] mats = ResolveMaterialArray(slots, pbrMats);
                 bp.previewMesh = mesh;
-                bp.placedPrefab = SaveBuildPrefab(id, type, mesh, mats, items);
+                bp.placedPrefab = SaveBuildPrefab(id, type, mesh, mats, items, fxFlameMat, fxSmokeMat, fxSparkMat);
                 EditorUtility.SetDirty(bp);
                 list.Add(bp);
             }
@@ -743,9 +877,25 @@ namespace EmberIsle.Editor
             vis.AddComponent<MeshRenderer>().sharedMaterials = mats;
 
             BoxCollider col = root.AddComponent<BoxCollider>();
-            col.size = new Vector3(0.45f, 0.45f, 0.45f);
+            if (mesh != null)
+            {
+                Bounds b = mesh.bounds;
+                Vector3 sz = new Vector3(
+                    Mathf.Max(0.18f, b.size.x),
+                    Mathf.Max(0.14f, b.size.y),
+                    Mathf.Max(0.18f, b.size.z));
+                col.size = sz;
+                col.center = new Vector3(b.center.x, b.min.y + sz.y * 0.5f, b.center.z);
+            }
+            else
+            {
+                col.size = new Vector3(0.32f, 0.24f, 0.32f);
+                col.center = new Vector3(0f, 0.12f, 0f);
+            }
             Rigidbody rb = root.AddComponent<Rigidbody>();
             rb.mass = 0.5f;
+            rb.linearDamping = 2.0f;
+            rb.angularDamping = 3.0f;
             WorldItemPickup pick = root.AddComponent<WorldItemPickup>();
             pick.Initialize(item, 1);
 
@@ -754,18 +904,92 @@ namespace EmberIsle.Editor
             return saved;
         }
 
-        private static GameObject SaveViewmodelPrefab(string id, Mesh mesh, Material[] mats)
+        private static GameObject SaveViewmodelPrefab(string id, Mesh mesh, Material[] mats, Material fxFlameMat, Material fxSparkMat)
         {
             string path = $"{Root}/Prefabs/Items_Viewmodel/Viewmodel_{id}.prefab";
             var root = new GameObject($"Viewmodel_{id}");
             root.AddComponent<MeshFilter>().sharedMesh = mesh;
             root.AddComponent<MeshRenderer>().sharedMaterials = mats;
+
+            if (id == "Torch")
+            {
+                var flameGo = new GameObject("TorchFlameVfx");
+                flameGo.transform.SetParent(root.transform, false);
+                flameGo.transform.localPosition = new Vector3(0f, 0.30f, 0f);
+                ParticleSystem ps = ConfigureFireParticleSystem(flameGo, fxFlameMat, 22f, 0.42f, 0.72f, 0.16f, 0.04f, new Color(1f, 0.62f, 0.18f, 0.92f), new Color(1f, 0.28f, 0.05f, 0f));
+                var psMain = ps.main;
+                psMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+
+                var sparkGo = new GameObject("TorchSparksVfx");
+                sparkGo.transform.SetParent(root.transform, false);
+                sparkGo.transform.localPosition = new Vector3(0f, 0.31f, 0f);
+                ParticleSystem sps = ConfigureFireParticleSystem(sparkGo, fxSparkMat, 8f, 0.55f, 1.0f, 0.03f, 0.06f, new Color(1f, 0.85f, 0.35f, 1f), new Color(1f, 0.35f, 0.05f, 0f));
+                var spsMain = sps.main;
+                spsMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+            }
+
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return saved;
         }
 
-        private static GameObject SaveBuildPrefab(string id, BuildPieceType type, Mesh mesh, Material[] mats, Dictionary<string, ItemDataSO> items)
+        private static GameObject BuildDeathPouchPrefab(Dictionary<PbrMatId, Material> pbrMats)
+        {
+            string path = $"{Root}/Prefabs/Items_World/Prefab_DeathPouch.prefab";
+            var root = new GameObject("DeathPouch");
+            Mesh mesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildDeathPouchMesh(out PbrMatId[] slots), Root + "/Art/Meshes/Mesh_DeathPouch.asset");
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            root.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.20f, 0f);
+            col.size = new Vector3(0.55f, 0.42f, 0.50f);
+            root.AddComponent<DeathPouchInteractable>();
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return saved;
+        }
+
+        private static ParticleSystem ConfigureFireParticleSystem(
+            GameObject go, Material mat, float rate, float life, float speed, float size, float shapeRad, Color startCol, Color endCol)
+        {
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.72f, life * 1.15f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.7f, speed * 1.25f);
+            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.75f, size * 1.25f);
+            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 96;
+
+            var em = ps.emission;
+            em.rateOverTime = rate;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 14f;
+            shape.radius = shapeRad;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(startCol, 0f), new GradientColorKey(endCol, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(startCol.a, 0.16f), new GradientAlphaKey(endCol.a, 1f) });
+            col.color = g;
+
+            var sz = ps.sizeOverLifetime;
+            sz.enabled = true;
+            sz.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 0.65f),
+                new Keyframe(0.35f, 1.0f),
+                new Keyframe(1f, 0.15f)));
+
+            var rend = go.GetComponent<ParticleSystemRenderer>();
+            if (mat != null) rend.sharedMaterial = mat;
+            return ps;
+        }
+
+        private static GameObject SaveBuildPrefab(string id, BuildPieceType type, Mesh mesh, Material[] mats, Dictionary<string, ItemDataSO> items, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat)
         {
             string path = $"{Root}/Prefabs/BuildPieces/Build_{id}.prefab";
             var root = new GameObject($"Build_{id}");
@@ -798,22 +1022,47 @@ namespace EmberIsle.Editor
             {
                 var lightGo = new GameObject("FireLight");
                 lightGo.transform.SetParent(root.transform, false);
-                lightGo.transform.localPosition = new Vector3(0f, 0.85f, 0f);
+                lightGo.transform.localPosition = new Vector3(0f, 0.88f, 0f);
                 Light fireLight = lightGo.AddComponent<Light>();
                 fireLight.type = LightType.Point;
                 fireLight.color = new Color(1.0f, 0.56f, 0.18f);
-                fireLight.range = 14f;
-                fireLight.intensity = 3.8f;
+                fireLight.range = 16f;
+                fireLight.intensity = 4.2f;
+                fireLight.shadows = LightShadows.Soft;
+                fireLight.shadowStrength = 0.85f;
 
                 var psGo = new GameObject("FlameParticles");
                 psGo.transform.SetParent(root.transform, false);
-                psGo.transform.localPosition = new Vector3(0f, 0.28f, 0f);
-                ParticleSystem ps = psGo.AddComponent<ParticleSystem>();
-                var main = ps.main;
-                main.startLifetime = 0.65f;
-                main.startSpeed = 1.4f;
-                main.startSize = 0.20f;
-                main.startColor = new Color(1f, 0.52f, 0.12f, 0.85f);
+                psGo.transform.localPosition = new Vector3(0f, 0.22f, 0f);
+                ParticleSystem flamePs = ConfigureFireParticleSystem(
+                    psGo, fxFlameMat, 26f, 0.58f, 1.45f, 0.34f, 0.15f,
+                    new Color(1.0f, 0.68f, 0.20f, 0.95f), new Color(1.0f, 0.26f, 0.04f, 0f));
+
+                var sparksGo = new GameObject("EmberSparks");
+                sparksGo.transform.SetParent(root.transform, false);
+                sparksGo.transform.localPosition = new Vector3(0f, 0.28f, 0f);
+                ParticleSystem sparksPs = ConfigureFireParticleSystem(
+                    sparksGo, fxSparkMat, 12f, 1.35f, 2.1f, 0.045f, 0.22f,
+                    new Color(1.0f, 0.88f, 0.42f, 1.0f), new Color(1.0f, 0.38f, 0.08f, 0f));
+                var sVel = sparksPs.noise;
+                sVel.enabled = true;
+                sVel.strength = 0.85f;
+                sVel.frequency = 1.6f;
+
+                var smokeGo = new GameObject("SmokePlume");
+                smokeGo.transform.SetParent(root.transform, false);
+                smokeGo.transform.localPosition = new Vector3(0f, 0.65f, 0f);
+                ParticleSystem smokePs = ConfigureFireParticleSystem(
+                    smokeGo, fxSmokeMat, 6.5f, 3.2f, 1.15f, 0.65f, 0.16f,
+                    new Color(0.45f, 0.46f, 0.48f, 0.24f), new Color(0.65f, 0.66f, 0.68f, 0f));
+                var smSize = smokePs.sizeOverLifetime;
+                smSize.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                    new Keyframe(0f, 0.45f),
+                    new Keyframe(1f, 1.85f)));
+                var smNoise = smokePs.noise;
+                smNoise.enabled = true;
+                smNoise.strength = 0.42f;
+                smNoise.frequency = 0.65f;
 
                 Transform[] anchors = new Transform[3];
                 for (int i = 0; i < 3; i++)
@@ -823,7 +1072,7 @@ namespace EmberIsle.Editor
                     a.transform.localPosition = new Vector3(-0.24f + i * 0.24f, 0.58f, 0f);
                     anchors[i] = a.transform;
                 }
-                root.AddComponent<CampfireStation>().Configure(fireLight, ps, anchors, 90f);
+                root.AddComponent<CampfireStation>().Configure(fireLight, flamePs, anchors, 90f, new[] { sparksPs, smokePs });
             }
             else if (type == BuildPieceType.Workbench)
             {
@@ -870,18 +1119,30 @@ namespace EmberIsle.Editor
             tone.mode.Override(TonemappingMode.ACES);
 
             if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.42f);
-            bloom.scatter.Override(0.65f);
+            bloom.threshold.Override(1.15f);
+            bloom.intensity.Override(0.34f);
+            bloom.scatter.Override(0.72f);
+            bloom.highQualityFiltering.Override(true);
 
             if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.12f);
-            colorAdj.contrast.Override(12f);
-            colorAdj.saturation.Override(6f);
+            colorAdj.postExposure.Override(0.08f);
+            colorAdj.contrast.Override(14f);
+            colorAdj.saturation.Override(4f);
+
+            if (!profile.TryGet(out WhiteBalance wb)) wb = profile.Add<WhiteBalance>(true);
+            wb.temperature.Override(4f);
+            wb.tint.Override(0f);
+
+            if (!profile.TryGet(out ShadowsMidtonesHighlights smh)) smh = profile.Add<ShadowsMidtonesHighlights>(true);
+            smh.shadows.Override(new Vector4(0.95f, 0.98f, 1.03f, -0.02f));
+            smh.highlights.Override(new Vector4(1.03f, 1.00f, 0.96f, 0.01f));
 
             if (!profile.TryGet(out Vignette vig)) vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.22f);
-            vig.smoothness.Override(0.38f);
+            vig.intensity.Override(0.18f);
+            vig.smoothness.Override(0.45f);
+
+            if (!profile.TryGet(out ChromaticAberration ca)) ca = profile.Add<ChromaticAberration>(true);
+            ca.intensity.Override(0.025f);
 
             EditorUtility.SetDirty(profile);
             return profile;
@@ -889,27 +1150,29 @@ namespace EmberIsle.Editor
 
         private static void BuildMainScene(
             Material terrainMat, Material waterMat, Material skyboxMat, Material ghostValidMat, Material ghostInvalidMat,
-            Dictionary<PbrMatId, Material> pbrMats,
+            Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat,
             VitalsEventChannelSO vitalsEv, TimeEventChannelSO timeEv, InteractionPromptEventChannelSO promptEv,
             StringEventChannelSO toastEv, NarrativeEventChannelSO narrativeEv,
             GameFeelConfigSO feelConfig, SurvivalModeConfigSO[] modes,
             Dictionary<string, ItemDataSO> items, CraftingRecipeSO[] recipes, BuildPieceDataSO[] buildPieces,
             GameObject[] nodePrefabs, GameObject boarPrefab, GameObject stalkerPrefab,
-            ProjectileArrow arrowPrefab, Mesh fpArmsMesh, Material[] fpArmMats,
+            ProjectileArrow arrowPrefab, GameObject deathPouchPrefab, Mesh fpArmsMesh, Material[] fpArmMats,
             VolumeProfile volumeProfile, RenderTexture previewRt)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.skybox = skyboxMat;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogDensity = 0.0072f;
+            RenderSettings.fogDensity = 0.0028f;
 
             // Sun Light
             var sunGo = new GameObject("SunLight");
             Light sunLight = sunGo.AddComponent<Light>();
             sunLight.type = LightType.Directional;
             sunLight.shadows = LightShadows.Soft;
-            sunLight.intensity = 1.35f;
+            sunLight.shadowStrength = 0.92f;
+            sunLight.intensity = 1.45f;
             RenderSettings.sun = sunLight;
 
             // Global URP Post-Processing Volume & Reflection Probe
@@ -922,34 +1185,52 @@ namespace EmberIsle.Editor
             probeGo.transform.position = new Vector3(0f, 12f, 0f);
             ReflectionProbe probe = probeGo.AddComponent<ReflectionProbe>();
             probe.mode = ReflectionProbeMode.Realtime;
-            probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-            probe.size = new Vector3(220f, 80f, 220f);
+            probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
+            probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;
+            probe.resolution = 256;
+            probe.boxProjection = true;
+            probe.size = new Vector3(440f, 120f, 440f);
 
-            // Island Terrain (High-res smooth Triplanar PBR)
+            // Island Terrain (High-res smooth 4-Biome Triplanar PBR)
             var islandGo = new GameObject("EmberIsle_Terrain");
+            islandGo.isStatic = true;
             Mesh islandMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildIslandTerrainMesh(), Root + "/Art/Meshes/Mesh_EmberIsle_Terrain.asset");
             islandGo.AddComponent<MeshFilter>().sharedMesh = islandMesh;
             islandGo.AddComponent<MeshRenderer>().sharedMaterial = terrainMat;
-            islandGo.AddComponent<MeshCollider>().sharedMesh = islandMesh;
+            MeshCollider terrainCol = islandGo.AddComponent<MeshCollider>();
+            terrainCol.sharedMesh = islandMesh;
+            Physics.SyncTransforms();
 
-            // Batched Wind-Swaying Meadow Grass & Fern Field
+            // Batched Wind-Swaying Meadow Grass, Woodland Ferns & Shoreline Scenic Props
             var grassGo = new GameObject("EmberIsle_GrassField");
             Mesh grassMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildIslandGrassFieldMesh(out PbrMatId[] grassSlots), Root + "/Art/Meshes/Mesh_EmberIsle_GrassField.asset");
             grassGo.AddComponent<MeshFilter>().sharedMesh = grassMesh;
             grassGo.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(grassSlots, pbrMats);
 
-            // Realistic Multi-Wave Ocean
-            var oceanGo = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            oceanGo.name = "EmberIsle_Ocean";
-            oceanGo.transform.position = new Vector3(0f, 0.0f, 0f);
-            oceanGo.transform.localScale = new Vector3(45f, 1f, 45f);
-            oceanGo.GetComponent<Renderer>().sharedMaterial = waterMat;
-            Object.DestroyImmediate(oceanGo.GetComponent<Collider>());
+            var fernGo = new GameObject("EmberIsle_FernField");
+            Mesh fernMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildIslandFernFieldMesh(out PbrMatId[] fernSlots), Root + "/Art/Meshes/Mesh_EmberIsle_FernField.asset");
+            fernGo.AddComponent<MeshFilter>().sharedMesh = fernMesh;
+            fernGo.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(fernSlots, pbrMats);
 
-            // Player FPS Rig + First-Person Sculpted Arms
-            float spawnY = ProceduralItemMeshGenerator.SampleIslandHeight(0f, -26f) + 1.2f;
+            var propsGo = new GameObject("EmberIsle_ScenicProps");
+            propsGo.isStatic = true;
+            Mesh propsMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildIslandScenicPropsMesh(out PbrMatId[] propsSlots), Root + "/Art/Meshes/Mesh_EmberIsle_ScenicProps.asset");
+            propsGo.AddComponent<MeshFilter>().sharedMesh = propsMesh;
+            propsGo.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(propsSlots, pbrMats);
+            propsGo.AddComponent<MeshCollider>().sharedMesh = propsMesh;
+
+            // Realistic Multi-Wave Optical Refraction Ocean
+            var oceanGo = new GameObject("EmberIsle_Ocean");
+            Mesh oceanMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildOceanMesh(), Root + "/Art/Meshes/Mesh_EmberIsle_Ocean.asset");
+            oceanGo.AddComponent<MeshFilter>().sharedMesh = oceanMesh;
+            MeshRenderer oceanRend = oceanGo.AddComponent<MeshRenderer>();
+            oceanRend.sharedMaterial = waterMat;
+            oceanRend.shadowCastingMode = ShadowCastingMode.Off;
+
+            // Player FPS Rig + First-Person Sculpted Arms (Spawn at Castaway Cove)
+            float spawnY = SampleTerrainSurfaceY(terrainCol, 0f, -95f) + 0.08f;
             var playerGo = new GameObject("Player_FPS");
-            playerGo.transform.position = new Vector3(0f, spawnY, -26f);
+            playerGo.transform.position = new Vector3(0f, spawnY, -95f);
             CharacterController cc = playerGo.AddComponent<CharacterController>();
             cc.height = 1.85f;
             cc.radius = 0.38f;
@@ -964,10 +1245,14 @@ namespace EmberIsle.Editor
             camGo.transform.SetParent(camPivot.transform, false);
             Camera mainCam = camGo.AddComponent<Camera>();
             mainCam.nearClipPlane = 0.08f;
-            mainCam.farClipPlane = 380f;
+            mainCam.farClipPlane = 820f;
             mainCam.fieldOfView = 72f;
-            UniversalAdditionalCameraData camData = camGo.GetUniversalAdditionalCameraData();
+            mainCam.allowHDR = true;
+            UniversalAdditionalCameraData camData = mainCam.GetUniversalAdditionalCameraData();
             camData.renderPostProcessing = true;
+            camData.renderShadows = true;
+            camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camData.antialiasingQuality = AntialiasingQuality.High;
             camGo.AddComponent<AudioListener>();
             CinemachineImpulseSource impulse = camGo.AddComponent<CinemachineImpulseSource>();
 
@@ -985,11 +1270,12 @@ namespace EmberIsle.Editor
 
             var torchLightGo = new GameObject("HeldTorchLight");
             torchLightGo.transform.SetParent(handSocket.transform, false);
-            torchLightGo.transform.localPosition = new Vector3(0f, 0.25f, 0.1f);
+            torchLightGo.transform.localPosition = new Vector3(0f, 0.28f, 0.1f);
             Light torchLight = torchLightGo.AddComponent<Light>();
             torchLight.type = LightType.Point;
             torchLight.color = new Color(1.0f, 0.56f, 0.18f);
-            torchLight.range = 13f;
+            torchLight.range = 15f;
+            torchLight.shadows = LightShadows.None;
             torchLight.enabled = false;
 
             playerGo.AddComponent<PlayerInputReader>();
@@ -997,19 +1283,97 @@ namespace EmberIsle.Editor
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
             vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig);
             playerGo.AddComponent<BaseBuildingController>().Configure(camGo.transform, buildPieces, ghostValidMat, ghostInvalidMat);
-            playerGo.AddComponent<PlayerSurvivalController>().Configure(camGo.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab);
+            playerGo.AddComponent<PlayerSurvivalController>().Configure(camGo.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camGo.transform, promptEv);
+
+            // Ambient drifting sunlit dust motes / forest pollen attached subtly near player
+            var atmoGo = new GameObject("IslandAtmosphereParticles");
+            atmoGo.transform.SetParent(playerGo.transform, false);
+            atmoGo.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            ParticleSystem atmoPs = atmoGo.AddComponent<ParticleSystem>();
+            var amain = atmoPs.main;
+            amain.startLifetime = 6.5f;
+            amain.startSpeed = 0.25f;
+            amain.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.055f);
+            amain.startColor = new Color(1.0f, 0.94f, 0.78f, 0.45f);
+            amain.simulationSpace = ParticleSystemSimulationSpace.World;
+            amain.maxParticles = 90;
+            var aem = atmoPs.emission;
+            aem.rateOverTime = 12f;
+            var ashape = atmoPs.shape;
+            ashape.shapeType = ParticleSystemShapeType.Box;
+            ashape.scale = new Vector3(18f, 5f, 18f);
+            var anoise = atmoPs.noise;
+            anoise.enabled = true;
+            anoise.strength = 0.35f;
+            anoise.frequency = 0.4f;
+            if (fxSparkMat != null) atmoGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = fxSparkMat;
+
+            // Weather Particle Systems (Rainstorm & Volcanic Ashfall)
+            var rainGo = new GameObject("Weather_RainParticles");
+            rainGo.transform.position = new Vector3(0f, 16f, -95f);
+            ParticleSystem rainPs = rainGo.AddComponent<ParticleSystem>();
+            var rmain = rainPs.main;
+            rmain.playOnAwake = false;
+            rmain.startLifetime = 0.9f;
+            rmain.startSpeed = 24f;
+            rmain.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.05f);
+            rmain.startColor = new Color(0.76f, 0.86f, 0.96f, 0.55f);
+            rmain.simulationSpace = ParticleSystemSimulationSpace.World;
+            rmain.maxParticles = 600;
+            rainGo.transform.rotation = Quaternion.Euler(84f, 0f, 0f);
+            var rem = rainPs.emission;
+            rem.rateOverTime = 0f;
+            var rshape = rainPs.shape;
+            rshape.shapeType = ParticleSystemShapeType.Box;
+            rshape.scale = new Vector3(26f, 26f, 2f);
+            var rrend = rainGo.GetComponent<ParticleSystemRenderer>();
+            rrend.renderMode = ParticleSystemRenderMode.Stretch;
+            rrend.lengthScale = 6f;
+            if (fxSparkMat != null) rrend.sharedMaterial = fxSparkMat;
+
+            var ashGo = new GameObject("Weather_AshParticles");
+            ashGo.transform.position = new Vector3(0f, 10f, -95f);
+            ParticleSystem ashPs = ashGo.AddComponent<ParticleSystem>();
+            var ashMain = ashPs.main;
+            ashMain.playOnAwake = false;
+            ashMain.startLifetime = 4.8f;
+            ashMain.startSpeed = 0.9f;
+            ashMain.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+            ashMain.startColor = new Color(0.95f, 0.48f, 0.20f, 0.72f);
+            ashMain.simulationSpace = ParticleSystemSimulationSpace.World;
+            ashMain.maxParticles = 240;
+            ashGo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            var ashEm = ashPs.emission;
+            ashEm.rateOverTime = 0f;
+            var ashShape = ashPs.shape;
+            ashShape.shapeType = ParticleSystemShapeType.Box;
+            ashShape.scale = new Vector3(24f, 24f, 4f);
+            var ashNoise = ashPs.noise;
+            ashNoise.enabled = true;
+            ashNoise.strength = 0.65f;
+            if (fxSparkMat != null) ashGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = fxSparkMat;
 
             // Managers
             var managersGo = new GameObject("_Managers");
             managersGo.AddComponent<AudioManager>().Configure(feelConfig);
-            managersGo.AddComponent<ImpactVfxManager>();
-            managersGo.AddComponent<DayNightController>().Configure(sunLight, skyboxMat, timeEv, toastEv);
+            managersGo.AddComponent<ImpactVfxManager>().Configure(fxSmokeMat, fxSparkMat);
+            managersGo.AddComponent<DayNightController>().Configure(sunLight, skyboxMat, timeEv, toastEv, probe);
+            managersGo.AddComponent<WeatherController>().Configure(rainPs, ashPs, toastEv);
+            managersGo.AddComponent<WorldExplorationManager>().Configure(toastEv);
             managersGo.AddComponent<WorldSpawnerDirector>().Configure(stalkerPrefab, boarPrefab);
 
+            foreach (string key in new List<string>(items.Keys))
+            {
+                if (items[key] == null)
+                {
+                    items[key] = AssetDatabase.LoadAssetAtPath<ItemDataSO>($"{Root}/Config/Items/Item_{key}.asset");
+                }
+            }
             ItemDataSO[] allItemsArr = new List<ItemDataSO>(items.Values).ToArray();
             TextAsset inkAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(Root + "/Narrative/emberisle_story.ink");
             managersGo.AddComponent<NarrativeManager>().ConfigureRuntime(inkAsset, narrativeEv, allItemsArr);
+            managersGo.AddComponent<SaveLoadManager>().Configure(allItemsArr, toastEv);
 
             ItemDataSO[] starterKit =
             {
@@ -1022,57 +1386,145 @@ namespace EmberIsle.Editor
             };
             managersGo.AddComponent<GameSessionManager>().Configure(modes, starterKit);
 
-            // Starter Beach Campfire & Relics
-            PlacePrefabOnTerrain(buildPieces[4].placedPrefab, new Vector3(3.2f, 0f, -23.5f), 0f);
-            PlaceNarrativeMarker("CastawayJournal_Relic", items["CastawayJournal"].worldPrefab, new Vector3(-2.4f, 0f, -24.5f), "castaway_journal_1", "Read Washed-Ashore Journal", "Act I Lore");
-            PlaceNarrativeMarker("CoastalRadio_Transceiver", items["RadioBattery"].worldPrefab, new Vector3(16f, 0f, 18f), "coastal_radio_log", "Inspect Coastal Radio Relay", "Act II Lore");
-            PlaceAncientConduit(new Vector3(-18f, 0f, 22f), pbrMats, items["AncientShard"].worldPrefab);
+            // 1. CASTAWAY COVE (0, -95): Starter Campfire, Journal, Wooden Jetty, Beach Pickups
+            PlacePrefabOnTerrain(terrainCol, buildPieces[4].placedPrefab, new Vector3(3.5f, 0f, -92f), 0f, sinkOffset: -0.02f);
+            PlaceNarrativeMarker(terrainCol, "CastawayJournal_Relic", items["CastawayJournal"].worldPrefab, new Vector3(-2.8f, 0f, -93f), "castaway_journal_1", "Read Washed-Ashore Journal", "Act I Lore");
+            PlaceStaticMesh(terrainCol, "Landmark_WoodenJetty", ProceduralItemMeshGenerator.BuildWoodenJettyMesh(out PbrMatId[] jSlots), jSlots, pbrMats, new Vector3(18f, 0.45f, -112f), 12f, snapTerrain: false);
 
-            // Scatter Starter Pickups on Beach
-            SpawnWorldPickup(items["StickBundle"], new Vector3(2.2f, 0f, -28f));
-            SpawnWorldPickup(items["StickBundle"], new Vector3(-3.0f, 0f, -28.5f));
-            SpawnWorldPickup(items["FlintStone"], new Vector3(4.5f, 0f, -26.5f));
-            SpawnWorldPickup(items["FlintStone"], new Vector3(-4.2f, 0f, -25.0f));
-            SpawnWorldPickup(items["PlantFiber"], new Vector3(1.2f, 0f, -21.0f));
-            SpawnWorldPickup(items["RadioBattery"], new Vector3(18f, 0f, 19.5f));
+            SpawnWorldPickup(scene, terrainCol, "StickBundle", items["StickBundle"], new Vector3(2.2f, 0f, -97.5f));
+            SpawnWorldPickup(scene, terrainCol, "StickBundle", items["StickBundle"], new Vector3(-3.2f, 0f, -98f));
+            SpawnWorldPickup(scene, terrainCol, "FlintStone", items["FlintStone"], new Vector3(4.8f, 0f, -95.5f));
+            SpawnWorldPickup(scene, terrainCol, "FlintStone", items["FlintStone"], new Vector3(-4.5f, 0f, -94f));
+            SpawnWorldPickup(scene, terrainCol, "PlantFiber", items["PlantFiber"], new Vector3(1.5f, 0f, -90f));
 
-            // Biome Resource Clusters (48 natural nodes)
-            var rng = new System.Random(2026);
-            for (int i = 0; i < 48; i++)
+            // 2. WHISPERING PINES (-5, -10): Hunter's Watchtower, Supply Crate, Ancient Brazier
+            PlaceStaticMesh(terrainCol, "Landmark_Watchtower", ProceduralItemMeshGenerator.BuildWatchtowerMesh(out PbrMatId[] wtSlots), wtSlots, pbrMats, new Vector3(-12f, 0f, -16f), 25f);
+            PlaceLootCrate(terrainCol, "Ranger's Supply Crate", new Vector3(-8.5f, 0f, -15f), 40f, pbrMats, new[] { items["WoodArrow"], items["HerbBandage"], items["CookedMeat"] }, new[] { 10, 2, 2 });
+            PlaceAncientBrazier(terrainCol, "Brazier_WhisperingPines", new Vector3(-15f, 0f, -20f), pbrMats, fxFlameMat, startLit: false);
+
+            // 3. SHIPWRECK REEF (105, -62): Beached Shipwreck Hull, Captain's Log, 2 Salvage Crates
+            PlaceStaticMesh(terrainCol, "Landmark_ShipwreckHull", ProceduralItemMeshGenerator.BuildShipwreckHullMesh(out PbrMatId[] swSlots), swSlots, pbrMats, new Vector3(106f, -0.2f, -64f), -35f, snapTerrain: true, extraTiltZ: 11f);
+            PlaceNarrativeMarker(terrainCol, "ShipwreckLog_Relic", items["CastawayJournal"].worldPrefab, new Vector3(102f, 0f, -61f), "shipwreck_captains_log", "Read Captain's Waterlogged Log", "Shipwreck Reef Lore");
+            PlaceLootCrate(terrainCol, "Shipwreck Armory Crate", new Vector3(108f, 0f, -59f), 110f, pbrMats, new[] { items["IronIngot"], items["WoodArrow"], items["HerbBandage"] }, new[] { 3, 12, 2 });
+            PlaceLootCrate(terrainCol, "Shipwreck Quartermaster Crate", new Vector3(99f, 0f, -66f), -25f, pbrMats, new[] { items["RadioBattery"], items["WaterFlask"], items["CookedMeat"] }, new[] { 1, 1, 2 });
+
+            // 4. EMERALD LAGOON (-102, -8): Stone Bridge Arch, Freshwater Spring, Supply Crate
+            PlaceStaticMesh(terrainCol, "Landmark_StoneBridge", ProceduralItemMeshGenerator.BuildStoneBridgeArchMesh(out PbrMatId[] sbSlots), sbSlots, pbrMats, new Vector3(-92f, 0f, -16f), -42f);
+            PlaceFreshwaterSpring(terrainCol, new Vector3(-102f, 0.1f, -8f), pbrMats);
+            PlaceLootCrate(terrainCol, "Lagoon Explorer Crate", new Vector3(-96f, 0f, -21f), 65f, pbrMats, new[] { items["BerrySeed"], items["MushroomSoup"], items["HerbBandage"] }, new[] { 5, 1, 2 });
+
+            // 5. SIGNAL CLIFFS (92, 82): Coastal Radio Relay Tower & Bunker, Beacon Light, Radio Log, Crate
+            PlaceStaticMesh(terrainCol, "Landmark_RadioTower", ProceduralItemMeshGenerator.BuildRadioTowerMesh(out PbrMatId[] rtSlots), rtSlots, pbrMats, new Vector3(92f, 0f, 82f), 20f);
+            var towerBeaconGo = new GameObject("RadioTower_BeaconLight");
+            float towerBaseY = SampleFootprintMinY(terrainCol, 92f, 82f, 2.2f);
+            towerBeaconGo.transform.position = new Vector3(92f, towerBaseY + 21.0f, 82f);
+            Light beaconLight = towerBeaconGo.AddComponent<Light>();
+            beaconLight.type = LightType.Point;
+            beaconLight.color = new Color(1.0f, 0.18f, 0.16f);
+            beaconLight.range = 24f;
+            beaconLight.intensity = 5.5f;
+            beaconLight.shadows = LightShadows.None;
+            PlaceNarrativeMarker(terrainCol, "CoastalRadio_Transceiver", items["RadioBattery"].worldPrefab, new Vector3(94.2f, 0f, 80.5f), "coastal_radio_log", "Inspect Coastal Radio Relay", "Act II Lore");
+            SpawnWorldPickup(scene, terrainCol, "RadioBattery", items["RadioBattery"], new Vector3(96f, 0f, 84f));
+            PlaceLootCrate(terrainCol, "Signal Bunker Crate", new Vector3(88f, 0f, 84f), -18f, pbrMats, new[] { items["IronIngot"], items["WoodArrow"], items["Torch"] }, new[] { 2, 10, 1 });
+
+            // 6. ASHEN CALDERA (-88, 92): 3 Basalt Ruins Arches, Ancient Conduit, Scorched Tablet, 3 Braziers, Crater Light & Crate
+            for (int a = 0; a < 3; a++)
             {
-                float x = Mathf.Lerp(-48f, 48f, (float)rng.NextDouble());
-                float z = Mathf.Lerp(-16f, 46f, (float)rng.NextDouble());
-                float h = ProceduralItemMeshGenerator.SampleIslandHeight(x, z);
-                if (h < 1.2f) continue;
+                float ang = (a / 3f) * Mathf.PI * 2f + 0.35f;
+                Vector3 archPos = new Vector3(-88f + Mathf.Cos(ang) * 14f, 0f, 92f + Mathf.Sin(ang) * 14f);
+                PlaceStaticMesh(terrainCol, $"Landmark_CalderaArch_{a}", ProceduralItemMeshGenerator.BuildCalderaRuinsArchMesh(out PbrMatId[] caSlots), caSlots, pbrMats, archPos, -ang * Mathf.Rad2Deg + 90f);
+            }
+            PlaceAncientConduit(terrainCol, new Vector3(-88f, 0f, 92f), pbrMats, items["AncientShard"].worldPrefab);
+            PlaceNarrativeMarker(terrainCol, "CalderaTablet_Relic", items["CastawayJournal"].worldPrefab, new Vector3(-80f, 0f, 85f), "caldera_tablet_lore", "Read Scorched Basalt Tablet", "Ashen Caldera Lore");
+            PlaceAncientBrazier(terrainCol, "Brazier_CalderaEast", new Vector3(-76f, 0f, 82f), pbrMats, fxFlameMat, startLit: true);
+            PlaceAncientBrazier(terrainCol, "Brazier_CalderaNorth", new Vector3(-88f, 0f, 104f), pbrMats, fxFlameMat, startLit: false);
+            PlaceAncientBrazier(terrainCol, "Brazier_CalderaWest", new Vector3(-100f, 0f, 88f), pbrMats, fxFlameMat, startLit: false);
+            PlaceLootCrate(terrainCol, "Caldera Relic Cache", new Vector3(-83f, 0f, 97f), 145f, pbrMats, new[] { items["AncientShard"], items["MushroomSoup"], items["IronIngot"] }, new[] { 1, 2, 2 });
 
-                int idx = h > 5.0f ? (i % 2 == 0 ? 2 : 1) : (i % 5 == 0 ? 3 : (i % 7 == 0 ? 4 : 0));
-                PlacePrefabOnTerrain(nodePrefabs[idx], new Vector3(x, 0f, z), (float)rng.NextDouble() * 360f);
+            var magmaLightGo = new GameObject("Caldera_MagmaGlowLight");
+            magmaLightGo.transform.position = new Vector3(-88f, SampleTerrainSurfaceY(terrainCol, -88f, 92f) + 2.5f, 92f);
+            Light magmaLight = magmaLightGo.AddComponent<Light>();
+            magmaLight.type = LightType.Point;
+            magmaLight.color = new Color(1.0f, 0.38f, 0.08f);
+            magmaLight.range = 28f;
+            magmaLight.intensity = 3.2f;
+            magmaLight.shadows = LightShadows.None;
+
+            // Biome Resource Clusters across 370m Mega-Island (165 natural nodes)
+            var rng = new System.Random(2026);
+            int spawnedNodes = 0;
+            for (int i = 0; i < 650 && spawnedNodes < 165; i++)
+            {
+                float x = Mathf.Lerp(-148f, 148f, (float)rng.NextDouble());
+                float z = Mathf.Lerp(-122f, 138f, (float)rng.NextDouble());
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, -95f)) < 11f) continue; // keep landing clear
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(-88f, 92f)) < 26f) continue; // keep caldera floor clear
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(92f, 82f)) < 9f) continue;  // keep radio pad clear
+                if (Vector2.Distance(new Vector2(x, z), new Vector2(-12f, -16f)) < 7f) continue; // keep watchtower clear
+
+                if (!TrySampleTerrainHit(terrainCol, x, z, out RaycastHit hit)) continue;
+                float h = hit.point.y;
+                if (h < 1.35f || hit.normal.y < 0.72f) continue; // skip shoreline water & sheer cliffs
+
+                RegionId reg = IslandRegionCatalog.GetRegionAt(new Vector3(x, h, z)).id;
+                int idx;
+                if (reg == RegionId.SignalCliffs || reg == RegionId.AshenCaldera || h > 10.5f)
+                {
+                    idx = (i % 3 == 0) ? 1 : 2; // IronVein / FlintBoulder
+                }
+                else if (reg == RegionId.EmeraldLagoon)
+                {
+                    idx = (i % 3 == 0) ? 4 : ((i % 2 == 0) ? 3 : 0); // Mushrooms, BerryBushes, Pines
+                }
+                else if (reg == RegionId.ShipwreckReef)
+                {
+                    idx = (i % 2 == 0) ? 1 : 3; // Flint & BerryBushes
+                }
+                else
+                {
+                    idx = (i % 6 == 0) ? 3 : ((i % 9 == 0) ? 4 : ((i % 11 == 0) ? 1 : 0)); // Dense Pines + occasional bushes/boulders
+                }
+
+                float scale = Mathf.Lerp(0.84f, 1.38f, (float)rng.NextDouble());
+                float leanX = Mathf.Lerp(-3.2f, 3.2f, (float)rng.NextDouble());
+                float leanZ = Mathf.Lerp(-3.2f, 3.2f, (float)rng.NextDouble());
+                float nodeSink = (idx == 1 || idx == 2) ? -0.08f : -0.04f;
+                PlacePrefabOnTerrain(terrainCol, nodePrefabs[idx], new Vector3(x, 0f, z), (float)rng.NextDouble() * 360f, scale, leanX, leanZ, nodeSink);
+                spawnedNodes++;
             }
 
-            // Craggy Coastal Granite Outcrops
+            // Craggy Coastal Granite Outcrops (28 around expanded perimeter)
             Mesh outcropMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildCoastalRockOutcropMesh(out PbrMatId[] outcropSlots), Root + "/Art/Meshes/Mesh_Coastal_Outcrop.asset");
             Material[] outcropMats = ResolveMaterialArray(outcropSlots, pbrMats);
-            for (int r = 0; r < 14; r++)
+            for (int r = 0; r < 28; r++)
             {
-                float ang = (r / 14f) * Mathf.PI * 2f;
-                float rad = 36f + (r % 3) * 8f;
+                float ang = (r / 28f) * Mathf.PI * 2f;
+                float rad = 112f + (r % 4) * 12f;
                 float rx = Mathf.Cos(ang) * rad;
                 float rz = Mathf.Sin(ang) * rad;
-                if (Vector2.Distance(new Vector2(rx, rz), new Vector2(0f, -26f)) < 11f) continue;
-                float ry = ProceduralItemMeshGenerator.SampleIslandHeight(rx, rz);
+                if (Vector2.Distance(new Vector2(rx, rz), new Vector2(0f, -95f)) < 16f) continue;
+                float ry = SampleTerrainSurfaceY(terrainCol, rx, rz);
                 var rockGo = new GameObject($"CoastalRockOutcrop_{r}");
-                rockGo.transform.SetPositionAndRotation(new Vector3(rx, ry - 0.35f, rz), Quaternion.Euler(0f, r * 47f, 0f));
-                rockGo.transform.localScale = Vector3.one * (0.9f + (r % 3) * 0.35f);
+                rockGo.transform.SetPositionAndRotation(new Vector3(rx, ry - 0.40f, rz), Quaternion.Euler(0f, r * 47f, 0f));
+                rockGo.transform.localScale = Vector3.one * (0.95f + (r % 3) * 0.42f);
                 rockGo.AddComponent<MeshFilter>().sharedMesh = outcropMesh;
                 rockGo.AddComponent<MeshRenderer>().sharedMaterials = outcropMats;
                 rockGo.AddComponent<MeshCollider>().sharedMesh = outcropMesh;
             }
 
-            // Articulated Wild Boars in Pine Forest
-            PlacePrefabOnTerrain(boarPrefab, new Vector3(-9f, 0f, -4f), 40f);
-            PlacePrefabOnTerrain(boarPrefab, new Vector3(11f, 0f, 4f), 190f);
-            PlacePrefabOnTerrain(boarPrefab, new Vector3(-4f, 0f, 16f), 115f);
-            PlacePrefabOnTerrain(boarPrefab, new Vector3(16f, 0f, -9f), 260f);
+            // Articulated Wild Boars across Whispering Pines, Emerald Lagoon & Reef Edge (14 total)
+            Vector2[] boarSpots =
+            {
+                new Vector2(-24f, -35f), new Vector2(18f, -28f), new Vector2(-18f, 12f), new Vector2(22f, 14f),
+                new Vector2(6f, 38f), new Vector2(-36f, -8f), new Vector2(-78f, -18f), new Vector2(-118f, 18f),
+                new Vector2(45f, -45f), new Vector2(78f, -38f), new Vector2(54f, 48f), new Vector2(-48f, 42f),
+                new Vector2(28f, -65f), new Vector2(-32f, -62f)
+            };
+            for (int b = 0; b < boarSpots.Length; b++)
+            {
+                PlacePrefabOnTerrain(terrainCol, boarPrefab, new Vector3(boarSpots[b].x, 0f, boarSpots[b].y), (b * 53f) % 360f);
+            }
 
             // UI Canvas + 3D Item Preview Studio
             EmberIsleUiSceneBuilder.BuildGameCanvasAndPreviewStudio(vitalsEv, timeEv, promptEv, toastEv, narrativeEv, recipes, previewRt);
@@ -1081,29 +1533,191 @@ namespace EmberIsle.Editor
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
         }
 
-        private static void PlacePrefabOnTerrain(GameObject prefab, Vector3 xz, float yaw)
+        private static bool TrySampleTerrainHit(MeshCollider terrainCol, float x, float z, out RaycastHit hit)
         {
-            if (prefab == null) return;
-            float y = ProceduralItemMeshGenerator.SampleIslandHeight(xz.x, xz.z);
-            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            inst.transform.SetPositionAndRotation(new Vector3(xz.x, y, xz.z), Quaternion.Euler(0f, yaw, 0f));
+            if (terrainCol != null && terrainCol.Raycast(new Ray(new Vector3(x, 120f, z), Vector3.down), out hit, 240f))
+            {
+                return true;
+            }
+            hit = default;
+            return false;
         }
 
-        private static void SpawnWorldPickup(ItemDataSO item, Vector3 xz)
+        private static float SampleTerrainSurfaceY(MeshCollider terrainCol, float x, float z)
         {
-            if (item == null || item.worldPrefab == null) return;
-            float y = ProceduralItemMeshGenerator.SampleIslandHeight(xz.x, xz.z) + 0.4f;
-            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(item.worldPrefab);
-            inst.transform.position = new Vector3(xz.x, y, xz.z);
+            return TrySampleTerrainHit(terrainCol, x, z, out RaycastHit hit) ? hit.point.y : IslandTopology.SampleHeight(x, z);
         }
 
-        private static void PlaceNarrativeMarker(string name, GameObject visualPrefab, Vector3 xz, string knot, string prompt, string sub)
+        private static float SampleFootprintMinY(MeshCollider terrainCol, float x, float z, float radius, float maxDrop = 0.75f)
         {
-            float y = ProceduralItemMeshGenerator.SampleIslandHeight(xz.x, xz.z) + 0.5f;
+            float centerY = SampleTerrainSurfaceY(terrainCol, x, z);
+            if (radius <= 0.05f) return centerY;
+
+            float minY = centerY;
+            float diag = radius * 0.707f;
+            float[] ox = { radius, -radius, 0f, 0f, diag, -diag, diag, -diag };
+            float[] oz = { 0f, 0f, radius, -radius, diag, diag, -diag, -diag };
+            for (int i = 0; i < ox.Length; i++)
+            {
+                float sy = SampleTerrainSurfaceY(terrainCol, x + ox[i], z + oz[i]);
+                if (sy < minY) minY = sy;
+            }
+            return Mathf.Max(centerY - maxDrop, minY);
+        }
+
+        private static float GetPrefabMeshMinY(GameObject prefabOrObj)
+        {
+            if (prefabOrObj == null) return 0f;
+            MeshFilter mf = prefabOrObj.GetComponentInChildren<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null) return mf.sharedMesh.bounds.min.y;
+            return 0f;
+        }
+
+        private static void PlaceStaticMesh(MeshCollider terrainCol, string name, Mesh rawMesh, PbrMatId[] slots, Dictionary<PbrMatId, Material> pbrMats, Vector3 xzOrPos, float yaw, bool snapTerrain = true, float extraTiltZ = 0f)
+        {
+            Mesh saved = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/{rawMesh.name}.asset");
+            var go = new GameObject(name);
+            go.isStatic = true;
+            float radius = Mathf.Clamp(Mathf.Max(saved.bounds.extents.x, saved.bounds.extents.z) * 0.75f, 0.8f, 2.5f);
+            float y = snapTerrain ? SampleFootprintMinY(terrainCol, xzOrPos.x, xzOrPos.z, radius, 0.65f) + xzOrPos.y : xzOrPos.y;
+            go.transform.SetPositionAndRotation(new Vector3(xzOrPos.x, y, xzOrPos.z), Quaternion.Euler(0f, yaw, extraTiltZ));
+            go.AddComponent<MeshFilter>().sharedMesh = saved;
+            go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+            go.AddComponent<MeshCollider>().sharedMesh = saved;
+        }
+
+        private static void PlaceLootCrate(MeshCollider terrainCol, string title, Vector3 xz, float yaw, Dictionary<PbrMatId, Material> pbrMats, ItemDataSO[] items, int[] counts)
+        {
+            float y = SampleFootprintMinY(terrainCol, xz.x, xz.z, 0.48f, 0.35f) - 0.02f;
+            var go = new GameObject($"LootCrate_{title.Replace(" ", "")}");
+            go.transform.SetPositionAndRotation(new Vector3(xz.x, y, xz.z), Quaternion.Euler(0f, yaw, 0f));
+
+            Mesh bodyMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildLootCrateMesh(out PbrMatId[] slots), Root + "/Art/Meshes/Mesh_Prop_LootCrate.asset");
+            go.AddComponent<MeshFilter>().sharedMesh = bodyMesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+
+            var lidGo = new GameObject("CrateLid");
+            lidGo.transform.SetParent(go.transform, false);
+            lidGo.transform.localPosition = new Vector3(0f, 0.68f, -0.38f);
+            var mb = new PbrMeshBuilder();
+            mb.AddUvBox(new Vector3(0f, 0.05f, 0.38f), new Vector3(1.18f, 0.10f, 0.84f), Quaternion.identity, PbrMatId.WoodTimber, 0.9f);
+            Mesh lidMesh = SaveMeshAsset(mb.Build("Mesh_Prop_LootCrateLid", out PbrMatId[] lidSlots), Root + "/Art/Meshes/Mesh_Prop_LootCrateLid.asset");
+            lidGo.AddComponent<MeshFilter>().sharedMesh = lidMesh;
+            lidGo.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(lidSlots, pbrMats);
+
+            BoxCollider col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.42f, 0f);
+            col.size = new Vector3(1.25f, 0.85f, 0.90f);
+            go.AddComponent<LootCrateInteractable>().Configure(title, items, counts, lidGo.transform);
+        }
+
+        private static void PlaceFreshwaterSpring(MeshCollider terrainCol, Vector3 xz, Dictionary<PbrMatId, Material> pbrMats)
+        {
+            float y = Mathf.Max(0.05f, SampleTerrainSurfaceY(terrainCol, xz.x, xz.z));
+            var go = new GameObject("EmeraldLagoon_FreshwaterSpring");
+            go.transform.position = new Vector3(xz.x, y, xz.z);
+
+            var mb = new PbrMeshBuilder();
+            // Deep submerged stone basin column so the spring anchors firmly into the lagoon bed
+            mb.AddSmoothCylinder(new Vector3(0f, -1.6f, 0f), new Vector3(0f, 0.16f, 0f), 1.55f, 1.32f, 12, PbrMatId.StoneFlint);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = (i / 8f) * Mathf.PI * 2f;
+                mb.AddCraggyRock(new Vector3(Mathf.Cos(a) * 1.35f, 0.14f, Mathf.Sin(a) * 1.35f), new Vector3(0.45f, 0.38f, 0.40f), Quaternion.Euler(0f, i * 45f, 0f), 400 + i, PbrMatId.StoneFlint);
+            }
+            mb.AddSmoothSphere(new Vector3(0f, 0.12f, 0f), new Vector3(1.05f, 0.12f, 1.05f), Quaternion.identity, 5, 10, PbrMatId.CrystalConduit);
+            Mesh mesh = SaveMeshAsset(mb.Build("Mesh_Lagoon_FreshwaterSpring", out PbrMatId[] slots), Root + "/Art/Meshes/Mesh_Lagoon_FreshwaterSpring.asset");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+
+            BoxCollider col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 0.35f, 0f);
+            col.size = new Vector3(2.4f, 1.0f, 2.4f);
+            go.AddComponent<FreshwaterSpringInteractable>();
+        }
+
+        private static void PlaceAncientBrazier(MeshCollider terrainCol, string name, Vector3 xz, Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, bool startLit)
+        {
+            float y = SampleFootprintMinY(terrainCol, xz.x, xz.z, 0.55f, 0.40f);
             var go = new GameObject(name);
             go.transform.position = new Vector3(xz.x, y, xz.z);
+
+            Mesh mesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildAncientBrazierMesh(out PbrMatId[] slots), Root + "/Art/Meshes/Mesh_Prop_AncientBrazier.asset");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
             BoxCollider col = go.AddComponent<BoxCollider>();
-            col.size = new Vector3(1.2f, 1.2f, 1.2f);
+            col.center = new Vector3(0f, 0.72f, 0f);
+            col.size = new Vector3(1.25f, 1.45f, 1.25f);
+
+            var lightGo = new GameObject("BrazierLight");
+            lightGo.transform.SetParent(go.transform, false);
+            lightGo.transform.localPosition = new Vector3(0f, 1.65f, 0f);
+            Light fireLight = lightGo.AddComponent<Light>();
+            fireLight.type = LightType.Point;
+            fireLight.color = new Color(1.0f, 0.56f, 0.18f);
+            fireLight.range = 18f;
+            fireLight.intensity = 4.6f;
+            fireLight.shadows = LightShadows.None;
+
+            var flameGo = new GameObject("BrazierFlames");
+            flameGo.transform.SetParent(go.transform, false);
+            flameGo.transform.localPosition = new Vector3(0f, 1.36f, 0f);
+            ParticleSystem flamePs = ConfigureFireParticleSystem(
+                flameGo, fxFlameMat, 24f, 0.65f, 1.55f, 0.42f, 0.18f,
+                new Color(1.0f, 0.68f, 0.20f, 0.95f), new Color(1.0f, 0.24f, 0.04f, 0f));
+
+            go.AddComponent<AncientBrazierInteractable>().Configure(fireLight, flamePs, startLit);
+        }
+
+        private static void PlacePrefabOnTerrain(MeshCollider terrainCol, GameObject prefab, Vector3 xz, float yaw, float scale = 1f, float leanX = 0f, float leanZ = 0f, float sinkOffset = 0f)
+        {
+            if (prefab == null) return;
+            float y = SampleTerrainSurfaceY(terrainCol, xz.x, xz.z) + sinkOffset;
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            inst.transform.SetPositionAndRotation(new Vector3(xz.x, y, xz.z), Quaternion.Euler(leanX, yaw, leanZ));
+            if (Mathf.Abs(scale - 1f) > 0.001f)
+            {
+                inst.transform.localScale = Vector3.one * scale;
+            }
+        }
+
+        private static void SpawnWorldPickup(Scene scene, MeshCollider terrainCol, string itemId, ItemDataSO item, Vector3 xz)
+        {
+            if (item == null)
+            {
+                item = AssetDatabase.LoadAssetAtPath<ItemDataSO>($"{Root}/Config/Items/Item_{itemId}.asset");
+            }
+            GameObject prefab = item != null ? item.worldPrefab : null;
+            if (prefab == null)
+            {
+                prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Prefabs/Items_World/World_{itemId}.prefab");
+            }
+            if (prefab == null)
+            {
+                Debug.LogWarning($"[EmberIsleProjectBuilder] SpawnWorldPickup: missing prefab for {itemId}");
+                return;
+            }
+
+            float groundY = SampleTerrainSurfaceY(terrainCol, xz.x, xz.z);
+            float minY = GetPrefabMeshMinY(prefab);
+            GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+            if (inst == null)
+            {
+                inst = Object.Instantiate(prefab);
+                SceneManager.MoveGameObjectToScene(inst, scene);
+            }
+            inst.transform.position = new Vector3(xz.x, groundY - minY + 0.02f, xz.z);
+        }
+
+        private static void PlaceNarrativeMarker(MeshCollider terrainCol, string name, GameObject visualPrefab, Vector3 xz, string knot, string prompt, string sub)
+        {
+            float groundY = SampleTerrainSurfaceY(terrainCol, xz.x, xz.z);
+            float minY = GetPrefabMeshMinY(visualPrefab);
+            var go = new GameObject(name);
+            go.transform.position = new Vector3(xz.x, groundY - minY + 0.02f, xz.z);
+            BoxCollider col = go.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, minY + 0.25f, 0f);
+            col.size = new Vector3(0.95f, 0.65f, 0.95f);
             if (visualPrefab != null)
             {
                 MeshFilter mf = visualPrefab.GetComponentInChildren<MeshFilter>();
@@ -1117,11 +1731,11 @@ namespace EmberIsle.Editor
             go.AddComponent<JournalRelicInteractable>().Configure(knot, prompt, sub);
         }
 
-        private static void PlaceAncientConduit(Vector3 xz, Dictionary<PbrMatId, Material> pbrMats, GameObject shardPrefab)
+        private static void PlaceAncientConduit(MeshCollider terrainCol, Vector3 xz, Dictionary<PbrMatId, Material> pbrMats, GameObject shardPrefab)
         {
-            float y = ProceduralItemMeshGenerator.SampleIslandHeight(xz.x, xz.z);
+            float y = SampleFootprintMinY(terrainCol, xz.x, xz.z, 1.5f, 0.45f) - 0.04f;
             var mb = new PbrMeshBuilder();
-            mb.AddSmoothCylinder(Vector3.zero, new Vector3(0, 0.55f, 0), 1.85f, 1.65f, 12, PbrMatId.StoneFlint);
+            mb.AddSmoothCylinder(new Vector3(0, -0.55f, 0), new Vector3(0, 0.55f, 0), 1.92f, 1.65f, 12, PbrMatId.StoneFlint);
             mb.AddSmoothCylinder(new Vector3(0, 0.55f, 0), new Vector3(0, 4.3f, 0), 0.72f, 0.36f, 12, PbrMatId.StoneFlint);
             mb.AddBeveledBlade(new Vector3(0, 4.95f, 0), Quaternion.identity, 0.85f, 0.42f, 0.06f, 0.42f, 0.06f, PbrMatId.CrystalConduit);
             Mesh mesh = SaveMeshAsset(mb.Build("Mesh_AncientConduit", out PbrMatId[] slots), Root + "/Art/Meshes/Mesh_AncientConduit.asset");
@@ -1135,8 +1749,11 @@ namespace EmberIsle.Editor
 
             if (shardPrefab != null)
             {
+                float sx = xz.x + 2.4f;
+                float sz = xz.z - 1.5f;
+                float sy = SampleTerrainSurfaceY(terrainCol, sx, sz) - GetPrefabMeshMinY(shardPrefab) + 0.02f;
                 GameObject shard = (GameObject)PrefabUtility.InstantiatePrefab(shardPrefab);
-                shard.transform.position = new Vector3(xz.x + 2.4f, y + 0.6f, xz.z - 1.5f);
+                shard.transform.position = new Vector3(sx, sy, sz);
             }
         }
 
@@ -1198,8 +1815,49 @@ namespace EmberIsle.Editor
                 mat = new Material(urpLit);
                 AssetDatabase.CreateAsset(mat, path);
             }
+            else if (urpLit != null && mat.shader != urpLit)
+            {
+                mat.shader = urpLit;
+            }
             mat.SetColor("_BaseColor", color);
             if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.renderQueue = (int)RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateParticleMaterial(string path, string texName, bool additive)
+        {
+            Shader partShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(partShader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (partShader != null && mat.shader != partShader)
+            {
+                mat.shader = partShader;
+            }
+
+            Texture2D tex = LoadTexture($"{TexRoot}/{texName}.png", isNormal: false, isMask: false, isAlphaCutout: false, isParticle: true);
+            if (tex != null) mat.SetTexture("_BaseMap", tex);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", additive ? 2f : 0f);
+            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            mat.SetFloat("_DstBlendAlpha", additive ? (float)BlendMode.One : (float)BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.SetOverrideTag("RenderType", "Transparent");
             mat.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;

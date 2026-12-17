@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 5881097479714356947}
   - component: {fileID: 480931233253037129}
   - component: {fileID: 2883832609655782031}
-  - component: {fileID: 5694560544015774716}
+  - component: {fileID: 1823275915293927325}
   m_Layer: 0
   m_Name: Build_RespawnBed
   m_TagString: Untagged
@@ -68,7 +68,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - {fileID: 2100000, guid: 06bbb39d6d1472844bd370aab0883d17, type: 2}
+  - {fileID: 2100000, guid: 7cc90537cd134e34ab250825b54cfdda, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -114,7 +116,7 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: bffd71a3e0059a343a757db5b2dd08be, type: 2}
---- !u!114 &5694560544015774716
+--- !u!114 &1823275915293927325
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -123,6 +125,6 @@ MonoBehaviour:
   m_GameObject: {fileID: 984593696356379755}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: c2bb1d2841540d54cb9477ff01e90500, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.RespawnBedStation

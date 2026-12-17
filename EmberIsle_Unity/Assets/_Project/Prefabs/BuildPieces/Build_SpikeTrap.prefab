@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 6822150008354011519}
   - component: {fileID: 3124810466905361005}
   - component: {fileID: 8746528702437515857}
-  - component: {fileID: 6115645826082573253}
+  - component: {fileID: 6550063163219556731}
   m_Layer: 0
   m_Name: Build_SpikeTrap
   m_TagString: Untagged
@@ -68,7 +68,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
+  - {fileID: 2100000, guid: 2ec6e5e4facb7e94284ec1b5f724fb61, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -113,7 +115,7 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 1.6, y: 0.9, z: 1.6}
   m_Center: {x: 0, y: 0.45, z: 0}
---- !u!114 &6115645826082573253
+--- !u!114 &6550063163219556731
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -122,7 +124,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 6347400731578977797}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 70ef06f436aa81a4aa8e069770eafbee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.SpikeTrapHazard
   _damagePerTrigger: 28

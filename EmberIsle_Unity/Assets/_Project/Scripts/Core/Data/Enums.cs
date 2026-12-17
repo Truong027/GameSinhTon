@@ -105,6 +105,28 @@ namespace EmberIsle.Core
         StalkerHiss = 12,
         BoarGrunt = 13,
         UiClick = 14,
-        CookComplete = 15
+        CookComplete = 15,
+        RegionDiscover = 16,
+        CrateOpen = 17,
+        WaterSplash = 18,
+        RainAmbient = 19
+    }
+
+    public enum RegionId
+    {
+        CastawayCove = 0,
+        WhisperingPines = 1,
+        ShipwreckReef = 2,
+        EmeraldLagoon = 3,
+        SignalCliffs = 4,
+        AshenCaldera = 5
+    }
+
+    public enum WeatherState
+    {
+        Clear = 0,
+        CoastalMist = 1,
+        Rainstorm = 2,
+        Ashfall = 3
     }
 }

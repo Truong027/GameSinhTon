@@ -33,7 +33,9 @@ Shader "EmberIsle/StylizedLit"
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -113,13 +115,15 @@ Shader "EmberIsle/StylizedLit"
 
                 half3 additionalTerm = half3(0.0h, 0.0h, 0.0h);
                 #ifdef _ADDITIONAL_LIGHTS
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionHCS);
                 uint lightCount = GetAdditionalLightsCount();
-                for (uint i = 0u; i < lightCount; ++i)
-                {
-                    Light addLight = GetAdditionalLight(i, input.positionWS);
+                LIGHT_LOOP_BEGIN(lightCount)
+                    Light addLight = GetAdditionalLight(lightIndex, input.positionWS);
                     half addNdotL = saturate(dot(normalWS, addLight.direction));
                     additionalTerm += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
-                }
+                LIGHT_LOOP_END
                 #endif
 
                 half3 ambient = SampleSH(normalWS) * 0.55h;
@@ -146,8 +150,13 @@ Shader "EmberIsle/StylizedLit"
             HLSLPROGRAM
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            float3 _LightDirection;
+            float3 _LightPosition;
 
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
@@ -175,7 +184,15 @@ Shader "EmberIsle/StylizedLit"
             Varyings ShadowVert(Attributes input)
             {
                 Varyings output;
-                output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+                float3 posWS = TransformObjectToWorld(input.positionOS.xyz);
+                float3 normWS = TransformObjectToWorldNormal(input.normalOS);
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 lightDir = normalize(_LightPosition - posWS);
+                #else
+                    float3 lightDir = _LightDirection;
+                #endif
+                float4 posCS = TransformWorldToHClip(ApplyShadowBias(posWS, normWS, lightDir));
+                output.positionCS = ApplyShadowClamping(posCS);
                 return output;
             }
 

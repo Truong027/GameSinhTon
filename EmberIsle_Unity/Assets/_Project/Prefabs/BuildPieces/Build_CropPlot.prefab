@@ -66,7 +66,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: de60e8dde5dc26b42bfe75453a74de5a, type: 2}
+  - {fileID: 2100000, guid: 784c5180cfeb59345a0893335c4c166d, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -102,7 +103,7 @@ GameObject:
   - component: {fileID: 8002654308446016779}
   - component: {fileID: 1674347387949721295}
   - component: {fileID: 2295743988078953667}
-  - component: {fileID: 3365535344545949099}
+  - component: {fileID: 7194485045654865213}
   m_Layer: 0
   m_Name: Build_CropPlot
   m_TagString: Untagged
@@ -159,7 +160,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
+  - {fileID: 2100000, guid: 178e4a7c4045f4949aeec39851da5e3f, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -205,7 +207,7 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: d73951b5988493b42a69d1baccc2ef7c, type: 2}
---- !u!114 &3365535344545949099
+--- !u!114 &7194485045654865213
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -214,7 +216,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 8176973124239789231}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: ef5a15057ee8a15418698c8ef9db3a6f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.CropPlotStation
   _seedItem: {fileID: 11400000, guid: a238307d958f2814c94c68177a6e2b3e, type: 2}

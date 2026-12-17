@@ -13,6 +13,7 @@ namespace EmberIsle.Gameplay
         [SerializeField] private StringEventChannelSO _toastEvent;
         [SerializeField] private ItemDataSO _arrowProjectileItem;
         [SerializeField] private ProjectileArrow _arrowPrefab;
+        [SerializeField] private GameObject _deathPouchPrefab;
 
         [Header("Scene Links")]
         [SerializeField] private Transform _cameraTransform;
@@ -25,6 +26,8 @@ namespace EmberIsle.Gameplay
         private GameSessionManager _session;
         private ISfxService _sfx;
         private BaseBuildingController _building;
+        private WeatherController _weather;
+        private WorldExplorationManager _exploration;
         private ComponentPool<ProjectileArrow> _arrowPool;
 
         private readonly List<IWarmthSource> _warmthSources = new List<IWarmthSource>(16);
@@ -41,6 +44,7 @@ namespace EmberIsle.Gameplay
 
         public ItemDataSO ActiveHeldItem => Inventory.GetSlot(SelectedHotbarIndex).item;
         public bool IsHoldingRepellingTorch => ActiveHeldItem != null && ActiveHeldItem.repelsShadowStalkers;
+        public Vector3 RespawnPoint => _respawnPoint;
 
         public void Configure(
             Transform cameraTransform,
@@ -49,7 +53,8 @@ namespace EmberIsle.Gameplay
             VitalsEventChannelSO vitalsEvent,
             StringEventChannelSO toastEvent,
             ItemDataSO arrowItem,
-            ProjectileArrow arrowPrefab)
+            ProjectileArrow arrowPrefab,
+            GameObject deathPouchPrefab = null)
         {
             _cameraTransform = cameraTransform;
             _viewmodelRig = viewmodelRig;
@@ -58,17 +63,20 @@ namespace EmberIsle.Gameplay
             _toastEvent = toastEvent;
             _arrowProjectileItem = arrowItem;
             _arrowPrefab = arrowPrefab;
+            _deathPouchPrefab = deathPouchPrefab;
         }
 
         private void Awake()
         {
             _fps = GetComponent<FirstPersonController>();
             _input = GetComponent<PlayerInputReader>();
-            _dayNight = FindFirstObjectByType<DayNightController>();
-            _narrative = FindFirstObjectByType<NarrativeManager>();
-            _session = FindFirstObjectByType<GameSessionManager>();
+            _dayNight = FindAnyObjectByType<DayNightController>();
+            _narrative = FindAnyObjectByType<NarrativeManager>();
+            _session = FindAnyObjectByType<GameSessionManager>();
             _building = GetComponent<BaseBuildingController>();
-            _sfx = FindFirstObjectByType<AudioManager>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            _weather = FindAnyObjectByType<WeatherController>();
+            _exploration = FindAnyObjectByType<WorldExplorationManager>();
             _respawnPoint = transform.position;
 
             if (_arrowPrefab != null)
@@ -126,13 +134,14 @@ namespace EmberIsle.Gameplay
 
             bool dialogueOpen = _narrative != null && _narrative.IsDialogueOpen;
             bool menuOpen = _session != null && _session.IsInventoryOrPauseOpen;
-            _fps.ControlsLocked = dialogueOpen || menuOpen;
+            bool mapOpen = _exploration != null && _exploration.IsMapOpen;
+            _fps.ControlsLocked = dialogueOpen || menuOpen || mapOpen;
 
             float dt = Time.deltaTime;
             bool canSprint = Vitals.Stamina > 2f;
             _fps.TickMovement(dt, canSprint);
 
-            if (!dialogueOpen && !menuOpen)
+            if (!dialogueOpen && !menuOpen && !mapOpen)
             {
                 HandleHotbarSelection();
                 HandleActions(dt);
@@ -386,6 +395,8 @@ namespace EmberIsle.Gameplay
             }
 
             bool sheltered = Physics.Raycast(transform.position + Vector3.up * 0.6f, Vector3.up, 5.5f);
+            if (_fps != null && _fps.IsSwimming) ambientTemp -= 4f;
+            if (_weather != null && _weather.IsRaining && !sheltered) ambientTemp -= 3f;
             Vitals.Tick(dt, ambientTemp, warmthBonus, sheltered, fireNearby, _fps.IsSprinting);
 
             if (Vitals.IsDead && !_hasDeathPending)
@@ -433,7 +444,7 @@ namespace EmberIsle.Gameplay
                 List<ItemStack> dropped = Inventory.ExtractAllForDropPouch();
                 if (dropped.Count > 0)
                 {
-                    DeathPouchInteractable.SpawnAt(transform.position + Vector3.up * 0.4f, dropped);
+                    DeathPouchInteractable.SpawnAt(transform.position + Vector3.up * 0.4f, dropped, _deathPouchPrefab);
                 }
             }
 
@@ -470,6 +481,46 @@ namespace EmberIsle.Gameplay
         {
             _respawnPoint = worldPos;
             ShowToast("Respawn bed bound!");
+        }
+
+        public void DrinkFreshwater(float amount)
+        {
+            Vitals.AddThirst(amount);
+            PublishVitals();
+            ShowToast($"Drank crisp freshwater (+{amount:0} Thirst)");
+        }
+
+        public void RestoreLoadedState(
+            Vector3 respawn,
+            float hp,
+            float stam,
+            float thirst,
+            float warmth,
+            int hotbarIdx,
+            List<SavedSlotData> slots,
+            Dictionary<string, ItemDataSO> itemLookup)
+        {
+            _respawnPoint = respawn;
+            _hasDeathPending = false;
+            Inventory.Clear();
+            if (slots != null && itemLookup != null)
+            {
+                int count = Mathf.Min(Inventory.SlotCount, slots.Count);
+                for (int i = 0; i < count; i++)
+                {
+                    SavedSlotData s = slots[i];
+                    if (s == null || string.IsNullOrEmpty(s.itemId) || s.count <= 0) continue;
+                    if (itemLookup.TryGetValue(s.itemId, out ItemDataSO item))
+                    {
+                        Inventory.SetSlotDirect(i, item, s.count, s.durability);
+                    }
+                }
+            }
+            Inventory.NotifyChanged();
+            SelectedHotbarIndex = Mathf.Clamp(hotbarIdx, 0, Inventory.HotbarCount - 1);
+            Vitals.SetExactVitals(hp, stam, thirst, warmth);
+            RefreshHeldItemVisual();
+            PublishVitals();
         }
 
         public void OpenNarrativeKnot(string knotName)

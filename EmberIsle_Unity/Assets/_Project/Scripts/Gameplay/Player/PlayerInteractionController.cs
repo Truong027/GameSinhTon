@@ -28,7 +28,7 @@ namespace EmberIsle.Gameplay
         {
             _input = GetComponent<PlayerInputReader>();
             _collector = GetComponent<IItemCollector>();
-            _session = FindFirstObjectByType<GameSessionManager>();
+            _session = FindAnyObjectByType<GameSessionManager>();
             _building = GetComponent<BaseBuildingController>();
             _mpb = new MaterialPropertyBlock();
         }
@@ -99,9 +99,7 @@ namespace EmberIsle.Gameplay
         {
             if (_lastHighlightedRenderer != null)
             {
-                _lastHighlightedRenderer.GetPropertyBlock(_mpb);
-                _mpb.SetColor(EmissionColorId, Color.black);
-                _lastHighlightedRenderer.SetPropertyBlock(_mpb);
+                _lastHighlightedRenderer.SetPropertyBlock(null);
                 _lastHighlightedRenderer = null;
             }
         }

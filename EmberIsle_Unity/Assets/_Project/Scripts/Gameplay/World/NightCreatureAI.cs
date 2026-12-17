@@ -53,10 +53,10 @@ namespace EmberIsle.Gameplay
             _hp = _maxHp;
             _wanderCenter = transform.position;
             _wanderTarget = _wanderCenter;
-            _player = FindFirstObjectByType<PlayerSurvivalController>();
-            _dayNight = FindFirstObjectByType<DayNightController>();
-            _sfx = FindFirstObjectByType<AudioManager>();
-            _vfx = FindFirstObjectByType<ImpactVfxManager>();
+            _player = FindAnyObjectByType<PlayerSurvivalController>();
+            _dayNight = FindAnyObjectByType<DayNightController>();
+            _sfx = FindAnyObjectByType<AudioManager>();
+            _vfx = FindAnyObjectByType<ImpactVfxManager>();
             _animator = GetComponent<ProceduralCreatureAnimator>();
             _renderers = GetComponentsInChildren<Renderer>();
             _mpb = new MaterialPropertyBlock();
@@ -73,7 +73,7 @@ namespace EmberIsle.Gameplay
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer -= dt;
-                if (_hitFlashTimer <= 0f) SetEmissionFlash(Color.black);
+                if (_hitFlashTimer <= 0f) ClearEmissionFlash();
             }
 
             if (_archetype == CreatureArchetype.ShadowStalker && _dayNight != null && !_dayNight.IsNight)
@@ -243,6 +243,18 @@ namespace EmberIsle.Gameplay
                     _renderers[i].GetPropertyBlock(_mpb);
                     _mpb.SetColor(EmissionColorId, color);
                     _renderers[i].SetPropertyBlock(_mpb);
+                }
+            }
+        }
+
+        private void ClearEmissionFlash()
+        {
+            if (_renderers == null) return;
+            for (int i = 0; i < _renderers.Length; i++)
+            {
+                if (_renderers[i] != null)
+                {
+                    _renderers[i].SetPropertyBlock(null);
                 }
             }
         }

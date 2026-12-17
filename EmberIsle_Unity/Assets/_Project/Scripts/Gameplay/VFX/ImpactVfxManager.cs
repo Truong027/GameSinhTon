@@ -21,14 +21,30 @@ namespace EmberIsle.Gameplay
             public float releaseAt;
         }
 
+        [SerializeField] private Material _softParticleMat;
+        [SerializeField] private Material _sparkParticleMat;
+
         private ComponentPool<ParticleSystem> _pool;
+        private ParticleSystemRenderer _templateRend;
         private readonly List<ActiveBurst> _active = new List<ActiveBurst>(16);
+
+        public void Configure(Material softParticleMat, Material sparkParticleMat)
+        {
+            _softParticleMat = softParticleMat;
+            _sparkParticleMat = sparkParticleMat;
+            if (_templateRend != null && _softParticleMat != null)
+            {
+                _templateRend.sharedMaterial = _softParticleMat;
+            }
+        }
 
         private void Awake()
         {
             var templateGo = new GameObject("PooledImpactVfx");
+            templateGo.SetActive(false);
             templateGo.transform.SetParent(transform, false);
             ParticleSystem ps = templateGo.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
             main.playOnAwake = false;
             main.loop = false;
@@ -47,12 +63,34 @@ namespace EmberIsle.Gameplay
             shape.angle = 32f;
             shape.radius = 0.08f;
 
-            var rend = templateGo.GetComponent<ParticleSystemRenderer>();
-            Shader lit = Shader.Find("Universal Render Pipeline/Particles/Lit") ?? Shader.Find("Universal Render Pipeline/Unlit");
-            if (lit != null) rend.sharedMaterial = new Material(lit);
+            var sizeOverLife = ps.sizeOverLifetime;
+            sizeOverLife.enabled = true;
+            sizeOverLife.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(
+                new Keyframe(0f, 1f),
+                new Keyframe(0.75f, 0.72f),
+                new Keyframe(1f, 0f)));
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.85f, 0.55f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = g;
+
+            _templateRend = templateGo.GetComponent<ParticleSystemRenderer>();
+            if (_softParticleMat != null)
+            {
+                _templateRend.sharedMaterial = _softParticleMat;
+            }
+            else
+            {
+                Shader lit = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit");
+                if (lit != null) _templateRend.sharedMaterial = new Material(lit);
+            }
 
             templateGo.SetActive(false);
-            _pool = new ComponentPool<ParticleSystem>(ps, transform, 10);
+            _pool = new ComponentPool<ParticleSystem>(ps, transform, 12);
         }
 
         private void Update()
@@ -115,6 +153,13 @@ namespace EmberIsle.Gameplay
                     main.gravityModifier = 0.15f;
                     burstCount = 24;
                     break;
+            }
+
+            ParticleSystemRenderer pr = ps.GetComponent<ParticleSystemRenderer>();
+            if (pr != null)
+            {
+                Material mat = kind == ImpactVfxKind.StoneSparks ? _sparkParticleMat : _softParticleMat;
+                if (mat != null) pr.sharedMaterial = mat;
             }
 
             ps.Clear();

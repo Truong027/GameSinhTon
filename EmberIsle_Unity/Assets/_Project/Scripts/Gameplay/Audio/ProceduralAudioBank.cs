@@ -27,7 +27,11 @@ namespace EmberIsle.Gameplay
                 [SfxKind.StalkerHiss] = MakeNoise("SFX_StalkerHiss", 0.32f, 0.55f),
                 [SfxKind.BoarGrunt] = MakeTone("SFX_BoarGrunt", 0.20f, 150f, 95f, 0.35f),
                 [SfxKind.UiClick] = MakeTone("SFX_UiClick", 0.06f, 700f, 520f, 0.18f),
-                [SfxKind.CookComplete] = MakeChord("SFX_CookComplete", 0.24f, 587f, 880f, 1174f)
+                [SfxKind.CookComplete] = MakeChord("SFX_CookComplete", 0.24f, 587f, 880f, 1174f),
+                [SfxKind.RegionDiscover] = MakeChord("SFX_RegionDiscover", 0.65f, 329.6f, 493.9f, 659.3f),
+                [SfxKind.CrateOpen] = MakePercussive("SFX_CrateOpen", 0.22f, 260f, 110f, 0.45f),
+                [SfxKind.WaterSplash] = MakeNoise("SFX_WaterSplash", 0.26f, 0.32f),
+                [SfxKind.RainAmbient] = MakeNoise("SFX_RainAmbient", 0.45f, 0.14f)
             };
             return dict;
         }

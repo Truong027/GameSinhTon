@@ -11,22 +11,35 @@ namespace EmberIsle.UI
         [SerializeField] private Button[] _modeButtons;
         [SerializeField] private Text[] _modeLabels;
         [SerializeField] private Button _resumeButton;
+        [SerializeField] private Button _saveButton;
+        [SerializeField] private Button _loadButton;
         [SerializeField] private Text _activeModeText;
 
         private GameSessionManager _session;
+        private SaveLoadManager _saveLoad;
 
-        public void Configure(GameObject root, Button[] modeButtons, Text[] modeLabels, Button resumeButton, Text activeModeText)
+        public void Configure(
+            GameObject root,
+            Button[] modeButtons,
+            Text[] modeLabels,
+            Button resumeButton,
+            Text activeModeText,
+            Button saveButton = null,
+            Button loadButton = null)
         {
             _root = root;
             _modeButtons = modeButtons;
             _modeLabels = modeLabels;
             _resumeButton = resumeButton;
             _activeModeText = activeModeText;
+            _saveButton = saveButton;
+            _loadButton = loadButton;
         }
 
         private void Awake()
         {
-            _session = FindFirstObjectByType<GameSessionManager>();
+            _session = FindAnyObjectByType<GameSessionManager>();
+            _saveLoad = FindAnyObjectByType<SaveLoadManager>();
         }
 
         private void OnEnable()
@@ -55,6 +68,20 @@ namespace EmberIsle.UI
             if (_resumeButton != null)
             {
                 _resumeButton.onClick.AddListener(() => _session?.ResumeGame());
+            }
+            if (_saveButton != null)
+            {
+                _saveButton.onClick.AddListener(() => _saveLoad?.SaveGame());
+            }
+            if (_loadButton != null)
+            {
+                _loadButton.onClick.AddListener(() =>
+                {
+                    if (_saveLoad != null && _saveLoad.LoadGame())
+                    {
+                        _session?.ResumeGame();
+                    }
+                });
             }
 
             SyncState();

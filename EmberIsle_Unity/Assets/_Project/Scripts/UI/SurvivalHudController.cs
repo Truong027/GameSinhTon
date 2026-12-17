@@ -42,6 +42,8 @@ namespace EmberIsle.UI
         [SerializeField] private Image[] _hotbarDurabilityBars;
 
         private PlayerSurvivalController _player;
+        private WeatherController _weather;
+        private FirstPersonController _fps;
         private float _toastTimer;
 
         public void Configure(
@@ -86,7 +88,9 @@ namespace EmberIsle.UI
 
         private void Awake()
         {
-            _player = FindFirstObjectByType<PlayerSurvivalController>();
+            _player = FindAnyObjectByType<PlayerSurvivalController>();
+            _weather = FindAnyObjectByType<WeatherController>();
+            _fps = FindAnyObjectByType<FirstPersonController>();
         }
 
         private void OnEnable()
@@ -137,7 +141,8 @@ namespace EmberIsle.UI
             {
                 string shelter = s.isSheltered ? "SHELTERED" : "EXPOSED";
                 string rested = s.isRested ? " | RESTED +30%" : string.Empty;
-                _statusBadgeText.text = $"{shelter}{rested}";
+                string swim = (_fps != null && _fps.IsSwimming) ? " | SWIMMING" : string.Empty;
+                _statusBadgeText.text = $"{shelter}{rested}{swim}";
             }
 
             UpdateFoodSlot(0, s.slot0);
@@ -172,7 +177,8 @@ namespace EmberIsle.UI
             if (_timeBadgeText == null) return;
             int hour = Mathf.FloorToInt(t.normalizedTime * 24f);
             string phase = t.isBloodMoon ? "BLOOD MOON" : (t.isNight ? "NIGHT" : "DAY");
-            _timeBadgeText.text = $"DAY {t.dayCount} · {hour:00}:00 · {phase} · {t.ambientTempCelsius:0}°C";
+            string wx = _weather != null ? _weather.CurrentWeather.ToString().ToUpperInvariant() : "CLEAR";
+            _timeBadgeText.text = $"DAY {t.dayCount} · {hour:00}:00 · {phase} · {wx} · {t.ambientTempCelsius:0}°C";
             _timeBadgeText.color = t.isBloodMoon ? new Color(1f, 0.38f, 0.38f) : Color.white;
         }
 

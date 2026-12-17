@@ -11,8 +11,6 @@ namespace EmberIsle.Gameplay
         [SerializeField] private float _durability = -1f;
 
         private Transform _visualChild;
-        private Vector3 _baseLocalPos;
-        private float _spinPhase;
 
         public ItemDataSO ItemData => _itemData;
 
@@ -28,17 +26,6 @@ namespace EmberIsle.Gameplay
             if (transform.childCount > 0)
             {
                 _visualChild = transform.GetChild(0);
-                _baseLocalPos = _visualChild.localPosition;
-            }
-            _spinPhase = Random.Range(0f, 6.28f);
-        }
-
-        private void Update()
-        {
-            if (_visualChild != null)
-            {
-                _visualChild.Rotate(Vector3.up, 32f * Time.deltaTime, Space.Self);
-                _visualChild.localPosition = _baseLocalPos + Vector3.up * (Mathf.Sin(Time.time * 2.4f + _spinPhase) * 0.04f);
             }
         }
 

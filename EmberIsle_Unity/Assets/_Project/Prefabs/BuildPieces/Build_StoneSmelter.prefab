@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 2291503836202500185}
   - component: {fileID: 5067883695408910814}
   - component: {fileID: 3754303326415675753}
-  - component: {fileID: 2960638206475474187}
+  - component: {fileID: 5905943050169777332}
   m_Layer: 0
   m_Name: Build_StoneSmelter
   m_TagString: Untagged
@@ -68,7 +68,8 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f2955fcc18be5f4b8f057c2965a92dd, type: 2}
+  - {fileID: 2100000, guid: 73c603affab14004aad8f90fbe1ea94d, type: 2}
+  - {fileID: 2100000, guid: 0314cb8e8383dbb45b3c9fe1f3fb59bb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -114,7 +115,7 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 21d8ce6fa699db8469b7e7ac850742ac, type: 2}
---- !u!114 &2960638206475474187
+--- !u!114 &5905943050169777332
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -123,7 +124,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 5849077176163799603}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 38dd2e00d590d83429ad057498fc5450, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.SmelterStation
   _oreItem: {fileID: 11400000, guid: b79e2115b14bb4549933f7d4f7d0553c, type: 2}

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: WoodArrow
   displayName: Wood Arrow
-  description: Fletched flint-tipped arrow for the Hunting Bow.
+  description: Fletched iron-tipped arrow for the Hunting Bow.
   category: 3
   meshShape: 10
   accentColor: {r: 0.84, g: 0.34, b: 0.25, a: 1}

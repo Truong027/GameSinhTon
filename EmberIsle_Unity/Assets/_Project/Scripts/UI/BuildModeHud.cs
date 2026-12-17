@@ -24,7 +24,7 @@ namespace EmberIsle.UI
 
         private void Awake()
         {
-            _building = FindFirstObjectByType<BaseBuildingController>();
+            _building = FindAnyObjectByType<BaseBuildingController>();
         }
 
         private void Start()

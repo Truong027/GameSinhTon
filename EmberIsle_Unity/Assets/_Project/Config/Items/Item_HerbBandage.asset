@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
   itemId: HerbBandage
   displayName: Herb Bandage
-  description: Antiseptic fiber wrap (+35 HP).
+  description: Antiseptic linen wrap (+35 HP).
   category: 5
   meshShape: 19
   accentColor: {r: 0.45, g: 0.86, b: 0.48, a: 1}
