@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_51_SteelArrow
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 51_SteelArrow
+  outputItem: {fileID: 11400000, guid: 17a9b38c259bebf4c91cc814aaa256c1, type: 2}
+  outputCount: 8
+  requiredStation: 2
+  ingredients:
+  - item: {fileID: 11400000, guid: 0c80aa4d3a0d4ba49957856c843fab18, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: c5f4fbfba23ef584e8f1519822874c92, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 74ba7231fc3e630419a6e9c198b006ab, type: 2}
+    count: 1

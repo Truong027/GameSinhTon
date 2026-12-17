@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Plant in a Crop Plot [E] to cultivate fresh Wild Berries.
   category: 6
   meshShape: 20
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.55, g: 0.65, b: 0.28, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

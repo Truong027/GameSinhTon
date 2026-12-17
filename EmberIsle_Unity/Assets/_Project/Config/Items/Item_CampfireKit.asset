@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Emergency hearth bundle. Use Build Mode [B] or craft a Campfire.
   category: 9
   meshShape: 11
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.85, g: 0.48, b: 0.18, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_ObsidianSpear
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: ObsidianSpear
+  displayName: Obsidian Spear
+  description: Volcanic glass spear carving deep into Shadow Stalkers (56 dmg).
+  category: 2
+  meshShape: 75
+  tier: 5
+  harvestTierRequired: 0
+  accentColor: {r: 0.42, g: 0.24, b: 0.62, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 320
+  attackDamage: 56
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.35
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 34e92359cb9045441ba105758039a1c7, type: 2}
+  worldPrefab: {fileID: 7598202376122401761, guid: 8f3a3a78ca8fd1d4987b1680511d4378, type: 3}
+  viewmodelPrefab: {fileID: 5731091929473633211, guid: 9178a33ba4a924f448042747fcd543a3, type: 3}

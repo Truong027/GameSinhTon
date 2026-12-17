@@ -12,6 +12,8 @@ namespace EmberIsle.Core
         public string description;
         public ItemCategory category;
         public ItemMeshShape meshShape;
+        public ItemTier tier;
+        public int harvestTierRequired;
         public Color accentColor = new Color(0.8f, 0.7f, 0.5f, 1f);
         public bool useVisualTint;
         public Color visualTint = Color.white;

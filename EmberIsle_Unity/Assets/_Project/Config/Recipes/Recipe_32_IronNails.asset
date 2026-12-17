@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_32_IronNails
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 32_IronNails
+  outputItem: {fileID: 11400000, guid: 39858ae8333244a4ca5f63fe76c1ada6, type: 2}
+  outputCount: 10
+  requiredStation: 2
+  ingredients:
+  - item: {fileID: 11400000, guid: ff5515f0868095341bbce607f343f04c, type: 2}
+    count: 1

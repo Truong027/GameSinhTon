@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_Polish_v10d";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_Batch1_v11";
 
         static EmberIsleProjectBuilder()
         {
@@ -359,6 +359,15 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.HairMat, "Bark_Pine", new Color(1.45f, 1.45f, 1.45f, 1f), 1.05f, 0.26f);
             MakePbr(PbrMatId.EyeSclera, "Skin_Human", new Color(1.08f, 1.06f, 1.04f, 1f), 0.15f, 0.65f);
             MakePbr(PbrMatId.EyeIris, "Skin_Human", new Color(1.15f, 1.15f, 1.15f, 1f), 0.20f, 0.72f);
+            MakePbr(PbrMatId.MetalCopper, "Metal_Copper", new Color(1.08f, 0.96f, 0.88f, 1f), 0.90f, 0.82f);
+            MakePbr(PbrMatId.MetalGold, "Metal_Gold", new Color(1.08f, 1.02f, 0.86f, 1f), 0.75f, 0.88f);
+            MakePbr(PbrMatId.CrystalGem, "Crystal_Gem", new Color(1.38f, 1.38f, 1.38f, 1f), 1.10f, 0.92f);
+            MakePbr(PbrMatId.MetalBronze, "Metal_Gold", new Color(0.80f, 0.52f, 0.24f, 1f), 0.92f, 0.80f);
+            MakePbr(PbrMatId.MetalSteel, "Iron_Forged", new Color(1.18f, 1.24f, 1.32f, 1f), 0.85f, 0.86f);
+            MakePbr(PbrMatId.MetalSilver, "Iron_Forged", new Color(1.42f, 1.46f, 1.52f, 1f), 0.72f, 0.90f);
+            MakePbr(PbrMatId.ObsidianGlass, "Crystal_Gem", new Color(0.14f, 0.10f, 0.22f, 1f), 1.15f, 0.88f);
+            MakePbr(PbrMatId.WoodNeutral, "Wood_Timber", new Color(1.25f, 1.25f, 1.25f, 1f), 1.00f, 0.34f);
+            MakePbr(PbrMatId.StoneNeutral, "Stone_Flint", new Color(1.28f, 1.28f, 1.28f, 1f), 1.05f, 0.34f);
 
             // Neutral-albedo woven fabric & hair materials so MaterialPropertyBlock tints outfits & hair accurately without brown mud
             void OverrideNeutralAlbedo(PbrMatId id, string neutralAlbedoPrefix)
@@ -372,6 +381,8 @@ namespace EmberIsle.Editor
             OverrideNeutralAlbedo(PbrMatId.ClothTunic, "Iron_Forged");
             OverrideNeutralAlbedo(PbrMatId.ClothTrousers, "Iron_Forged");
             OverrideNeutralAlbedo(PbrMatId.HairMat, "Stone_Flint");
+            OverrideNeutralAlbedo(PbrMatId.WoodNeutral, "Iron_Forged");
+            OverrideNeutralAlbedo(PbrMatId.StoneNeutral, "Iron_Forged");
             MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.45f, 0.10f), 1.0f, 0.35f, new Color(1.0f, 0.42f, 0.08f) * 2.8f);
             MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(1.9f, 1.75f, 1.48f), 0.45f, 0.5f);
             MakePbr(PbrMatId.StalkerEyeGlow, "Crystal_Conduit", new Color(1.0f, 0.16f, 0.18f), 0.3f, 0.9f, new Color(1.0f, 0.14f, 0.16f) * 3.2f);
@@ -596,6 +607,10 @@ namespace EmberIsle.Editor
                 so.accentColor = accent;
                 so.maxStack = stack;
                 so.hasDurability = false;
+                so.tier = ItemTier.Wood;
+                so.harvestTierRequired = 0;
+                so.useVisualTint = false;
+                so.visualTint = Color.white;
                 so.isFood = false;
                 so.isCampfireFuel = false;
                 so.isCookable = false;
@@ -776,6 +791,8 @@ namespace EmberIsle.Editor
             stew.instantThirstRestore = 30f;
             stew.instantWarmthRestore = 20f;
 
+            ItemCatalogBatch1Definitions.BuildBatch1Items(dict, Def);
+
             foreach (ItemDataSO item in dict.Values) EditorUtility.SetDirty(item);
             return dict;
         }
@@ -822,6 +839,8 @@ namespace EmberIsle.Editor
             Rec("20_GrilledFish_Trout", "GrilledFish", 1, CraftingStationType.Campfire, ("CoastalTrout", 1));
             Rec("21_GrilledFish_Perch", "GrilledFish", 1, CraftingStationType.Campfire, ("LagoonPerch", 1));
             Rec("22_HeartyStew", "HeartyStew", 1, CraftingStationType.Campfire, ("SunRoot", 1), ("EmberHerb", 1), ("CoastalTrout", 1));
+
+            ItemCatalogBatch1Definitions.BuildBatch1Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
 
             return list.ToArray();
         }
@@ -909,7 +928,9 @@ namespace EmberIsle.Editor
                 MakeNode("FlintBoulder", ResourceNodeKind.FlintBoulder, 45f, items["FlintStone"], 3, null, 0, false, new Vector3(0, 0.5f, 0), new Vector3(2.0f, 1.4f, 1.8f), false),
                 MakeNode("IronVein", ResourceNodeKind.IronVein, 65f, items["IronOre"], 2, items["FlintStone"], 1, false, new Vector3(0, 0.65f, 0), new Vector3(2.2f, 1.5f, 2.0f), false),
                 MakeNode("BerryBush", ResourceNodeKind.BerryBush, 20f, items["WildBerry"], 2, items["PlantFiber"], 2, true, new Vector3(0, 0.5f, 0), new Vector3(1.4f, 1.1f, 1.4f), true),
-                MakeNode("MushroomCluster", ResourceNodeKind.MushroomCluster, 15f, items["GlowMushroom"], 2, null, 0, true, new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.9f), false)
+                MakeNode("MushroomCluster", ResourceNodeKind.MushroomCluster, 15f, items["GlowMushroom"], 2, null, 0, true, new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.9f), false),
+                MakeNode("CopperVein", ResourceNodeKind.IronVein, 55f, items["CopperOre"], 3, items["Cobblestone"], 1, false, new Vector3(0, 0.60f, 0), new Vector3(2.1f, 1.45f, 1.9f), false),
+                MakeNode("CoalVein", ResourceNodeKind.FlintBoulder, 48f, items["Coal"], 3, items["Sulfur"], 1, false, new Vector3(0, 0.55f, 0), new Vector3(2.0f, 1.4f, 1.8f), false)
             };
         }
 
@@ -1736,10 +1757,10 @@ namespace EmberIsle.Editor
             magmaLight.intensity = 3.2f;
             magmaLight.shadows = LightShadows.None;
 
-            // Biome Resource Clusters across 370m Mega-Island (165 natural nodes)
+            // Biome Resource Clusters across 370m Mega-Island (185 natural nodes)
             var rng = new System.Random(2026);
             int spawnedNodes = 0;
-            for (int i = 0; i < 650 && spawnedNodes < 165; i++)
+            for (int i = 0; i < 650 && spawnedNodes < 185; i++)
             {
                 float x = Mathf.Lerp(-148f, 148f, (float)rng.NextDouble());
                 float z = Mathf.Lerp(-122f, 138f, (float)rng.NextDouble());
@@ -1756,7 +1777,8 @@ namespace EmberIsle.Editor
                 int idx;
                 if (reg == RegionId.SignalCliffs || reg == RegionId.AshenCaldera || h > 10.5f)
                 {
-                    idx = (i % 3 == 0) ? 1 : 2; // IronVein / FlintBoulder
+                    int orePick = i % 4;
+                    idx = orePick == 0 ? 1 : (orePick == 1 ? 2 : (orePick == 2 ? 5 : 6)); // Flint, Iron, Copper, Coal
                 }
                 else if (reg == RegionId.EmeraldLagoon)
                 {
@@ -1774,7 +1796,7 @@ namespace EmberIsle.Editor
                 float scale = Mathf.Lerp(0.84f, 1.38f, (float)rng.NextDouble());
                 float leanX = Mathf.Lerp(-3.2f, 3.2f, (float)rng.NextDouble());
                 float leanZ = Mathf.Lerp(-3.2f, 3.2f, (float)rng.NextDouble());
-                float nodeSink = (idx == 1 || idx == 2) ? -0.08f : -0.04f;
+                float nodeSink = (idx == 1 || idx == 2 || idx == 5 || idx == 6) ? -0.08f : -0.04f;
                 PlacePrefabOnTerrain(terrainCol, nodePrefabs[idx], new Vector3(x, 0f, z), (float)rng.NextDouble() * 360f, scale, leanX, leanZ, nodeSink);
                 spawnedNodes++;
             }

@@ -35,7 +35,16 @@ namespace EmberIsle.Editor
         ClothTrousers = 27,
         HairMat = 28,
         EyeSclera = 29,
-        EyeIris = 30
+        EyeIris = 30,
+        MetalCopper = 31,
+        MetalBronze = 32,
+        MetalSteel = 33,
+        MetalSilver = 34,
+        MetalGold = 35,
+        CrystalGem = 36,
+        ObsidianGlass = 37,
+        WoodNeutral = 38,
+        StoneNeutral = 39
     }
 
     public sealed class PbrMeshBuilder

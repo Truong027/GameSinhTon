@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Lashed dry branches for tools, arrows, and kindling.
   category: 0
   meshShape: 1
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.65, g: 0.45, b: 0.25, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

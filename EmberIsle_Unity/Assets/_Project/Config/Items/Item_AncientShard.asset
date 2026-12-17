@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Resonant monolith crystal sought by the Ancient Conduit.
   category: 7
   meshShape: 21
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.2, g: 0.96, b: 0.9, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

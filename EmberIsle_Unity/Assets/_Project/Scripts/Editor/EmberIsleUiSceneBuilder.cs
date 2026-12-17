@@ -273,14 +273,24 @@ namespace EmberIsle.Editor
             craftRootRt.offsetMin = new Vector2(22f, 20f);
             craftRootRt.offsetMax = new Vector2(-22f, -76f);
 
-            // Left Column: Filter Tabs + ScrollRect of Recipes
+            // Left Column: Search Box + Filter Tabs + ScrollRect of Recipes
             Image leftCol = CreateGlassPanel(craftRootGo.transform, "Left_RecipesCol", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(360f, 616f), glassDark, sprites);
+            Image searchBg = CreateSlotPanel(leftCol.transform, "RecipeSearchBg", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(336f, 30f), glassSub, sprites);
+            InputField searchInput = searchBg.gameObject.AddComponent<InputField>();
+            Text searchPh = CreateText(searchBg.transform, "Placeholder", "Tìm công thức / nguyên liệu...", 12, TextAnchor.MiddleLeft, new Color(0.52f, 0.64f, 0.76f, 0.75f), font);
+            searchPh.rectTransform.offsetMin = new Vector2(10f, 0f);
+            Text searchTxt = CreateText(searchBg.transform, "Text", "", 12, TextAnchor.MiddleLeft, Color.white, font);
+            searchTxt.rectTransform.offsetMin = new Vector2(10f, 0f);
+            searchInput.textComponent = searchTxt;
+            searchInput.placeholder = searchPh;
+            searchInput.characterLimit = 32;
+
             string[] filterNames = { "All", "Tools", "Food", "Build/Relic" };
             Button[] filterBtns = new Button[4];
             for (int f = 0; f < 4; f++)
             {
                 float fx = -126f + f * 84f;
-                filterBtns[f] = CreateButton(leftCol.transform, $"Filter_{f}", new Vector2(fx, 282f), new Vector2(80f, 32f), glassSub, font, filterNames[f], 11, sprites, out _);
+                filterBtns[f] = CreateButton(leftCol.transform, $"Filter_{f}", new Vector2(fx, 246f), new Vector2(80f, 30f), glassSub, font, filterNames[f], 11, sprites, out _);
             }
 
             var scrollGo = new GameObject("RecipeScroll");
@@ -289,7 +299,7 @@ namespace EmberIsle.Editor
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
             scrollRt.offsetMin = new Vector2(10f, 12f);
-            scrollRt.offsetMax = new Vector2(-10f, -54f);
+            scrollRt.offsetMax = new Vector2(-10f, -88f);
             Image scrollBg = scrollGo.AddComponent<Image>();
             scrollBg.color = new Color(0.02f, 0.03f, 0.05f, 0.45f);
             scrollGo.AddComponent<RectMask2D>();
@@ -498,7 +508,7 @@ namespace EmberIsle.Editor
                 ingRows, ingSwatches, ingNames, ingCounts,
                 craftBarFill, craftBtn, craftBtnTxt,
                 invBtns, invTxts, invDetTitle, invDetDesc, invUseBtn, invDropBtn,
-                invSwatches, dragGhostRoot.gameObject, dragGhostSwatch, dragGhostLabel, null, contentRt,
+                invSwatches, dragGhostRoot.gameObject, dragGhostSwatch, dragGhostLabel, searchInput, contentRt,
                 invIcons, sprites.categoryIcons);
 
             // 5. Build Mode Bar (B) — Clear above HeldItemBadge & VitalsPanel

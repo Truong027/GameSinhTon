@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Antiseptic linen wrap (+35 HP).
   category: 5
   meshShape: 19
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.45, g: 0.86, b: 0.48, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Fletched iron-tipped arrow for the Hunting Bow.
   category: 3
   meshShape: 10
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.84, g: 0.34, b: 0.25, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

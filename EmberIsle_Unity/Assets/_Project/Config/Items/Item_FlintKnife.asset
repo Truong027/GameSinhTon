@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_FlintKnife
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: FlintKnife
+  displayName: Flint Knife
+  description: Fast skinning & carving blade (20 dmg, rapid swing).
+  category: 2
+  meshShape: 69
+  tier: 1
+  harvestTierRequired: 0
+  accentColor: {r: 0.5, g: 0.54, b: 0.6, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 95
+  attackDamage: 20
+  treeDamageMultiplier: 1.2
+  rockDamageMultiplier: 1
+  useCooldown: 0.26
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 3d47b63b0f2e8d94685bb04c3866c916, type: 2}
+  worldPrefab: {fileID: 7674913739494906911, guid: a7661146642a4604ca9a5c978b65b196, type: 3}
+  viewmodelPrefab: {fileID: 355999927626826718, guid: 65fb3dc0d8886a540a23e5f872c36aef, type: 3}

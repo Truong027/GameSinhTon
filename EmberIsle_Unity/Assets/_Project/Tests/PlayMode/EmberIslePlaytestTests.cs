@@ -588,6 +588,43 @@ namespace EmberIsle.Tests.PlayMode
                     }
                     yield return new WaitForSeconds(0.15f);
                     CaptureCameraPng(cam, "playtest_inventory_drag.png");
+
+                    // Shot C2: Verify Recipe Search bar filtering in Crafting tab
+                    craftPanel.SetActiveTab(true);
+                    craftPanel.SetFilter(CraftingInventoryPanel.RecipeFilterTab.All);
+                    yield return null;
+
+                    UnityEngine.UI.InputField searchInput = craftPanel.GetComponentInChildren<UnityEngine.UI.InputField>(true);
+                    UnityEngine.UI.ScrollRect recipeScroll = craftPanel.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true);
+                    Assert.IsNotNull(searchInput, "SearchInput must exist on CraftingInventoryPanel.");
+                    Assert.IsNotNull(recipeScroll, "RecipeScroll must exist on CraftingInventoryPanel.");
+
+                    int CountActiveRows()
+                    {
+                        int c = 0;
+                        Transform content = recipeScroll.content;
+                        for (int i = 0; i < content.childCount; i++)
+                        {
+                            if (content.GetChild(i).gameObject.activeSelf) c++;
+                        }
+                        return c;
+                    }
+
+                    searchInput.text = string.Empty;
+                    yield return null;
+                    int allRecipesCount = CountActiveRows();
+                    Assert.GreaterOrEqual(allRecipesCount, 54, "All Recipes tab with empty search must show >= 54 recipes.");
+
+                    searchInput.text = "Copper";
+                    yield return null;
+                    int copperRecipesCount = CountActiveRows();
+                    Assert.Greater(copperRecipesCount, 2, "Search 'Copper' must return multiple Copper recipes.");
+                    Assert.Less(copperRecipesCount, 20, "Search 'Copper' must filter down from full catalog.");
+                    CaptureCameraPng(cam, "playtest_craft_search.png");
+
+                    searchInput.text = string.Empty;
+                    yield return null;
+
                     session.SetInventoryOpen(false);
                     yield return null;
 
@@ -688,6 +725,123 @@ namespace EmberIsle.Tests.PlayMode
                 if (player.Inventory.GetSlot(i).item == item) return i;
             }
             return -1;
+        }
+
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator Playtest_Batch1Catalog_ShowcaseCapture()
+        {
+            UnityEngine.SceneManagement.SceneManager.LoadScene("EmberIsle_Main", UnityEngine.SceneManagement.LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            Assert.IsNotNull(session, "GameSessionManager missing in EmberIsle_Main.");
+            CharacterAppearanceData origAppearance = session.ActiveAppearance;
+            session.ResumeGame();
+            yield return null;
+
+            Camera cam = Camera.main;
+            Assert.IsNotNull(cam, "Main Camera missing.");
+
+            Vector3 prevCamPos = cam.transform.position;
+            Quaternion prevCamRot = cam.transform.rotation;
+            Transform prevCamParent = cam.transform.parent;
+
+            GameObject fpArmsRoot = GameObject.Find("FirstPersonArmsRoot");
+            bool prevFpArms = fpArmsRoot != null && fpArmsRoot.activeSelf;
+            if (fpArmsRoot != null) fpArmsRoot.SetActive(false);
+
+            Component cinBrain = cam.GetComponent("CinemachineBrain");
+            bool prevBrain = false;
+            if (cinBrain is Behaviour brainInit)
+            {
+                prevBrain = brainInit.enabled;
+                brainInit.enabled = false;
+            }
+
+            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            var prevCanvasStates = new bool[allCanvases.Length];
+            for (int i = 0; i < allCanvases.Length; i++)
+            {
+                prevCanvasStates[i] = allCanvases[i].enabled;
+                allCanvases[i].enabled = false;
+            }
+
+            string[] showcaseIds = new[]
+            {
+                "OakLog", "BirchLog", "CopperOre", "EmeraldGem", "RubyGem", "CopperIngot", "BronzeIngot",
+                "SteelIngot", "GoldIngot", "SteelAxe", "SteelPickaxe", "IronSword", "ObsidianSpear", "CompositeBow"
+            };
+
+            var spawned = new System.Collections.Generic.List<GameObject>();
+            try
+            {
+                Terrain ter = Terrain.activeTerrain;
+                Vector3 anchor = new Vector3(0f, 0f, -90f);
+                float baseGround = ter != null ? ter.SampleHeight(anchor) + ter.transform.position.y : 2f;
+
+                for (int i = 0; i < showcaseIds.Length; i++)
+                {
+                    string id = showcaseIds[i];
+                    ItemDataSO item = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                    if (item == null)
+                    {
+                        item = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+                    }
+#endif
+                    Assert.IsNotNull(item, $"Missing Batch 1 ItemDataSO: Item_{id}");
+                    Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on Item_{id}");
+
+                    int row = i / 7;
+                    int col = i % 7;
+                    float x = (col - 3) * 0.72f;
+                    float z = anchor.z + row * 1.15f;
+                    float y = (ter != null ? ter.SampleHeight(new Vector3(x, 0f, z)) + ter.transform.position.y : baseGround) + 0.34f + row * 0.24f;
+
+                    GameObject go = Object.Instantiate(item.worldPrefab, new Vector3(x, y, z), Quaternion.Euler(18f, 25f, -12f));
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true))
+                    {
+                        rb.isKinematic = true;
+                        rb.useGravity = false;
+                    }
+                    foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+                    go.transform.localScale = Vector3.one * 1.75f;
+                    spawned.Add(go);
+                }
+
+                cam.transform.SetParent(null, true);
+                Vector3 lookTarget = new Vector3(0f, baseGround + 0.42f, anchor.z + 0.55f);
+                cam.transform.position = new Vector3(0f, baseGround + 1.90f, anchor.z - 3.10f);
+                cam.transform.LookAt(lookTarget);
+
+                yield return null;
+                yield return null;
+                CaptureCameraPng(cam, "playtest_batch1_showcase.png");
+            }
+            finally
+            {
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(prevFpArms);
+                session.RestoreCharacterAppearance(origAppearance);
+                if (cinBrain is Behaviour brainRestore)
+                {
+                    brainRestore.enabled = prevBrain;
+                }
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    if (spawned[i] != null) Object.Destroy(spawned[i]);
+                }
+                cam.transform.SetParent(prevCamParent, true);
+                cam.transform.position = prevCamPos;
+                cam.transform.rotation = prevCamRot;
+                for (int i = 0; i < allCanvases.Length; i++)
+                {
+                    if (allCanvases[i] != null) allCanvases[i].enabled = prevCanvasStates[i];
+                }
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 1 showcase PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 1 showcase PlayMode playtest.");
         }
     }
 }

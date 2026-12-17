@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Dense pine timber for shelters and long campfire fuel.
   category: 0
   meshShape: 0
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.55, g: 0.35, b: 0.2, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

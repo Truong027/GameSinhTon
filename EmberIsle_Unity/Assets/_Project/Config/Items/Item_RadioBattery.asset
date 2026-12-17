@@ -17,6 +17,8 @@ MonoBehaviour:
   description: High-voltage marine rescue cell for the Conduit SOS beacon.
   category: 7
   meshShape: 22
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.95, g: 0.75, b: 0.2, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

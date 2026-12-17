@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_39_IronAxe
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 39_IronAxe
+  outputItem: {fileID: 11400000, guid: 97c8fa4f601b7f94580d29ea4cd1ace7, type: 2}
+  outputCount: 1
+  requiredStation: 2
+  ingredients:
+  - item: {fileID: 11400000, guid: d544e86107d52694f99e97d4252d5b91, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: ff5515f0868095341bbce607f343f04c, type: 2}
+    count: 3
+  - item: {fileID: 11400000, guid: a6eb94c0e89919b498c20f101b84be16, type: 2}
+    count: 2

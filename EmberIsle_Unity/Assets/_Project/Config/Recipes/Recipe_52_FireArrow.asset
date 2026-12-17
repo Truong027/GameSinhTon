@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_52_FireArrow
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 52_FireArrow
+  outputItem: {fileID: 11400000, guid: 6148ec919e1664a4b88ef72623f248b1, type: 2}
+  outputCount: 6
+  requiredStation: 1
+  ingredients:
+  - item: {fileID: 11400000, guid: c2665a13bfd9f524baf0d69367b38b73, type: 2}
+    count: 6
+  - item: {fileID: 11400000, guid: e0216de5c0621534597660dad611bb68, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: 74ba7231fc3e630419a6e9c198b006ab, type: 2}
+    count: 2

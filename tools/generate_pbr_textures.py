@@ -576,10 +576,34 @@ def build_all():
     met_fish = np.clip(0.25 + scale_h * 0.20, 0.0, 0.45)
     save_triplet("Fish_Scale", alb_fish, scale_h, met_fish, 0.65 + scale_h * 0.23, 5.5, 1.6)
 
-    # 23-26. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
+    # 23. Metal_Copper (512 - warm brushed hammered copper)
+    cu_brush = fbm(42, 6, 4, 2201, S)
+    cu_hammer = ridge_fbm(12, 12, 3, 2202, S)
+    cu_h = np.clip(cu_brush * 0.55 + cu_hammer * 0.45, 0.0, 1.0)
+    alb_cu = blend_color(cu_h, (0.56, 0.26, 0.16), (0.86, 0.50, 0.32))
+    met_cu = np.full((S, S), 0.88, dtype=np.float32) - (1.0 - cu_h) * 0.10
+    save_triplet("Metal_Copper", alb_cu, cu_h, met_cu, 0.52 + cu_h * 0.28, 4.8, 1.4)
+
+    # 24. Metal_Gold (512 - refined warm gold bullion)
+    au_brush = fbm(36, 6, 4, 2301, S)
+    au_hammer = ridge_fbm(10, 10, 3, 2302, S)
+    au_h = np.clip(au_brush * 0.55 + au_hammer * 0.45, 0.0, 1.0)
+    alb_au = blend_color(au_h, (0.68, 0.48, 0.14), (0.96, 0.78, 0.30))
+    met_au = np.full((S, S), 0.92, dtype=np.float32) - (1.0 - au_h) * 0.08
+    save_triplet("Metal_Gold", alb_au, au_h, met_au, 0.58 + au_h * 0.26, 4.2, 1.2)
+
+    # 25. Crystal_Gem (512 - bright neutral faceted mineral crystal ready for tinting)
+    _, cr_edge, cr_id = tileable_voronoi(8, 8, 2401, S, jitter=0.92)
+    cr_facet = ridge_fbm(10, 10, 4, 2402, S)
+    cr_h = np.clip(np.clip(cr_edge * 2.0, 0.0, 1.0) * 0.60 + cr_facet * 0.25 + cr_id * 0.15, 0.0, 1.0)
+    alb_cr = blend_color(cr_h, (0.68, 0.74, 0.78), (0.96, 0.98, 1.0))
+    met_cr = np.full((S, S), 0.18, dtype=np.float32)
+    save_triplet("Crystal_Gem", alb_cr, cr_h, met_cr, 0.78 + cr_h * 0.18, 7.2, 1.3)
+
+    # 26-29. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
     build_alpha_foliage_cards()
     build_soft_vfx_textures()
-    print(f"Generated 21 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
+    print(f"Generated 24 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
 
 
 if __name__ == "__main__":

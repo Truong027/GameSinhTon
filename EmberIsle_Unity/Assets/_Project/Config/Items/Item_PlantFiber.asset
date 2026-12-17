@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Tough woven grass used for bowstrings, bindings, and bandages.
   category: 0
   meshShape: 5
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.48, g: 0.72, b: 0.3, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}

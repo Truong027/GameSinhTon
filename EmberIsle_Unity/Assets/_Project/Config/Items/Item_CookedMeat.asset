@@ -17,6 +17,8 @@ MonoBehaviour:
   description: Juicy seared boar meat. High Max HP boost!
   category: 4
   meshShape: 13
+  tier: 0
+  harvestTierRequired: 0
   accentColor: {r: 0.75, g: 0.42, b: 0.2, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}
