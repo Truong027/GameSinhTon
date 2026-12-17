@@ -32,6 +32,7 @@ namespace EmberIsle.Gameplay
         private BaseBuildingController _building;
         private WeatherController _weather;
         private WorldExplorationManager _exploration;
+        private CharacterAppearanceSync _characterSync;
         private ComponentPool<ProjectileArrow> _arrowPool;
 
         private readonly List<IWarmthSource> _warmthSources = new List<IWarmthSource>(16);
@@ -95,6 +96,7 @@ namespace EmberIsle.Gameplay
             _sfx = FindAnyObjectByType<AudioManager>();
             _weather = FindAnyObjectByType<WeatherController>();
             _exploration = FindAnyObjectByType<WorldExplorationManager>();
+            _characterSync = GetComponent<CharacterAppearanceSync>();
             _respawnPoint = transform.position;
 
             if (_arrowPrefab != null)
@@ -109,14 +111,23 @@ namespace EmberIsle.Gameplay
         {
             if (_craftRequestEvent != null) _craftRequestEvent.Raised += HandleCraftRequest;
             if (_inventoryActionEvent != null) _inventoryActionEvent.Raised += HandleInventoryAction;
-            if (_session != null) _session.OnSessionUiStateChanged += PublishInventorySnapshot;
+            if (_session != null) _session.OnSessionUiStateChanged += HandleSessionUiStateChanged;
         }
 
         private void OnDisable()
         {
             if (_craftRequestEvent != null) _craftRequestEvent.Raised -= HandleCraftRequest;
             if (_inventoryActionEvent != null) _inventoryActionEvent.Raised -= HandleInventoryAction;
-            if (_session != null) _session.OnSessionUiStateChanged -= PublishInventorySnapshot;
+            if (_session != null) _session.OnSessionUiStateChanged -= HandleSessionUiStateChanged;
+        }
+
+        private void HandleSessionUiStateChanged()
+        {
+            if (_session != null && !_session.IsInventoryOpen && !Inventory.CursorStack.IsEmpty)
+            {
+                Inventory.ReturnCursorToInventory();
+            }
+            PublishInventorySnapshot();
         }
 
         private void OnInventoryChanged()
@@ -184,12 +195,28 @@ namespace EmberIsle.Gameplay
 
             if (!dialogueOpen && !menuOpen && !mapOpen)
             {
+                if (_input.ToggleCameraViewPressed)
+                {
+                    CameraViewMode mode = _fps.CycleCameraViewMode();
+                    _characterSync?.SetCameraPerspective(mode);
+                    _sfx?.PlayUiSfx(SfxKind.EquipSwitch, 0.35f);
+                    string modeLabel = mode switch
+                    {
+                        CameraViewMode.ThirdPersonBack => "Camera [F5]: Third Person (Back)",
+                        CameraViewMode.ThirdPersonFront => "Camera [F5]: Third Person (Front)",
+                        _ => "Camera [F5]: First Person"
+                    };
+                    ShowToast(modeLabel);
+                }
+
                 HandleHotbarSelection();
                 HandleActions(dt);
             }
 
+            float speedRatio = _fps.HorizontalVelocity.magnitude / 8f;
             TickEnvironmentAndVitals(dt);
-            _viewmodelRig?.TickVisuals(dt, _input.LookDelta, _fps.HorizontalVelocity.magnitude / 8f);
+            _viewmodelRig?.TickVisuals(dt, _input.LookDelta, speedRatio);
+            _characterSync?.TickThirdPersonMotion(dt, speedRatio, _fps.IsSprinting);
         }
 
         private void HandleHotbarSelection()
@@ -209,6 +236,10 @@ namespace EmberIsle.Gameplay
         public void SelectHotbar(int index)
         {
             if (index < 0 || index >= Inventory.HotbarCount) return;
+            if (SelectedHotbarIndex != index)
+            {
+                _sfx?.PlayUiSfx(SfxKind.EquipSwitch, 0.34f);
+            }
             SelectedHotbarIndex = index;
             RefreshHeldItemVisual();
             PublishInventorySnapshot();
@@ -288,7 +319,11 @@ namespace EmberIsle.Gameplay
                 {
                     float dmg = item != null ? Mathf.Max(6f, item.attackDamage) : 8f;
                     target.ApplyDamage(dmg, hit.point, hit.normal, item);
-                    _fps.TriggerImpulse(_feelConfig != null ? _feelConfig.hitImpulseStrength : 0.25f);
+                    bool isNode = hit.collider.GetComponentInParent<ResourceNode>() != null;
+                    float imp = isNode
+                        ? (_feelConfig != null ? _feelConfig.chopImpulseStrength : 0.18f)
+                        : (_feelConfig != null ? _feelConfig.hitImpulseStrength : 0.24f);
+                    _fps.TriggerImpulse(imp);
 
                     if (item != null && item.hasDurability)
                     {
@@ -625,6 +660,7 @@ namespace EmberIsle.Gameplay
                 ? held.durability / held.item.maxDurability
                 : 1f;
             _viewmodelRig?.SetEquippedItem(held.item, ratio);
+            _characterSync?.SetThirdPersonEquippedItem(held.item);
         }
 
         private void PublishVitals()
@@ -652,6 +688,7 @@ namespace EmberIsle.Gameplay
             WeatherState wx = _weather != null ? _weather.CurrentWeather : WeatherState.Clear;
             bool swim = _fps != null && _fps.IsSwimming;
 
+            _cachedSnapshot.cursorStack = Inventory.CursorStack;
             _cachedSnapshot.selectedHotbarIndex = SelectedHotbarIndex;
             _cachedSnapshot.nearbyStation = NearbyStation;
             _cachedSnapshot.freeBuildCost = mode != null && mode.freeBuildCost;
@@ -698,6 +735,44 @@ namespace EmberIsle.Gameplay
                     break;
                 case SlotActionKind.Drop:
                     DropSlotWorldItem(action.slotIndex);
+                    break;
+                case SlotActionKind.LeftClickSlot:
+                {
+                    bool hadCursor = !Inventory.CursorStack.IsEmpty;
+                    if (Inventory.LeftClickSlot(action.slotIndex))
+                    {
+                        _sfx?.PlayUiSfx(hadCursor ? SfxKind.UiPlace : SfxKind.UiPickup, 0.55f);
+                        RefreshHeldItemVisual();
+                        PublishInventorySnapshot();
+                    }
+                    break;
+                }
+                case SlotActionKind.RightClickSlot:
+                {
+                    bool hadCursor = !Inventory.CursorStack.IsEmpty;
+                    if (Inventory.RightClickSlot(action.slotIndex))
+                    {
+                        _sfx?.PlayUiSfx(hadCursor ? SfxKind.UiPlace : SfxKind.UiSplit, 0.55f);
+                        RefreshHeldItemVisual();
+                        PublishInventorySnapshot();
+                    }
+                    break;
+                }
+                case SlotActionKind.DragMoveOrMerge:
+                    if (Inventory.MoveOrMergeSlot(action.slotIndex, action.targetSlotIndex))
+                    {
+                        _sfx?.PlayUiSfx(SfxKind.UiPlace, 0.58f);
+                        RefreshHeldItemVisual();
+                        PublishInventorySnapshot();
+                    }
+                    break;
+                case SlotActionKind.CancelCursor:
+                    if (Inventory.ReturnCursorToInventory())
+                    {
+                        _sfx?.PlayUiSfx(SfxKind.UiPlace, 0.45f);
+                        RefreshHeldItemVisual();
+                        PublishInventorySnapshot();
+                    }
                     break;
             }
         }

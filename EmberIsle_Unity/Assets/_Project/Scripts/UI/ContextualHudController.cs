@@ -73,14 +73,14 @@ namespace EmberIsle.UI
             if (_revealTimer > 0f) _revealTimer = Mathf.Max(0f, _revealTimer - Time.unscaledDeltaTime);
 
             bool shouldShowFull = _vitalsAlert || _isBloodMoon || _isPromptVisible || _revealTimer > 0f;
-            float targetAlpha = shouldShowFull ? 1.0f : 0.42f;
+            float targetAlpha = shouldShowFull ? 1.0f : 0.84f;
             _currentAlpha = Mathf.MoveTowards(_currentAlpha, targetAlpha, Time.unscaledDeltaTime * 2.6f);
 
             for (int i = 0; i < _contextualGroups.Length; i++)
             {
                 if (_contextualGroups[i] != null)
                 {
-                    float minAlpha = i == 0 ? 0.42f : 0.84f;
+                    float minAlpha = i == 0 ? 0.84f : 0.90f;
                     _contextualGroups[i].alpha = Mathf.Max(minAlpha, _currentAlpha);
                 }
             }

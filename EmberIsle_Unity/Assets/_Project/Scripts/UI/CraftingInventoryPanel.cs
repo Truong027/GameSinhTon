@@ -56,19 +56,32 @@ namespace EmberIsle.UI
         [SerializeField] private Button _craftButton;
         [SerializeField] private Text _craftButtonText;
 
-        [Header("Inventory Tab (24 Slots)")]
+        [Header("Inventory Tab (24 Slots) & Minecraft Drag-Drop")]
         [SerializeField] private Button[] _inventoryButtons;
         [SerializeField] private Text[] _inventoryButtonTexts;
+        [SerializeField] private Image[] _inventorySwatches;
+        [SerializeField] private Image[] _inventoryIcons;
+        [SerializeField] private Sprite[] _categoryIcons;
         [SerializeField] private Text _invDetailTitleText;
         [SerializeField] private Text _invDetailDescText;
         [SerializeField] private Button _invUseButton;
         [SerializeField] private Button _invDropButton;
+        [SerializeField] private GameObject _dragGhostRoot;
+        [SerializeField] private Image _dragGhostSwatch;
+        [SerializeField] private Text _dragGhostLabel;
+        [SerializeField] private InputField _recipeSearchInput;
+        [SerializeField] private RectTransform _recipeScrollContent;
 
         private InventorySnapshot _latestSnapshot;
         private RecipeFilterTab _activeFilter = RecipeFilterTab.All;
+        private string _searchQuery = string.Empty;
         private bool _showingCrafting = true;
         private int _selectedRecipeIndex;
         private int _selectedInvSlot;
+        private int _draggingSourceSlot = -1;
+        private Vector2 _dragPointerPos;
+        private ItemDataSO _lastGhostItem;
+        private int _lastGhostCount = -1;
         private bool _isCraftingAnim;
         private float _craftAnimTimer;
         private CraftingRecipeSO _pendingCraftRecipe;
@@ -120,7 +133,15 @@ namespace EmberIsle.UI
             Text invDetailTitleText,
             Text invDetailDescText,
             Button invUseButton,
-            Button invDropButton)
+            Button invDropButton,
+            Image[] inventorySwatches = null,
+            GameObject dragGhostRoot = null,
+            Image dragGhostSwatch = null,
+            Text dragGhostLabel = null,
+            InputField recipeSearchInput = null,
+            RectTransform recipeScrollContent = null,
+            Image[] inventoryIcons = null,
+            Sprite[] categoryIcons = null)
         {
             _inventorySnapshotEvent = invSnapEv;
             _craftRequestEvent = craftReqEv;
@@ -158,6 +179,14 @@ namespace EmberIsle.UI
             _invDetailDescText = invDetailDescText;
             _invUseButton = invUseButton;
             _invDropButton = invDropButton;
+            _inventorySwatches = inventorySwatches;
+            _dragGhostRoot = dragGhostRoot;
+            _dragGhostSwatch = dragGhostSwatch;
+            _dragGhostLabel = dragGhostLabel;
+            _recipeSearchInput = recipeSearchInput;
+            _recipeScrollContent = recipeScrollContent;
+            _inventoryIcons = inventoryIcons;
+            _categoryIcons = categoryIcons;
         }
 
         private void OnEnable()
@@ -168,12 +197,14 @@ namespace EmberIsle.UI
         private void OnDisable()
         {
             if (_inventorySnapshotEvent != null) _inventorySnapshotEvent.Raised -= HandleSnapshot;
+            if (_dragGhostRoot != null) _dragGhostRoot.SetActive(false);
         }
 
         private void Start()
         {
             WireCallbacks();
             if (_craftProgressFill != null) _craftProgressFill.fillAmount = 0f;
+            if (_dragGhostRoot != null) _dragGhostRoot.SetActive(false);
             SetActiveTab(true);
             if (_panelRoot != null) _panelRoot.SetActive(false);
         }
@@ -182,6 +213,14 @@ namespace EmberIsle.UI
         {
             if (_modeCraftingButton != null) _modeCraftingButton.onClick.AddListener(() => SetActiveTab(true));
             if (_modeInventoryButton != null) _modeInventoryButton.onClick.AddListener(() => SetActiveTab(false));
+            if (_recipeSearchInput != null)
+            {
+                _recipeSearchInput.onValueChanged.AddListener(q =>
+                {
+                    _searchQuery = q != null ? q.Trim() : string.Empty;
+                    RefreshRecipeList();
+                });
+            }
 
             if (_filterButtons != null)
             {
@@ -216,7 +255,19 @@ namespace EmberIsle.UI
                     int slotIdx = i;
                     if (_inventoryButtons[i] != null)
                     {
-                        _inventoryButtons[i].onClick.AddListener(() => SelectInventorySlot(slotIdx));
+                        InventorySlotInteractHandler handler = _inventoryButtons[i].GetComponent<InventorySlotInteractHandler>();
+                        if (handler == null) handler = _inventoryButtons[i].gameObject.AddComponent<InventorySlotInteractHandler>();
+                        handler.Configure(
+                            slotIdx,
+                            _inventoryActionEvent,
+                            () => _panelRoot != null && _panelRoot.activeSelf && !_showingCrafting,
+                            SelectInventorySlot,
+                            (pos, srcSlot) =>
+                            {
+                                _draggingSourceSlot = srcSlot;
+                                _dragPointerPos = pos;
+                            },
+                            () => _draggingSourceSlot = -1);
                     }
                 }
             }
@@ -240,7 +291,13 @@ namespace EmberIsle.UI
 
         private void Update()
         {
-            if (_panelRoot == null || !_panelRoot.activeSelf) return;
+            if (_panelRoot == null || !_panelRoot.activeSelf)
+            {
+                if (_dragGhostRoot != null && _dragGhostRoot.activeSelf) _dragGhostRoot.SetActive(false);
+                return;
+            }
+
+            UpdateDragGhostVisual();
 
             if (_isCraftingAnim)
             {
@@ -287,8 +344,58 @@ namespace EmberIsle.UI
             {
                 _panelRoot.SetActive(open);
                 if (open) SetActiveTab(true);
+                else
+                {
+                    _draggingSourceSlot = -1;
+                    if (_dragGhostRoot != null) _dragGhostRoot.SetActive(false);
+                }
             }
             if (open) RefreshAll();
+        }
+
+        private void UpdateDragGhostVisual()
+        {
+            if (_dragGhostRoot == null) return;
+
+            ItemStack held = default;
+            if (_draggingSourceSlot >= 0 && _latestSnapshot != null && _latestSnapshot.slots != null && _draggingSourceSlot < _latestSnapshot.slots.Length)
+            {
+                held = _latestSnapshot.slots[_draggingSourceSlot];
+            }
+            else if (_latestSnapshot != null && !_latestSnapshot.cursorStack.IsEmpty)
+            {
+                held = _latestSnapshot.cursorStack;
+                Mouse m = Mouse.current;
+                if (m != null) _dragPointerPos = m.position.ReadValue();
+            }
+
+            bool show = !held.IsEmpty;
+            if (_dragGhostRoot.activeSelf != show) _dragGhostRoot.SetActive(show);
+            if (!show)
+            {
+                _lastGhostItem = null;
+                _lastGhostCount = -1;
+                return;
+            }
+
+            _dragGhostRoot.transform.position = _dragPointerPos + new Vector2(18f, -18f);
+            if (held.item != _lastGhostItem || held.count != _lastGhostCount)
+            {
+                _lastGhostItem = held.item;
+                _lastGhostCount = held.count;
+                if (_dragGhostSwatch != null)
+                {
+                    ApplyCategoryIcon(_dragGhostSwatch, held.item);
+                    Color tc = held.item.useVisualTint ? held.item.visualTint : held.item.accentColor;
+                    _dragGhostSwatch.color = Color.Lerp(Color.white, tc, 0.55f);
+                }
+                if (_dragGhostLabel != null)
+                {
+                    _dragGhostLabel.text = held.item.hasDurability
+                        ? held.item.displayName
+                        : $"{held.item.displayName} x{held.count}";
+                }
+            }
         }
 
         public void SetActiveTab(bool showCrafting)
@@ -391,12 +498,14 @@ namespace EmberIsle.UI
         {
             if (_recipes == null || _recipeButtons == null) return;
             int count = Mathf.Min(_recipes.Length, _recipeButtons.Length);
+            int visibleCount = 0;
             for (int i = 0; i < count; i++)
             {
                 CraftingRecipeSO r = _recipes[i];
-                bool visible = r != null && r.outputItem != null && MatchesFilter(r, _activeFilter);
+                bool visible = r != null && r.outputItem != null && MatchesFilter(r, _activeFilter) && MatchesSearch(r);
                 _recipeButtons[i].gameObject.SetActive(visible);
                 if (!visible) continue;
+                visibleCount++;
 
                 RecipeCraftStatus status = _latestSnapshot.EvaluateRecipe(r);
                 bool selected = i == _selectedRecipeIndex;
@@ -405,7 +514,11 @@ namespace EmberIsle.UI
                 if (bg != null) bg.color = selected ? RowSelectedBg : RowIdleBg;
 
                 if (_recipeSwatches != null && i < _recipeSwatches.Length && _recipeSwatches[i] != null)
-                    _recipeSwatches[i].color = r.outputItem.accentColor;
+                {
+                    ApplyCategoryIcon(_recipeSwatches[i], r.outputItem);
+                    Color c = r.outputItem.useVisualTint ? r.outputItem.visualTint : r.outputItem.accentColor;
+                    _recipeSwatches[i].color = Color.Lerp(Color.white, c, 0.6f);
+                }
 
                 if (_recipeNames != null && i < _recipeNames.Length && _recipeNames[i] != null)
                 {
@@ -435,6 +548,45 @@ namespace EmberIsle.UI
                         _recipeStatusMarks[i].color = MissingCoral;
                     }
                 }
+            }
+
+            if (_recipeScrollContent != null)
+            {
+                float h = Mathf.Max(50f, visibleCount * 50f + 12f);
+                Vector2 sd = _recipeScrollContent.sizeDelta;
+                if (!Mathf.Approximately(sd.y, h))
+                {
+                    sd.y = h;
+                    _recipeScrollContent.sizeDelta = sd;
+                }
+            }
+        }
+
+        private bool MatchesSearch(CraftingRecipeSO r)
+        {
+            if (string.IsNullOrEmpty(_searchQuery)) return true;
+            if (r.outputItem != null && r.outputItem.displayName.IndexOf(_searchQuery, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (r.ingredients != null)
+            {
+                for (int i = 0; i < r.ingredients.Length; i++)
+                {
+                    if (r.ingredients[i].item != null &&
+                        r.ingredients[i].item.displayName.IndexOf(_searchQuery, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        private void ApplyCategoryIcon(Image img, ItemDataSO item)
+        {
+            if (img == null || item == null || _categoryIcons == null || _categoryIcons.Length == 0) return;
+            int idx = Mathf.Clamp((int)item.category, 0, _categoryIcons.Length - 1);
+            if (_categoryIcons[idx] != null)
+            {
+                img.sprite = _categoryIcons[idx];
+                img.preserveAspect = true;
             }
         }
 
@@ -489,7 +641,11 @@ namespace EmberIsle.UI
                     bool enough = have >= need;
 
                     if (_ingredientSwatches != null && i < _ingredientSwatches.Length && _ingredientSwatches[i] != null)
-                        _ingredientSwatches[i].color = ing.item.accentColor;
+                    {
+                        ApplyCategoryIcon(_ingredientSwatches[i], ing.item);
+                        Color ic = ing.item.useVisualTint ? ing.item.visualTint : ing.item.accentColor;
+                        _ingredientSwatches[i].color = Color.Lerp(Color.white, ic, 0.6f);
+                    }
 
                     if (_ingredientNames != null && i < _ingredientNames.Length && _ingredientNames[i] != null)
                     {
@@ -539,11 +695,46 @@ namespace EmberIsle.UI
                 Image img = _inventoryButtons[i].GetComponent<Image>();
                 if (img != null) img.color = selected ? RowSelectedBg : RowIdleBg;
 
+                if (_inventorySwatches != null && i < _inventorySwatches.Length && _inventorySwatches[i] != null)
+                {
+                    _inventorySwatches[i].enabled = !s.IsEmpty;
+                    if (!s.IsEmpty)
+                    {
+                        _inventorySwatches[i].color = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
+                    }
+                }
+
+                if (_inventoryIcons != null && i < _inventoryIcons.Length && _inventoryIcons[i] != null)
+                {
+                    _inventoryIcons[i].enabled = !s.IsEmpty;
+                    if (!s.IsEmpty)
+                    {
+                        ApplyCategoryIcon(_inventoryIcons[i], s.item);
+                        Color ic = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
+                        _inventoryIcons[i].color = Color.Lerp(Color.white, ic, 0.6f);
+                    }
+                }
+
                 if (_inventoryButtonTexts != null && i < _inventoryButtonTexts.Length && _inventoryButtonTexts[i] != null)
                 {
-                    _inventoryButtonTexts[i].text = s.IsEmpty
-                        ? $"<color=#475569>{i + 1}\n—</color>"
-                        : $"{s.item.displayName}\n<color=#F59E0B>x{s.count}</color>";
+                    bool hasIcon = _inventoryIcons != null && i < _inventoryIcons.Length && _inventoryIcons[i] != null;
+                    if (hasIcon)
+                    {
+                        _inventoryButtonTexts[i].text = s.IsEmpty
+                            ? "<color=#475569>—</color>"
+                            : (s.item.hasDurability
+                                ? $"{s.item.displayName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
+                                : $"{s.item.displayName}\n<color=#F59E0B>x{s.count}</color>");
+                    }
+                    else
+                    {
+                        string prefix = i < 8 ? $"<color=#38BDF8>[H{i + 1}]</color> " : $"<color=#64748B>{i + 1}</color> ";
+                        _inventoryButtonTexts[i].text = s.IsEmpty
+                            ? $"{prefix}\n<color=#475569>—</color>"
+                            : (s.item.hasDurability
+                                ? $"{prefix}\n{s.item.displayName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
+                                : $"{prefix}\n{s.item.displayName}\n<color=#F59E0B>x{s.count}</color>");
+                    }
                 }
             }
 

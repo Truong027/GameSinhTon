@@ -120,7 +120,36 @@ namespace EmberIsle.Core
         RegionDiscover = 16,
         CrateOpen = 17,
         WaterSplash = 18,
-        RainAmbient = 19
+        RainAmbient = 19,
+        FootstepSand = 20,
+        FootstepDirt = 21,
+        FootstepGrass = 22,
+        FootstepRock = 23,
+        FootstepWood = 24,
+        FootstepWater = 25,
+        UiPickup = 26,
+        UiPlace = 27,
+        UiSplit = 28,
+        HarvestPop = 29,
+        EquipSwitch = 30,
+        WindAmbient = 31
+    }
+
+    public enum CameraViewMode
+    {
+        FirstPerson = 0,
+        ThirdPersonBack = 1,
+        ThirdPersonFront = 2
+    }
+
+    public enum GroundSurfaceKind
+    {
+        Sand = 0,
+        Dirt = 1,
+        Grass = 2,
+        Rock = 3,
+        Wood = 4,
+        Water = 5
     }
 
     public enum RegionId

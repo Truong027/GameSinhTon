@@ -130,7 +130,7 @@ namespace EmberIsle.Gameplay
                 int yieldCount = Mathf.Max(1, entry.harvestYield);
                 if (collector.TryAddItem(entry.harvestItem, yieldCount))
                 {
-                    _sfx?.PlaySfx(SfxKind.PickupPop, transform.position, 0.7f);
+                    _sfx?.PlaySfx(SfxKind.HarvestPop, transform.position, 0.72f);
                     _itemToastEvent?.Raise(new ItemToastPayload
                     {
                         item = entry.harvestItem,

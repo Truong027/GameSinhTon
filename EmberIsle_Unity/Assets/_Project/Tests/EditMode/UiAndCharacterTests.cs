@@ -34,16 +34,24 @@ namespace EmberIsle.Tests.EditMode
                 survivorName = "   ",
                 bodyPreset = 99,
                 hairStyle = -5,
+                hairColorIndex = 99,
                 skinToneIndex = 42,
-                outfitIndex = -2,
+                eyeColorIndex = -2,
+                facialHairIndex = 20,
+                accessoryIndex = -1,
+                outfitIndex = 99,
                 hasCreatedCharacter = true
             });
 
             Assert.AreEqual("Castaway", sanitized.survivorName);
-            Assert.AreEqual(1, sanitized.bodyPreset);
+            Assert.AreEqual(3, sanitized.bodyPreset);
             Assert.AreEqual(0, sanitized.hairStyle);
-            Assert.AreEqual(4, sanitized.skinToneIndex);
-            Assert.AreEqual(0, sanitized.outfitIndex);
+            Assert.AreEqual(7, sanitized.hairColorIndex);
+            Assert.AreEqual(7, sanitized.skinToneIndex);
+            Assert.AreEqual(0, sanitized.eyeColorIndex);
+            Assert.AreEqual(3, sanitized.facialHairIndex);
+            Assert.AreEqual(0, sanitized.accessoryIndex);
+            Assert.AreEqual(5, sanitized.outfitIndex);
             Assert.IsTrue(sanitized.hasCreatedCharacter);
 
             Object.DestroyImmediate(profile);
@@ -56,10 +64,14 @@ namespace EmberIsle.Tests.EditMode
             {
                 hasCreatedCharacter = true,
                 survivorName = "Kaelen",
-                bodyPreset = 1,
-                hairStyle = 2,
-                skinToneIndex = 3,
-                outfitIndex = 2
+                bodyPreset = 2,
+                hairStyle = 6,
+                hairColorIndex = 4,
+                skinToneIndex = 5,
+                eyeColorIndex = 3,
+                facialHairIndex = 2,
+                accessoryIndex = 1,
+                outfitIndex = 4
             };
 
             string json = JsonUtility.ToJson(src);
@@ -67,10 +79,14 @@ namespace EmberIsle.Tests.EditMode
 
             Assert.IsTrue(dst.hasCreatedCharacter);
             Assert.AreEqual("Kaelen", dst.survivorName);
-            Assert.AreEqual(1, dst.bodyPreset);
-            Assert.AreEqual(2, dst.hairStyle);
-            Assert.AreEqual(3, dst.skinToneIndex);
-            Assert.AreEqual(2, dst.outfitIndex);
+            Assert.AreEqual(2, dst.bodyPreset);
+            Assert.AreEqual(6, dst.hairStyle);
+            Assert.AreEqual(4, dst.hairColorIndex);
+            Assert.AreEqual(5, dst.skinToneIndex);
+            Assert.AreEqual(3, dst.eyeColorIndex);
+            Assert.AreEqual(2, dst.facialHairIndex);
+            Assert.AreEqual(1, dst.accessoryIndex);
+            Assert.AreEqual(4, dst.outfitIndex);
         }
 
         [Test]

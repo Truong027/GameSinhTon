@@ -53,6 +53,23 @@ namespace EmberIsle.UI
 
             foreach (Collider col in _spawnedPreview.GetComponentsInChildren<Collider>()) col.enabled = false;
             foreach (Rigidbody rb in _spawnedPreview.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
+
+            if (item.useVisualTint)
+            {
+                int baseColorId = Shader.PropertyToID("_BaseColor");
+                var mpb = new MaterialPropertyBlock();
+                foreach (Renderer rend in _spawnedPreview.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (rend == null || rend is ParticleSystemRenderer) continue;
+                    int subCount = rend.sharedMaterials != null ? rend.sharedMaterials.Length : 1;
+                    for (int m = 0; m < subCount; m++)
+                    {
+                        rend.GetPropertyBlock(mpb, m);
+                        mpb.SetColor(baseColorId, item.visualTint);
+                        rend.SetPropertyBlock(mpb, m);
+                    }
+                }
+            }
         }
 
         private void Update()

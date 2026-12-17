@@ -20,14 +20,20 @@ namespace EmberIsle.UI
         [SerializeField] private InputField _nameInputField;
         [SerializeField] private Button[] _bodyButtons;
         [SerializeField] private Button[] _hairButtons;
+        [SerializeField] private Button[] _hairColorButtons;
         [SerializeField] private Button[] _skinButtons;
+        [SerializeField] private Button[] _eyeButtons;
+        [SerializeField] private Button[] _facialHairButtons;
+        [SerializeField] private Button[] _accessoryButtons;
         [SerializeField] private Button[] _outfitButtons;
         [SerializeField] private Button _rotateLeftBtn;
         [SerializeField] private Button _rotateRightBtn;
+        [SerializeField] private Button _randomizeBtn;
         [SerializeField] private Button _confirmButton;
         [SerializeField] private CharacterPreviewStageController _previewStage;
 
         private CharacterAppearanceData _draft;
+        private readonly System.Random _rng = new System.Random();
 
         private static readonly Color SelectedBg = new Color(0.96f, 0.58f, 0.14f, 0.90f);
         private static readonly Color IdleBg = new Color(0.11f, 0.16f, 0.24f, 0.90f);
@@ -42,10 +48,15 @@ namespace EmberIsle.UI
             InputField nameInputField,
             Button[] bodyButtons,
             Button[] hairButtons,
+            Button[] hairColorButtons,
             Button[] skinButtons,
+            Button[] eyeButtons,
+            Button[] facialHairButtons,
+            Button[] accessoryButtons,
             Button[] outfitButtons,
             Button rotateLeftBtn,
             Button rotateRightBtn,
+            Button randomizeBtn,
             Button confirmButton,
             CharacterPreviewStageController previewStage)
         {
@@ -58,10 +69,15 @@ namespace EmberIsle.UI
             _nameInputField = nameInputField;
             _bodyButtons = bodyButtons;
             _hairButtons = hairButtons;
+            _hairColorButtons = hairColorButtons;
             _skinButtons = skinButtons;
+            _eyeButtons = eyeButtons;
+            _facialHairButtons = facialHairButtons;
+            _accessoryButtons = accessoryButtons;
             _outfitButtons = outfitButtons;
             _rotateLeftBtn = rotateLeftBtn;
             _rotateRightBtn = rotateRightBtn;
+            _randomizeBtn = randomizeBtn;
             _confirmButton = confirmButton;
             _previewStage = previewStage;
         }
@@ -93,45 +109,29 @@ namespace EmberIsle.UI
                 });
             }
 
-            if (_bodyButtons != null)
-            {
-                for (int i = 0; i < _bodyButtons.Length; i++)
-                {
-                    int idx = i;
-                    _bodyButtons[i]?.onClick.AddListener(() => SelectBody(idx));
-                }
-            }
-
-            if (_hairButtons != null)
-            {
-                for (int i = 0; i < _hairButtons.Length; i++)
-                {
-                    int idx = i;
-                    _hairButtons[i]?.onClick.AddListener(() => SelectHair(idx));
-                }
-            }
-
-            if (_skinButtons != null)
-            {
-                for (int i = 0; i < _skinButtons.Length; i++)
-                {
-                    int idx = i;
-                    _skinButtons[i]?.onClick.AddListener(() => SelectSkin(idx));
-                }
-            }
-
-            if (_outfitButtons != null)
-            {
-                for (int i = 0; i < _outfitButtons.Length; i++)
-                {
-                    int idx = i;
-                    _outfitButtons[i]?.onClick.AddListener(() => SelectOutfit(idx));
-                }
-            }
+            BindArray(_bodyButtons, SelectBody);
+            BindArray(_hairButtons, SelectHair);
+            BindArray(_hairColorButtons, SelectHairColor);
+            BindArray(_skinButtons, SelectSkin);
+            BindArray(_eyeButtons, SelectEyeColor);
+            BindArray(_facialHairButtons, SelectFacialHair);
+            BindArray(_accessoryButtons, SelectAccessory);
+            BindArray(_outfitButtons, SelectOutfit);
 
             _rotateLeftBtn?.onClick.AddListener(() => _previewStage?.RotateBy(-30f));
             _rotateRightBtn?.onClick.AddListener(() => _previewStage?.RotateBy(30f));
+            _randomizeBtn?.onClick.AddListener(RandomizeAppearance);
             _confirmButton?.onClick.AddListener(ConfirmSelection);
+        }
+
+        private static void BindArray(Button[] buttons, System.Action<int> handler)
+        {
+            if (buttons == null) return;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                int idx = i;
+                buttons[i]?.onClick.AddListener(() => handler(idx));
+            }
         }
 
         private void HandleCreatorState(CharacterCreatorState state)
@@ -164,8 +164,21 @@ namespace EmberIsle.UI
 
         public void SelectBody(int idx) { _draft.bodyPreset = idx; RefreshHighlights(); PushLivePreview(); }
         public void SelectHair(int idx) { _draft.hairStyle = idx; RefreshHighlights(); PushLivePreview(); }
+        public void SelectHairColor(int idx) { _draft.hairColorIndex = idx; RefreshHighlights(); PushLivePreview(); }
         public void SelectSkin(int idx) { _draft.skinToneIndex = idx; RefreshHighlights(); PushLivePreview(); }
+        public void SelectEyeColor(int idx) { _draft.eyeColorIndex = idx; RefreshHighlights(); PushLivePreview(); }
+        public void SelectFacialHair(int idx) { _draft.facialHairIndex = idx; RefreshHighlights(); PushLivePreview(); }
+        public void SelectAccessory(int idx) { _draft.accessoryIndex = idx; RefreshHighlights(); PushLivePreview(); }
         public void SelectOutfit(int idx) { _draft.outfitIndex = idx; RefreshHighlights(); PushLivePreview(); }
+
+        public void RandomizeAppearance()
+        {
+            if (_profile == null) return;
+            string nm = _nameInputField != null ? _nameInputField.text : _draft.survivorName;
+            _draft = _profile.CreateRandom(_rng, nm);
+            RefreshHighlights();
+            PushLivePreview();
+        }
 
         public void ConfirmSelection()
         {
@@ -185,27 +198,32 @@ namespace EmberIsle.UI
         {
             HighlightArray(_bodyButtons, _draft.bodyPreset);
             HighlightArray(_hairButtons, _draft.hairStyle);
+            HighlightArray(_facialHairButtons, _draft.facialHairIndex);
+            HighlightArray(_accessoryButtons, _draft.accessoryIndex);
             HighlightArray(_outfitButtons, _draft.outfitIndex);
 
-            if (_skinButtons != null)
+            HighlightSwatches(_skinButtons, _draft.skinToneIndex, i => _profile != null ? _profile.GetSkinColor(i) : Color.white);
+            HighlightSwatches(_hairColorButtons, _draft.hairColorIndex, i => _profile != null ? _profile.GetHairColor(i) : Color.white);
+            HighlightSwatches(_eyeButtons, _draft.eyeColorIndex, i => _profile != null ? _profile.GetEyeColor(i) : Color.white);
+        }
+
+        private static void HighlightSwatches(Button[] btns, int selectedIdx, System.Func<int, Color> colorLookup)
+        {
+            if (btns == null) return;
+            for (int i = 0; i < btns.Length; i++)
             {
-                for (int i = 0; i < _skinButtons.Length; i++)
+                if (btns[i] == null) continue;
+                Color sw = colorLookup(i);
+                Image img = btns[i].GetComponent<Image>();
+                if (img != null) img.color = sw;
+                UiMicroInteraction micro = btns[i].GetComponent<UiMicroInteraction>();
+                if (micro != null) micro.SetBaseColor(sw);
+
+                Outline ol = btns[i].GetComponent<Outline>();
+                if (ol != null)
                 {
-                    if (_skinButtons[i] == null) continue;
-                    if (_profile != null)
-                    {
-                        Color sw = _profile.GetSkinColor(i);
-                        Image img = _skinButtons[i].GetComponent<Image>();
-                        if (img != null) img.color = sw;
-                        UiMicroInteraction micro = _skinButtons[i].GetComponent<UiMicroInteraction>();
-                        if (micro != null) micro.SetBaseColor(sw);
-                    }
-                    Outline ol = _skinButtons[i].GetComponent<Outline>();
-                    if (ol != null)
-                    {
-                        ol.effectColor = i == _draft.skinToneIndex ? new Color(0.96f, 0.62f, 0.14f, 1f) : new Color(1f, 1f, 1f, 0.25f);
-                        ol.effectDistance = i == _draft.skinToneIndex ? new Vector2(3f, -3f) : new Vector2(1f, -1f);
-                    }
+                    ol.effectColor = i == selectedIdx ? new Color(0.96f, 0.62f, 0.14f, 1f) : new Color(1f, 1f, 1f, 0.25f);
+                    ol.effectDistance = i == selectedIdx ? new Vector2(3f, -3f) : new Vector2(1f, -1f);
                 }
             }
         }

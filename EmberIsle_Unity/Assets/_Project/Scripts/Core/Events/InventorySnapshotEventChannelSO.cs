@@ -7,6 +7,7 @@ namespace EmberIsle.Core
     public sealed class InventorySnapshot
     {
         public ItemStack[] slots = Array.Empty<ItemStack>();
+        public ItemStack cursorStack;
         public int selectedHotbarIndex;
         public CraftingStationType nearbyStation;
         public bool freeBuildCost;

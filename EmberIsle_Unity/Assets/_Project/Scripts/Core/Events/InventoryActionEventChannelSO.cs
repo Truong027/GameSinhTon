@@ -7,13 +7,18 @@ namespace EmberIsle.Core
     {
         SelectHotbar = 0,
         UseOrConsume = 1,
-        Drop = 2
+        Drop = 2,
+        LeftClickSlot = 3,
+        RightClickSlot = 4,
+        DragMoveOrMerge = 5,
+        CancelCursor = 6
     }
 
     [Serializable]
     public struct InventorySlotAction
     {
         public int slotIndex;
+        public int targetSlotIndex;
         public SlotActionKind kind;
     }
 

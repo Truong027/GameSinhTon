@@ -79,7 +79,7 @@ namespace EmberIsle.Gameplay
             _activeVoices.Add(new ActiveVoice
             {
                 source = src,
-                releaseAt = Time.unscaledTime + clip.length + 0.05f
+                releaseAt = Time.unscaledTime + (clip.length / Mathf.Max(0.25f, src.pitch)) + 0.05f
             });
         }
     }

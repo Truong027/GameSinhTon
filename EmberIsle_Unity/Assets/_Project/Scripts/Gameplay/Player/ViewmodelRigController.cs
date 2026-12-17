@@ -10,6 +10,8 @@ namespace EmberIsle.Gameplay
         [SerializeField] private Light _torchLight;
         [SerializeField] private GameFeelConfigSO _feelConfig;
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+
         private GameObject _currentVisual;
         private ItemDataSO _currentItem;
         private Vector3 _baseSocketPos;
@@ -74,6 +76,10 @@ namespace EmberIsle.Gameplay
                 _currentVisual = Instantiate(item.viewmodelPrefab, _handSocket, false);
                 _currentVisual.transform.localPosition = Vector3.zero;
                 _currentVisual.transform.localRotation = Quaternion.identity;
+                if (item.useVisualTint)
+                {
+                    ApplyTint(_currentVisual, item.visualTint);
+                }
             }
 
             _equipRaiseTimer = 0.24f;
@@ -95,25 +101,28 @@ namespace EmberIsle.Gameplay
             Quaternion baseRot = _armsRoot != null ? _baseArmsRot : _baseSocketRot;
 
             _swayTime += deltaTime * (2.2f + moveSpeedRatio * 7.5f);
-            float swayAmt = _feelConfig != null ? _feelConfig.viewmodelSwayAmount : 0.025f;
+            float swayAmt = _feelConfig != null ? _feelConfig.viewmodelSwayAmount : 0.024f;
 
             // Breathing idle + stride sway
-            float breathY = Mathf.Sin(Time.time * 2.1f) * 0.005f;
+            float breathY = Mathf.Sin(Time.time * 2.1f) * 0.0045f;
             Vector3 swayOffset = new Vector3(
-                -Mathf.Clamp(lookDelta.x * 0.0018f, -swayAmt, swayAmt) + Mathf.Cos(_swayTime * 0.5f) * 0.012f * moveSpeedRatio,
-                -Mathf.Clamp(lookDelta.y * 0.0018f, -swayAmt, swayAmt) + Mathf.Sin(_swayTime) * 0.016f * moveSpeedRatio + breathY,
+                -Mathf.Clamp(lookDelta.x * 0.0018f, -swayAmt, swayAmt) + Mathf.Cos(_swayTime * 0.5f) * 0.011f * moveSpeedRatio,
+                -Mathf.Clamp(lookDelta.y * 0.0018f, -swayAmt, swayAmt) + Mathf.Sin(_swayTime) * 0.015f * moveSpeedRatio + breathY,
                 0f);
 
-            // Equip raise arc
+            // AnimationCurve Equip Raise Arc
             Vector3 equipOffset = Vector3.zero;
             if (_equipRaiseTimer > 0f)
             {
                 _equipRaiseTimer = Mathf.Max(0f, _equipRaiseTimer - deltaTime);
-                float eq = _equipRaiseTimer / 0.24f;
+                float elapsedFrac = 1f - (_equipRaiseTimer / 0.24f);
+                float eq = _feelConfig != null && _feelConfig.equipRaiseCurve != null
+                    ? _feelConfig.equipRaiseCurve.Evaluate(elapsedFrac)
+                    : (1f - elapsedFrac);
                 equipOffset = new Vector3(0f, -eq * 0.18f, -eq * 0.08f);
             }
 
-            // Expressive 3-Phase Strike Animation: Wind-up (0..0.28) -> Explosive Slash (0.28..0.55) -> Recoil & Recovery (0.55..1.0)
+            // 3-Phase AnimationCurve Strike: Wind-up -> Explosive Slash -> Recovery
             Quaternion swingRot = Quaternion.identity;
             Vector3 swingPos = Vector3.zero;
             if (_swingTimer > 0f)
@@ -123,28 +132,35 @@ namespace EmberIsle.Gameplay
                 if (p < 0.28f)
                 {
                     float w = p / 0.28f;
-                    float easeW = Mathf.Sin(w * Mathf.PI * 0.5f);
+                    float easeW = _feelConfig != null && _feelConfig.swingWindupCurve != null
+                        ? _feelConfig.swingWindupCurve.Evaluate(w)
+                        : Mathf.Sin(w * Mathf.PI * 0.5f);
                     swingRot = Quaternion.Euler(-24f * easeW, 18f * easeW, -14f * easeW);
                     swingPos = new Vector3(0.05f * easeW, 0.06f * easeW, -0.07f * easeW);
                 }
                 else if (p < 0.55f)
                 {
                     float s = (p - 0.28f) / 0.27f;
-                    float snap = Mathf.SmoothStep(0f, 1f, s);
+                    float snap = _feelConfig != null && _feelConfig.swingSlashCurve != null
+                        ? _feelConfig.swingSlashCurve.Evaluate(s)
+                        : Mathf.SmoothStep(0f, 1f, s);
                     swingRot = Quaternion.Euler(Mathf.Lerp(-24f, 64f, snap), Mathf.Lerp(18f, -38f, snap), Mathf.Lerp(-14f, 26f, snap));
                     swingPos = Vector3.Lerp(new Vector3(0.05f, 0.06f, -0.07f), new Vector3(-0.14f, -0.08f, 0.20f), snap);
                 }
                 else
                 {
                     float r = (p - 0.55f) / 0.45f;
-                    float rec = Mathf.SmoothStep(0f, 1f, r);
+                    float rec = _feelConfig != null && _feelConfig.swingRecoveryCurve != null
+                        ? _feelConfig.swingRecoveryCurve.Evaluate(r)
+                        : Mathf.SmoothStep(0f, 1f, r);
                     swingRot = Quaternion.Euler(Mathf.Lerp(64f, 0f, rec), Mathf.Lerp(-38f, 0f, rec), Mathf.Lerp(26f, 0f, rec));
                     swingPos = Vector3.Lerp(new Vector3(-0.14f, -0.08f, 0.20f), Vector3.zero, rec);
                 }
             }
 
-            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos, deltaTime * 18f);
-            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * swingRot, deltaTime * 18f);
+            float damp = 1f - Mathf.Exp(-20f * deltaTime);
+            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos, damp);
+            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * swingRot, damp);
 
             if (_torchLight != null && _torchLight.enabled)
             {
@@ -168,6 +184,23 @@ namespace EmberIsle.Gameplay
                 {
                     if (active && !ps.isPlaying) ps.Play();
                     else if (!active && ps.isPlaying) ps.Stop();
+                }
+            }
+        }
+
+        private static void ApplyTint(GameObject root, Color tint)
+        {
+            var mpb = new MaterialPropertyBlock();
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] == null || rends[i] is ParticleSystemRenderer) continue;
+                int subCount = rends[i].sharedMaterials != null ? rends[i].sharedMaterials.Length : 1;
+                for (int m = 0; m < subCount; m++)
+                {
+                    rends[i].GetPropertyBlock(mpb, m);
+                    mpb.SetColor(BaseColorId, tint);
+                    rends[i].SetPropertyBlock(mpb, m);
                 }
             }
         }

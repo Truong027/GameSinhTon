@@ -10,6 +10,7 @@ namespace EmberIsle.Gameplay
         [SerializeField] private int _count = 1;
         [SerializeField] private float _durability = -1f;
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private Transform _visualChild;
 
         public ItemDataSO ItemData => _itemData;
@@ -19,6 +20,7 @@ namespace EmberIsle.Gameplay
             _itemData = item;
             _count = Mathf.Max(1, count);
             _durability = durability;
+            ApplyVisualTint();
         }
 
         private void Awake()
@@ -26,6 +28,25 @@ namespace EmberIsle.Gameplay
             if (transform.childCount > 0)
             {
                 _visualChild = transform.GetChild(0);
+            }
+            ApplyVisualTint();
+        }
+
+        private void ApplyVisualTint()
+        {
+            if (_itemData == null || !_itemData.useVisualTint) return;
+            var mpb = new MaterialPropertyBlock();
+            Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                if (rends[i] == null || rends[i] is ParticleSystemRenderer) continue;
+                int subCount = rends[i].sharedMaterials != null ? rends[i].sharedMaterials.Length : 1;
+                for (int m = 0; m < subCount; m++)
+                {
+                    rends[i].GetPropertyBlock(mpb, m);
+                    mpb.SetColor(BaseColorId, _itemData.visualTint);
+                    rends[i].SetPropertyBlock(mpb, m);
+                }
             }
         }
 

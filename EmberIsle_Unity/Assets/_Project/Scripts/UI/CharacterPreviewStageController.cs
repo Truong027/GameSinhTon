@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using EmberIsle.Core;
 
@@ -8,29 +9,34 @@ namespace EmberIsle.UI
         [SerializeField] private CharacterProfileSO _profile;
         [SerializeField] private Transform _turntablePivot;
         [SerializeField] private Camera _previewCamera;
-        [SerializeField] private GameObject _maleBodyRoot;
-        [SerializeField] private GameObject _femaleBodyRoot;
+        [SerializeField] private GameObject[] _bodyRoots;
         [SerializeField] private GameObject[] _hairRoots;
+        [SerializeField] private GameObject[] _facialHairRoots;
+        [SerializeField] private GameObject[] _accessoryRoots;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private Renderer[] _bodyRenderers;
-        private Renderer[] _hairRenderers;
+        private readonly List<Renderer> _bodyRenderers = new List<Renderer>(4);
+        private readonly List<Renderer> _hairRenderers = new List<Renderer>(8);
+        private readonly List<Renderer> _facialRenderers = new List<Renderer>(4);
+        private readonly List<Renderer> _accessoryRenderers = new List<Renderer>(4);
         private MaterialPropertyBlock _mpb;
 
         public void Configure(
             CharacterProfileSO profile,
             Transform turntablePivot,
             Camera previewCamera,
-            GameObject maleBodyRoot,
-            GameObject femaleBodyRoot,
-            GameObject[] hairRoots)
+            GameObject[] bodyRoots,
+            GameObject[] hairRoots,
+            GameObject[] facialHairRoots,
+            GameObject[] accessoryRoots)
         {
             _profile = profile;
             _turntablePivot = turntablePivot;
             _previewCamera = previewCamera;
-            _maleBodyRoot = maleBodyRoot;
-            _femaleBodyRoot = femaleBodyRoot;
+            _bodyRoots = bodyRoots;
             _hairRoots = hairRoots;
+            _facialHairRoots = facialHairRoots;
+            _accessoryRoots = accessoryRoots;
             CacheRenderers();
             if (_previewCamera != null) _previewCamera.enabled = false;
         }
@@ -43,18 +49,19 @@ namespace EmberIsle.UI
 
         private void CacheRenderers()
         {
-            _bodyRenderers = new[]
+            CacheGroup(_bodyRoots, _bodyRenderers);
+            CacheGroup(_hairRoots, _hairRenderers);
+            CacheGroup(_facialHairRoots, _facialRenderers);
+            CacheGroup(_accessoryRoots, _accessoryRenderers);
+        }
+
+        private static void CacheGroup(GameObject[] roots, List<Renderer> dest)
+        {
+            dest.Clear();
+            if (roots == null) return;
+            for (int i = 0; i < roots.Length; i++)
             {
-                _maleBodyRoot != null ? _maleBodyRoot.GetComponentInChildren<Renderer>() : null,
-                _femaleBodyRoot != null ? _femaleBodyRoot.GetComponentInChildren<Renderer>() : null
-            };
-            if (_hairRoots != null)
-            {
-                _hairRenderers = new Renderer[_hairRoots.Length];
-                for (int i = 0; i < _hairRoots.Length; i++)
-                {
-                    _hairRenderers[i] = _hairRoots[i] != null ? _hairRoots[i].GetComponentInChildren<Renderer>() : null;
-                }
+                dest.Add(roots[i] != null ? roots[i].GetComponentInChildren<Renderer>(true) : null);
             }
         }
 
@@ -73,59 +80,66 @@ namespace EmberIsle.UI
 
         public void ApplyAppearance(CharacterAppearanceData data)
         {
-            if (_maleBodyRoot != null) _maleBodyRoot.SetActive(data.bodyPreset == 0);
-            if (_femaleBodyRoot != null) _femaleBodyRoot.SetActive(data.bodyPreset != 0);
-
-            if (_hairRoots != null)
-            {
-                for (int i = 0; i < _hairRoots.Length; i++)
-                {
-                    if (_hairRoots[i] != null) _hairRoots[i].SetActive(i == data.hairStyle);
-                }
-            }
-
             if (_profile == null) return;
+            data = _profile.Sanitize(data);
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 
-            Color skin = Color.Lerp(Color.white, _profile.GetSkinColor(data.skinToneIndex), 0.78f);
-            CharacterOutfitPalette outfit = _profile.GetOutfit(data.outfitIndex);
-            Color hairCol = Color.Lerp(Color.white, _profile.GetHairColor(data.hairStyle), 0.85f);
-
-            if (_bodyRenderers != null)
+            if (_turntablePivot != null)
             {
-                for (int r = 0; r < _bodyRenderers.Length; r++)
-                {
-                    Renderer rend = _bodyRenderers[r];
-                    if (rend == null) continue;
-                    Material[] mats = rend.sharedMaterials;
-                    for (int m = 0; m < mats.Length; m++)
-                    {
-                        if (mats[m] == null) continue;
-                        string n = mats[m].name;
-                        Color tint = Color.white;
-                        if (n.Contains("SkinHuman")) tint = skin;
-                        else if (n.Contains("ClothTunic")) tint = Color.Lerp(Color.white, outfit.tunicColor, 0.85f);
-                        else if (n.Contains("ClothTrousers")) tint = Color.Lerp(Color.white, outfit.trousersColor, 0.85f);
-                        else if (n.Contains("LeatherFabric")) tint = Color.Lerp(Color.white, outfit.bootsColor, 0.85f);
-                        else continue;
-
-                        rend.GetPropertyBlock(_mpb, m);
-                        _mpb.SetColor(BaseColorId, tint);
-                        rend.SetPropertyBlock(_mpb, m);
-                    }
-                }
+                _turntablePivot.localScale = _profile.GetBodyScale(data.bodyPreset);
             }
 
-            if (_hairRenderers != null)
+            ToggleArray(_bodyRoots, data.bodyPreset);
+            ToggleArray(_hairRoots, data.hairStyle);
+            ToggleArray(_facialHairRoots, data.facialHairIndex - 1);
+            ToggleArray(_accessoryRoots, data.accessoryIndex - 1);
+
+            Color skin = _profile.GetTintedSkin(data.skinToneIndex);
+            Color tunic = _profile.GetTintedTunic(data.outfitIndex);
+            Color trousers = _profile.GetTintedTrousers(data.outfitIndex);
+            Color leather = _profile.GetTintedLeather(data.outfitIndex);
+            Color hairCol = _profile.GetTintedHair(data.hairColorIndex);
+            Color eyeCol = _profile.GetTintedEye(data.eyeColorIndex);
+
+            ApplyGroupTints(_bodyRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+            ApplyGroupTints(_hairRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+            ApplyGroupTints(_facialRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+            ApplyGroupTints(_accessoryRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+        }
+
+        private void ApplyGroupTints(List<Renderer> renderers, Color skin, Color tunic, Color trousers, Color leather, Color hairCol, Color eyeCol)
+        {
+            for (int r = 0; r < renderers.Count; r++)
             {
-                for (int h = 0; h < _hairRenderers.Length; h++)
+                Renderer rend = renderers[r];
+                if (rend == null) continue;
+                Material[] mats = rend.sharedMaterials;
+                for (int m = 0; m < mats.Length; m++)
                 {
-                    Renderer hr = _hairRenderers[h];
-                    if (hr == null) continue;
-                    hr.GetPropertyBlock(_mpb, 0);
-                    _mpb.SetColor(BaseColorId, hairCol);
-                    hr.SetPropertyBlock(_mpb, 0);
+                    if (mats[m] == null) continue;
+                    string n = mats[m].name;
+                    Color tint;
+                    if (n.Contains("SkinHuman")) tint = skin;
+                    else if (n.Contains("ClothTunic")) tint = tunic;
+                    else if (n.Contains("ClothTrousers")) tint = trousers;
+                    else if (n.Contains("LeatherFabric")) tint = leather;
+                    else if (n.Contains("HairMat")) tint = hairCol;
+                    else if (n.Contains("EyeIris")) tint = eyeCol;
+                    else continue;
+
+                    rend.GetPropertyBlock(_mpb, m);
+                    _mpb.SetColor(BaseColorId, tint);
+                    rend.SetPropertyBlock(_mpb, m);
                 }
+            }
+        }
+
+        private static void ToggleArray(GameObject[] roots, int activeIdx)
+        {
+            if (roots == null) return;
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (roots[i] != null) roots[i].SetActive(i == activeIdx);
             }
         }
     }

@@ -13,6 +13,8 @@ namespace EmberIsle.Core
         public ItemCategory category;
         public ItemMeshShape meshShape;
         public Color accentColor = new Color(0.8f, 0.7f, 0.5f, 1f);
+        public bool useVisualTint;
+        public Color visualTint = Color.white;
 
         [Header("Stack & Durability")]
         [Min(1)]

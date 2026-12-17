@@ -14,6 +14,23 @@ namespace EmberIsle.Editor
         public Sprite roundedCard;
         public Sprite whiteFill;
         public Sprite circleRing;
+        public Sprite circleTrack;
+        public Sprite barTrack;
+        public Sprite barFill;
+        public Sprite barTicks;
+        public Sprite slotFrame;
+        public Sprite slotSelected;
+        public Sprite crosshair;
+        public Sprite compassPointer;
+        public Sprite iconHeart;
+        public Sprite iconStamina;
+        public Sprite iconThirst;
+        public Sprite iconWarmth;
+        public Sprite iconFood;
+        public Sprite iconSun;
+        public Sprite iconMoon;
+        public Sprite iconCompass;
+        public Sprite[] categoryIcons;
     }
 
     public static class EmberIsleUiSceneBuilder
@@ -39,12 +56,14 @@ namespace EmberIsle.Editor
             CharacterProfileEventChannelSO confirmCharEv,
             CharacterCreatorStateEventChannelSO creatorStateEv,
             RenderTexture charPreviewRt,
-            Mesh maleBodyMesh,
-            Material[] maleBodyMats,
-            Mesh femaleBodyMesh,
-            Material[] femaleBodyMats,
+            Mesh[] bodyMeshes,
+            Material[][] bodyMatsPerPreset,
             Mesh[] hairMeshes,
-            Material[] hairMats,
+            Material[][] hairMatsPerStyle,
+            Mesh[] facialHairMeshes,
+            Material[][] facialHairMatsPerStyle,
+            Mesh[] accessoryMeshes,
+            Material[][] accessoryMatsPerStyle,
             UiSpriteSet sprites)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -56,7 +75,11 @@ namespace EmberIsle.Editor
                 : null;
 
             CharacterPreviewStageController charStage = BuildCharacterPreviewStudio(
-                charProfile, charPreviewRt, maleBodyMesh, maleBodyMats, femaleBodyMesh, femaleBodyMats, hairMeshes, hairMats);
+                charProfile, charPreviewRt,
+                bodyMeshes, bodyMatsPerPreset,
+                hairMeshes, hairMatsPerStyle,
+                facialHairMeshes, facialHairMatsPerStyle,
+                accessoryMeshes, accessoryMatsPerStyle);
 
             // 2. EventSystem (New Input System)
             var esGo = new GameObject("EventSystem");
@@ -77,24 +100,35 @@ namespace EmberIsle.Editor
             Color glassSub = new Color(0.075f, 0.110f, 0.165f, 0.90f);
             Color modalBg = new Color(0.035f, 0.055f, 0.086f, 0.95f);
 
-            // Edge Vignette & Crosshair
+            // Edge Vignette & Precision Crosshair
             Image vignette = CreatePanel(canvasGo.transform, "EdgeVignette", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0, 0, 0, 0), null);
             vignette.raycastTarget = false;
-            Image crosshair = CreatePanel(canvasGo.transform, "Crosshair", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f), new Color(1f, 1f, 1f, 0.86f), sprites.circleRing);
+            Image crosshair = CreatePanel(canvasGo.transform, "Crosshair", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 24f), new Color(1f, 1f, 1f, 0.92f), sprites.crosshair != null ? sprites.crosshair : sprites.circleRing);
+            crosshair.preserveAspect = true;
             crosshair.raycastTarget = false;
 
-            // Top-Center Compass Strip + Unified Time/Weather/Shelter Pill
-            Image compassCard = CreateGlassPanel(canvasGo.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -16f), new Vector2(680f, 32f), glassDark, sprites);
+            // Top-Center Compass Strip + Pointer + Time/Weather/Shelter Pill
+            Image compassCard = CreateGlassPanel(canvasGo.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(720f, 36f), glassDark, sprites);
             CanvasGroup compassCg = compassCard.gameObject.AddComponent<CanvasGroup>();
+            Image compassPtr = CreatePanel(compassCard.transform, "Pointer", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(12f, 8f), new Color(1f, 0.78f, 0.28f, 0.95f), sprites.compassPointer);
+            compassPtr.raycastTarget = false;
+            Image compassIcon = CreatePanel(compassCard.transform, "RegionIcon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(16f, 16f), new Color(0.45f, 0.92f, 0.78f), sprites.iconCompass);
+            compassIcon.preserveAspect = true;
+            compassIcon.raycastTarget = false;
+
             Text compassBearing = CreateText(compassCard.transform, "Bearing", "W · · NW · · [N] · · NE · · E", 15, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.48f), font);
             Text regionBadge = CreateText(compassCard.transform, "RegionName", "CASTAWAY COVE · [M] Map", 12, TextAnchor.MiddleLeft, new Color(0.45f, 0.92f, 0.78f), font);
-            regionBadge.rectTransform.offsetMin = new Vector2(14f, 0f);
+            regionBadge.rectTransform.offsetMin = new Vector2(34f, 0f);
             Text nearestPoi = CreateText(compassCard.transform, "NearestPoi", "Whispering Pines 85m N", 12, TextAnchor.MiddleRight, new Color(0.74f, 0.84f, 0.94f), font);
             nearestPoi.rectTransform.offsetMax = new Vector2(-14f, 0f);
 
-            Image timeCard = CreateGlassPanel(canvasGo.transform, "TimeAndStatusCard", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(640f, 32f), glassDark, sprites);
+            Image timeCard = CreateGlassPanel(canvasGo.transform, "TimeAndStatusCard", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(620f, 30f), glassDark, sprites);
             CanvasGroup timeCg = timeCard.gameObject.AddComponent<CanvasGroup>();
-            Text timeAndStatusText = CreateText(timeCard.transform, "TimeAndStatusText", "DAY 1 · 06:45 · DAY · CLEAR · 20°C · EXPOSED", 14, TextAnchor.MiddleCenter, Color.white, font);
+            Image timePhaseIcon = CreatePanel(timeCard.transform, "PhaseIcon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(16f, 16f), new Color(0.98f, 0.76f, 0.26f), sprites.iconSun);
+            timePhaseIcon.preserveAspect = true;
+            timePhaseIcon.raycastTarget = false;
+            Text timeAndStatusText = CreateText(timeCard.transform, "TimeAndStatusText", "DAY 1 · 06:45 · DAY · CLEAR · 20°C · EXPOSED", 13, TextAnchor.MiddleCenter, Color.white, font);
+            timeAndStatusText.rectTransform.offsetMin = new Vector2(32f, 0f);
 
             // Region Discovery Banner
             Image discBanner = CreateGlassPanel(canvasGo.transform, "DiscoveryBanner", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(620f, 82f), modalBg, sprites);
@@ -104,55 +138,97 @@ namespace EmberIsle.Editor
             Text discSub = CreateText(discBanner.transform, "Sub", "Sunlit Southern Landing & Wooden Jetty", 14, TextAnchor.LowerCenter, new Color(0.82f, 0.92f, 0.96f), font);
             discSub.rectTransform.offsetMin = new Vector2(12f, 12f);
 
-            // Bottom-Left Vitals Card (pivot 0,0 -> never clipped!) + 3 Radial360 Food Rings
-            Image vitalsCard = CreateGlassPanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(324f, 214f), glassDark, sprites);
+            // Bottom-Left Vitals Card (pivot 0,0) + Icon Badges + Glossy Bars + Nutrition Medallions
+            Image vitalsCard = CreateGlassPanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(354f, 232f), glassDark, sprites);
             CanvasGroup vitalsCg = vitalsCard.gameObject.AddComponent<CanvasGroup>();
-            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 76f), new Color(0.86f, 0.25f, 0.25f), font, sprites, out Image hpFill, out Text hpText);
-            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 44f), new Color(0.95f, 0.70f, 0.18f), font, sprites, out Image stamFill, out Text stamText);
-            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 12f), new Color(0.22f, 0.68f, 0.95f), font, sprites, out Image thirstFill, out Text thirstText);
-            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -20f), new Color(0.96f, 0.45f, 0.16f), font, sprites, out Image warmthFill, out Text warmthText);
+            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 84f), new Color(0.86f, 0.22f, 0.24f), sprites.iconHeart, font, sprites, out Image hpFill, out Text hpText);
+            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 52f), new Color(0.86f, 0.58f, 0.10f), sprites.iconStamina, font, sprites, out Image stamFill, out Text stamText);
+            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 20f), new Color(0.14f, 0.62f, 0.90f), sprites.iconThirst, font, sprites, out Image thirstFill, out Text thirstText);
+            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -12f), new Color(0.94f, 0.42f, 0.14f), sprites.iconWarmth, font, sprites, out Image warmthFill, out Text warmthText);
+
+            Image divider = CreatePanel(vitalsCard.transform, "VitalsDivider", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -31f), new Vector2(318f, 1f), new Color(0.65f, 0.78f, 0.92f, 0.18f), sprites.whiteFill);
+            divider.raycastTarget = false;
 
             Text[] foodTexts = new Text[3];
             Image[] foodRings = new Image[3];
+            Image[] foodIcons = new Image[3];
             for (int i = 0; i < 3; i++)
             {
-                float x = -96f + i * 96f;
-                Image slotBg = CreateGlassPanel(vitalsCard.transform, $"FoodSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -68f), new Vector2(86f, 56f), glassSub, sprites);
-                Image track = CreatePanel(slotBg.transform, "RingTrack", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 46f), new Color(0.10f, 0.14f, 0.20f, 0.9f), sprites.circleRing);
+                float x = -104f + i * 104f;
+                Image slotBg = CreateSlotPanel(vitalsCard.transform, $"FoodSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -72f), new Vector2(96f, 66f), glassSub, sprites);
+                Image track = CreatePanel(slotBg.transform, "RingTrack", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(36f, 36f), new Color(0.32f, 0.40f, 0.52f, 0.85f), sprites.circleTrack != null ? sprites.circleTrack : sprites.circleRing);
                 track.raycastTarget = false;
-                Image ring = CreatePanel(slotBg.transform, "RingFill", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(46f, 46f), new Color(0.16f, 0.22f, 0.30f, 0.85f), sprites.circleRing);
+                Image ring = CreatePanel(slotBg.transform, "RingFill", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(36f, 36f), new Color(0.20f, 0.83f, 0.60f, 0.95f), sprites.circleRing);
                 ring.type = Image.Type.Filled;
                 ring.fillMethod = Image.FillMethod.Radial360;
                 ring.fillOrigin = (int)Image.Origin360.Top;
                 ring.fillClockwise = true;
                 ring.fillAmount = 0f;
                 ring.raycastTarget = false;
-                Text ft = CreateText(slotBg.transform, "FoodName", "Empty", 11, TextAnchor.MiddleCenter, new Color(0.42f, 0.50f, 0.60f), font);
+
+                Image fIcon = CreatePanel(slotBg.transform, "FoodIcon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(18f, 18f), new Color(0.55f, 0.64f, 0.76f, 0.48f), sprites.iconFood);
+                fIcon.preserveAspect = true;
+                fIcon.raycastTarget = false;
+
+                Text ft = CreateText(slotBg.transform, "FoodName", "Empty", 10, TextAnchor.LowerCenter, new Color(0.68f, 0.76f, 0.86f), font);
+                ft.rectTransform.offsetMin = new Vector2(4f, 3f);
+                ft.rectTransform.offsetMax = new Vector2(-4f, -38f);
                 foodRings[i] = ring;
+                foodIcons[i] = fIcon;
                 foodTexts[i] = ft;
             }
 
             // Bottom-Center 8-Slot Hotbar & Held Item Pill (pivot 0.5, 0)
-            Image heldBadgeBg = CreateGlassPanel(canvasGo.transform, "HeldItemBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 100f), new Vector2(480f, 24f), glassDark, sprites);
-            Text heldItemBadgeText = CreateText(heldBadgeBg.transform, "Text", "UNARMED · [1-8] Select · [Tab] Craft · [B] Build", 11, TextAnchor.MiddleCenter, new Color(0.82f, 0.90f, 0.96f), font);
+            Image heldBadgeBg = CreateGlassPanel(canvasGo.transform, "HeldItemBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(520f, 26f), glassDark, sprites);
+            Text heldItemBadgeText = CreateText(heldBadgeBg.transform, "Text", "UNARMED · [1-8] Select · [Tab] Craft · [B] Build", 11, TextAnchor.MiddleCenter, new Color(0.86f, 0.92f, 0.98f), font);
 
-            Image hotbarRoot = CreateGlassPanel(canvasGo.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 18f), new Vector2(720f, 76f), glassDark, sprites);
+            Image hotbarRoot = CreateGlassPanel(canvasGo.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(748f, 86f), glassDark, sprites);
             Image[] hotbarFrames = new Image[8];
+            Image[] hotbarIcons = new Image[8];
+            Image[] hotbarSelOverlays = new Image[8];
             Text[] hotbarLabels = new Text[8];
             Image[] hotbarDurBars = new Image[8];
             for (int i = 0; i < 8; i++)
             {
-                float x = -301f + i * 86f;
-                Image frame = CreateGlassPanel(hotbarRoot.transform, $"Slot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(78f, 64f), glassSub, sprites);
-                Text lbl = CreateText(frame.transform, "Label", $"{i + 1}\n—", 11, TextAnchor.MiddleCenter, Color.white, font);
-                Image dur = CreatePanel(frame.transform, "Durability", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(66f, 4f), new Color(0.20f, 0.83f, 0.60f), sprites.whiteFill);
+                float x = -311.5f + i * 89f;
+                Image frame = CreateSlotPanel(hotbarRoot.transform, $"Slot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(82f, 70f), glassSub, sprites);
+
+                Text numKey = CreateText(frame.transform, "KeyNum", $"{i + 1}", 10, TextAnchor.UpperLeft, new Color(0.68f, 0.78f, 0.88f, 0.92f), font);
+                numKey.rectTransform.offsetMin = new Vector2(6f, 44f);
+                numKey.rectTransform.offsetMax = new Vector2(-50f, -4f);
+
+                Image hIcon = CreatePanel(frame.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(28f, 28f), Color.white, sprites.whiteFill);
+                hIcon.preserveAspect = true;
+                hIcon.raycastTarget = false;
+                hIcon.enabled = false;
+
+                Text lbl = CreateText(frame.transform, "Label", "", 10, TextAnchor.LowerCenter, Color.white, font);
+                lbl.rectTransform.offsetMin = new Vector2(3f, 8f);
+                lbl.rectTransform.offsetMax = new Vector2(-3f, -38f);
+
+                Image dur = CreatePanel(frame.transform, "Durability", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(66f, 4f), new Color(0.20f, 0.83f, 0.60f), sprites.barFill != null ? sprites.barFill : sprites.whiteFill);
                 dur.type = Image.Type.Filled;
                 dur.fillMethod = Image.FillMethod.Horizontal;
+                dur.raycastTarget = false;
                 dur.enabled = false;
+
+                Image selOv = CreatePanel(frame.transform, "SelectGlow", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.98f, 0.68f, 0.16f, 1f), sprites.slotSelected);
+                if (sprites.slotSelected != null) selOv.type = Image.Type.Sliced;
+                selOv.raycastTarget = false;
+                selOv.enabled = (i == 0);
+
                 hotbarFrames[i] = frame;
+                hotbarIcons[i] = hIcon;
+                hotbarSelOverlays[i] = selOv;
                 hotbarLabels[i] = lbl;
                 hotbarDurBars[i] = dur;
             }
+
+            // Bottom-Right Quick Controls Pill
+            Image legendCard = CreateGlassPanel(canvasGo.transform, "ControlsLegend", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 24f), new Vector2(288f, 48f), glassDark, sprites);
+            legendCard.raycastTarget = false;
+            CanvasGroup legendCg = legendCard.gameObject.AddComponent<CanvasGroup>();
+            Text legendTxt = CreateText(legendCard.transform, "LegendText", "[Tab] Craft · [B] Build · [F5] Camera\n[M] Map · [F6] Save · [F9] Load", 11, TextAnchor.MiddleCenter, new Color(0.76f, 0.86f, 0.94f), font);
 
             // Center-Bottom Interaction Prompt & Legacy Toast
             Image promptCard = CreateGlassPanel(canvasGo.transform, "InteractPrompt", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(440f, 64f), glassDark, sprites);
@@ -175,7 +251,9 @@ namespace EmberIsle.Editor
                 timeAndStatusText, foodTexts, foodRings,
                 promptCard.gameObject, promptKey, promptLabel, promptSub,
                 toastCard.gameObject, toastText,
-                hotbarFrames, hotbarLabels, hotbarDurBars, heldItemBadgeText);
+                hotbarFrames, hotbarLabels, hotbarDurBars, heldItemBadgeText, invActEv,
+                timePhaseIcon, sprites.iconSun, sprites.iconMoon,
+                foodIcons, hotbarIcons, hotbarSelOverlays, sprites.categoryIcons);
 
             // 4. Redesigned 3-Column Crafting + Spacious Inventory Panel (Tab)
             Image invPanelImg = CreateGlassPanel(canvasGo.transform, "InventoryCraftingPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280f, 720f), modalBg, sprites);
@@ -251,9 +329,11 @@ namespace EmberIsle.Editor
                 Button btn = rowBg.gameObject.AddComponent<Button>();
                 rowBg.gameObject.AddComponent<UiMicroInteraction>();
 
-                Image sw = CreatePanel(rowBg.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(16f, 0f), new Vector2(16f, 24f), Color.white, sprites.roundedCard);
+                Image sw = CreatePanel(rowBg.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(22f, 22f), Color.white, sprites.whiteFill);
+                sw.preserveAspect = true;
+                sw.raycastTarget = false;
                 Text rName = CreateText(rowBg.transform, "Name", "Recipe", 13, TextAnchor.MiddleLeft, Color.white, font);
-                rName.rectTransform.offsetMin = new Vector2(34f, 2f);
+                rName.rectTransform.offsetMin = new Vector2(38f, 2f);
                 rName.rectTransform.offsetMax = new Vector2(-34f, -2f);
                 Text rMark = CreateText(rowBg.transform, "Status", "✓", 15, TextAnchor.MiddleRight, Color.white, font);
                 rMark.rectTransform.offsetMax = new Vector2(-10f, 0f);
@@ -312,9 +392,11 @@ namespace EmberIsle.Editor
             {
                 float iy = -24f - k * 46f;
                 Image iRow = CreateGlassPanel(rightCol.transform, $"IngRow_{k}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, iy), new Vector2(384f, 40f), glassSub, sprites);
-                Image iSw = CreatePanel(iRow.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(14f, 22f), Color.white, sprites.roundedCard);
+                Image iSw = CreatePanel(iRow.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(20f, 20f), Color.white, sprites.whiteFill);
+                iSw.preserveAspect = true;
+                iSw.raycastTarget = false;
                 Text iNm = CreateText(iRow.transform, "Name", "Wood Log", 14, TextAnchor.MiddleLeft, Color.white, font);
-                iNm.rectTransform.offsetMin = new Vector2(36f, 0f);
+                iNm.rectTransform.offsetMin = new Vector2(40f, 0f);
                 iNm.rectTransform.offsetMax = new Vector2(-110f, 0f);
                 Text iCnt = CreateText(iRow.transform, "Count", "[4 / 2]", 14, TextAnchor.MiddleRight, new Color(0.20f, 0.83f, 0.60f), font);
                 iCnt.rectTransform.offsetMax = new Vector2(-14f, 0f);
@@ -340,16 +422,52 @@ namespace EmberIsle.Editor
             invRootRt.offsetMax = new Vector2(-22f, -76f);
 
             Image invGridCard = CreateGlassPanel(invRootGo.transform, "InventoryGridCard", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(780f, 616f), glassDark, sprites);
+            Text invHintBar = CreateText(invGridCard.transform, "DragHint", "Kéo thả hoặc LMB để hoán đổi/gộp · RMB chia đôi/thả 1 · Hàng [H1-H8] là Hotbar", 12, TextAnchor.UpperCenter, new Color(0.62f, 0.82f, 0.96f), font);
+            invHintBar.rectTransform.offsetMin = new Vector2(12f, 566f);
+            invHintBar.rectTransform.offsetMax = new Vector2(-12f, -12f);
+
             Button[] invBtns = new Button[24];
             Text[] invTxts = new Text[24];
+            Image[] invSwatches = new Image[24];
+            Image[] invIcons = new Image[24];
             for (int i = 0; i < 24; i++)
             {
                 int col = i % 6;
                 int row = i / 6;
                 float ix = -305f + col * 122f;
-                float iy = 180f - row * 122f;
-                invBtns[i] = CreateButton(invGridCard.transform, $"InvSlot_{i}", new Vector2(ix, iy), new Vector2(112f, 110f), glassSub, font, $"{i + 1}\n—", 12, sprites, out invTxts[i]);
+                float iy = 172f - row * 120f;
+                Image slotImg = CreateSlotPanel(invGridCard.transform, $"InvSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(ix, iy), new Vector2(112f, 108f), glassSub, sprites);
+                invBtns[i] = slotImg.gameObject.AddComponent<Button>();
+                slotImg.gameObject.AddComponent<UiMicroInteraction>();
+
+                Image sw = CreatePanel(slotImg.transform, "Swatch", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(92f, 4f), Color.white, sprites.barFill != null ? sprites.barFill : sprites.whiteFill);
+                sw.raycastTarget = false;
+                sw.enabled = false;
+                invSwatches[i] = sw;
+
+                Image icon = CreatePanel(slotImg.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(30f, 30f), Color.white, sprites.whiteFill);
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                icon.enabled = false;
+                invIcons[i] = icon;
+
+                invTxts[i] = CreateText(slotImg.transform, "Text", "—", 11, TextAnchor.LowerCenter, Color.white, font);
+                invTxts[i].rectTransform.offsetMin = new Vector2(4f, 5f);
+                invTxts[i].rectTransform.offsetMax = new Vector2(-4f, -46f);
+
+                Text cornerNum = CreateText(slotImg.transform, "SlotNum", i < 8 ? $"H{i + 1}" : $"{i + 1}", 10, TextAnchor.UpperLeft, i < 8 ? new Color(0.22f, 0.74f, 0.97f) : new Color(0.55f, 0.64f, 0.76f), font);
+                cornerNum.rectTransform.offsetMin = new Vector2(6f, 74f);
+                cornerNum.rectTransform.offsetMax = new Vector2(-60f, -8f);
             }
+
+            Image dragGhostRoot = CreateGlassPanel(canvasGo.transform, "DragCursorGhost", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), Vector2.zero, new Vector2(184f, 46f), modalBg, sprites);
+            dragGhostRoot.raycastTarget = false;
+            Image dragGhostSwatch = CreatePanel(dragGhostRoot.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(24f, 24f), Color.white, sprites.whiteFill);
+            dragGhostSwatch.preserveAspect = true;
+            dragGhostSwatch.raycastTarget = false;
+            Text dragGhostLabel = CreateText(dragGhostRoot.transform, "Label", "Item x1", 12, TextAnchor.MiddleLeft, Color.white, font);
+            dragGhostLabel.rectTransform.offsetMin = new Vector2(36f, 2f);
+            dragGhostRoot.gameObject.SetActive(false);
 
             Image invDetailCard = CreateGlassPanel(invRootGo.transform, "InventoryDetailCard", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(430f, 616f), glassDark, sprites);
             var invRawGo = new GameObject("InvPreview3D");
@@ -379,10 +497,12 @@ namespace EmberIsle.Editor
                 detTitle, detCat, detDesc, detStats,
                 ingRows, ingSwatches, ingNames, ingCounts,
                 craftBarFill, craftBtn, craftBtnTxt,
-                invBtns, invTxts, invDetTitle, invDetDesc, invUseBtn, invDropBtn);
+                invBtns, invTxts, invDetTitle, invDetDesc, invUseBtn, invDropBtn,
+                invSwatches, dragGhostRoot.gameObject, dragGhostSwatch, dragGhostLabel, null, contentRt,
+                invIcons, sprites.categoryIcons);
 
-            // 5. Build Mode Bar (B) — Positioned completely clear of VitalsPanel + Rich [Have/Need]
-            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 130f), new Vector2(1160f, 114f), glassDark, sprites);
+            // 5. Build Mode Bar (B) — Clear above HeldItemBadge & VitalsPanel
+            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 144f), new Vector2(1160f, 114f), glassDark, sprites);
             Button[] pieceBtns = new Button[13];
             Text[] pieceTxts = new Text[13];
             for (int i = 0; i < 13; i++)
@@ -434,7 +554,7 @@ namespace EmberIsle.Editor
             Text controlsHelp = CreateText(
                 modeRoot.transform,
                 "ControlsGuide",
-                "WASD Move/Swim | Shift Sprint | Space Jump/Swim Up | LMB Chop/Attack/Fish/Build | E Interact/Cook/Water/Blueprint\nF Quick-Eat | Q Drop 3D Item | 1-8 Hotbar | Tab Crafting & Inventory | B Build | R Rotate | M Map | F5/F9 Save/Load | Esc Menu",
+                "WASD Move/Swim | Shift Sprint | Space Jump | LMB Action | E Interact | F5 Camera (1P/3P)\nF Quick-Eat | Q Drop | 1-8 Hotbar | Tab Craft & Drag-Drop | B Build | R Rotate | M Map | F6/F9 Save/Load | Esc Menu",
                 12,
                 TextAnchor.MiddleCenter,
                 new Color(0.84f, 0.88f, 0.94f),
@@ -443,7 +563,7 @@ namespace EmberIsle.Editor
             controlsHelp.rectTransform.offsetMax = new Vector2(-24f, -380f);
 
             Button resumeBtn = CreateButton(modeRoot.transform, "ResumeBtn", new Vector2(0f, -225f), new Vector2(280f, 52f), new Color(0.86f, 0.50f, 0.12f, 0.96f), font, "START / CREATE SURVIVOR", 16, sprites, out _);
-            Button saveBtn = CreateButton(modeRoot.transform, "SaveBtn", new Vector2(-300f, -225f), new Vector2(210f, 46f), glassSub, font, "SAVE GAME (F5)", 14, sprites, out _);
+            Button saveBtn = CreateButton(modeRoot.transform, "SaveBtn", new Vector2(-300f, -225f), new Vector2(210f, 46f), glassSub, font, "SAVE GAME (F6)", 14, sprites, out _);
             Button loadBtn = CreateButton(modeRoot.transform, "LoadBtn", new Vector2( 300f, -225f), new Vector2(210f, 46f), glassSub, font, "LOAD GAME (F9)", 14, sprites, out _);
 
             GameModeMenuPanel modePanel = canvasGo.AddComponent<GameModeMenuPanel>();
@@ -484,98 +604,158 @@ namespace EmberIsle.Editor
                 discBanner.gameObject, discTitle, discSub, discCg,
                 mapRoot.gameObject, mapRawImg, playerArrow.rectTransform, mapStats, pinRts, pinTexts);
 
-            // 9. Character Creation & Customization Panel (Once per run + dedicated test trigger)
-            Image charRoot = CreateGlassPanel(canvasGo.transform, "CharacterCreationPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1180f, 680f), modalBg, sprites);
+            // 9. Rich 3D PBR Character Creation & Customization Panel
+            Image charRoot = CreateGlassPanel(canvasGo.transform, "CharacterCreationPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 736f), modalBg, sprites);
             Text charTitle = CreateText(charRoot.transform, "Title", "CREATE YOUR SURVIVOR", 26, TextAnchor.UpperLeft, new Color(0.96f, 0.68f, 0.24f), font);
-            charTitle.rectTransform.offsetMin = new Vector2(28f, 615f);
+            charTitle.rectTransform.offsetMin = new Vector2(28f, 670f);
             charTitle.rectTransform.offsetMax = new Vector2(-280f, -18f);
 
             Text charModeSub = CreateText(charRoot.transform, "ModeSub", "MODE: SURVIVAL", 15, TextAnchor.UpperRight, new Color(0.45f, 0.92f, 0.78f), font);
-            charModeSub.rectTransform.offsetMin = new Vector2(700f, 615f);
-            charModeSub.rectTransform.offsetMax = new Vector2(-28f, -24f);
+            charModeSub.rectTransform.offsetMin = new Vector2(700f, 670f);
+            charModeSub.rectTransform.offsetMax = new Vector2(-28f, -22f);
 
-            Image charLeft = CreateGlassPanel(charRoot.transform, "CharPreviewCard", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, -22f), new Vector2(460f, 570f), glassDark, sprites);
+            Image charLeft = CreateGlassPanel(charRoot.transform, "CharPreviewCard", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, -22f), new Vector2(440f, 628f), glassDark, sprites);
             var charRawGo = new GameObject("CharPreviewRaw");
             charRawGo.transform.SetParent(charLeft.transform, false);
             RectTransform charRawRt = charRawGo.AddComponent<RectTransform>();
-            charRawRt.anchoredPosition = new Vector2(0f, 34f);
-            charRawRt.sizeDelta = new Vector2(360f, 460f);
+            charRawRt.anchoredPosition = new Vector2(0f, 32f);
+            charRawRt.sizeDelta = new Vector2(360f, 500f);
             charRawGo.AddComponent<RawImage>().texture = charPreviewRt;
             charRawGo.AddComponent<CharacterTurntableDrag>().Configure(charStage);
 
-            Button rotLeftBtn = CreateButton(charLeft.transform, "RotateLeft", new Vector2(-115f, -238f), new Vector2(150f, 36f), glassSub, font, "◀  XOAY", 13, sprites, out _);
-            Button rotRightBtn = CreateButton(charLeft.transform, "RotateRight", new Vector2( 115f, -238f), new Vector2(150f, 36f), glassSub, font, "XOAY  ▶", 13, sprites, out _);
+            Button rotLeftBtn = CreateButton(charLeft.transform, "RotateLeft", new Vector2(-142f, -268f), new Vector2(118f, 36f), glassSub, font, "◀ XOAY", 12, sprites, out _);
+            Button randCharBtn = CreateButton(charLeft.transform, "RandomizeBtn", new Vector2(0f, -268f), new Vector2(142f, 36f), new Color(0.16f, 0.44f, 0.56f, 0.94f), font, "NGẪU NHIÊN", 12, sprites, out _);
+            Button rotRightBtn = CreateButton(charLeft.transform, "RotateRight", new Vector2(142f, -268f), new Vector2(118f, 36f), glassSub, font, "XOAY ▶", 12, sprites, out _);
 
-            Image charRight = CreateGlassPanel(charRoot.transform, "CharControlsCard", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, -22f), new Vector2(640f, 570f), glassDark, sprites);
+            Image charRight = CreateGlassPanel(charRoot.transform, "CharControlsCard", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, -22f), new Vector2(730f, 628f), glassDark, sprites);
 
-            // Name InputField
-            Text nameLbl = CreateText(charRight.transform, "NameLbl", "TÊN NHÂN VẬT", 12, TextAnchor.UpperLeft, new Color(0.64f, 0.74f, 0.84f), font);
-            nameLbl.rectTransform.offsetMin = new Vector2(24f, 520f);
-            nameLbl.rectTransform.offsetMax = new Vector2(-24f, -18f);
-            Image inputBg = CreateGlassPanel(charRight.transform, "NameInputBg", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -44f), new Vector2(592f, 40f), glassSub, sprites);
+            Text MakeCharLabel(string objName, string caption, Vector2 pos, Vector2 size)
+            {
+                var lGo = new GameObject(objName);
+                lGo.transform.SetParent(charRight.transform, false);
+                RectTransform lrt = lGo.AddComponent<RectTransform>();
+                lrt.anchoredPosition = pos;
+                lrt.sizeDelta = size;
+                Text lt = lGo.AddComponent<Text>();
+                lt.font = font;
+                lt.text = caption;
+                lt.fontSize = 11;
+                lt.alignment = TextAnchor.MiddleLeft;
+                lt.color = new Color(0.64f, 0.76f, 0.88f);
+                lt.raycastTarget = false;
+                return lt;
+            }
+
+            // 1. Name
+            MakeCharLabel("NameLbl", "TÊN NHÂN VẬT", new Vector2(0f, 286f), new Vector2(682f, 16f));
+            Image inputBg = CreateGlassPanel(charRight.transform, "NameInputBg", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 260f), new Vector2(682f, 34f), glassSub, sprites);
             InputField nameInput = inputBg.gameObject.AddComponent<InputField>();
-            Text nameTxt = CreateText(inputBg.transform, "Text", "Castaway", 16, TextAnchor.MiddleLeft, Color.white, font);
-            nameTxt.rectTransform.offsetMin = new Vector2(14f, 0f);
+            Text nameTxt = CreateText(inputBg.transform, "Text", "Castaway", 15, TextAnchor.MiddleLeft, Color.white, font);
+            nameTxt.rectTransform.offsetMin = new Vector2(12f, 0f);
             nameInput.textComponent = nameTxt;
             nameInput.characterLimit = 20;
 
-            // Body Preset (2)
-            Text bodyLbl = CreateText(charRight.transform, "BodyLbl", "VÓC DÁNG / KHUÔN MẶT", 12, TextAnchor.UpperLeft, new Color(0.64f, 0.74f, 0.84f), font);
-            bodyLbl.rectTransform.offsetMin = new Vector2(24f, 444f);
-            bodyLbl.rectTransform.offsetMax = new Vector2(-24f, -98f);
-            Button[] bodyBtns = new Button[2];
-            bodyBtns[0] = CreateButton(charRight.transform, "Body_0", new Vector2(-148f, 140f), new Vector2(288f, 40f), glassSub, font, "Nam · Rắn rỏi", 14, sprites, out _);
-            bodyBtns[1] = CreateButton(charRight.transform, "Body_1", new Vector2( 148f, 140f), new Vector2(288f, 40f), glassSub, font, "Nữ · Linh hoạt", 14, sprites, out _);
-
-            // Hair Style (4)
-            Text hairLbl = CreateText(charRight.transform, "HairLbl", "KIỂU TÓC (4)", 12, TextAnchor.UpperLeft, new Color(0.64f, 0.74f, 0.84f), font);
-            hairLbl.rectTransform.offsetMin = new Vector2(24f, 366f);
-            hairLbl.rectTransform.offsetMax = new Vector2(-24f, -176f);
-            string[] hairTitles = { "Ngắn", "Búi sau", "Xoăn rối", "Cạo gọn" };
-            Button[] hairBtns = new Button[4];
-            for (int h = 0; h < 4; h++)
+            // 2. Body Preset (4)
+            MakeCharLabel("BodyLbl", "VÓC DÁNG & TỈ LỆ TAY (4)", new Vector2(0f, 228f), new Vector2(682f, 16f));
+            string[] bodyTitles = charProfile != null && charProfile.bodyNames != null && charProfile.bodyNames.Length >= 4
+                ? charProfile.bodyNames
+                : new[] { "Nam · Rắn rỏi", "Nam · Vạm vỡ", "Nữ · Linh hoạt", "Nữ · Mạnh mẽ" };
+            Button[] bodyBtns = new Button[4];
+            for (int b = 0; b < 4; b++)
             {
-                hairBtns[h] = CreateButton(charRight.transform, $"Hair_{h}", new Vector2(-222f + h * 148f, 62f), new Vector2(140f, 38f), glassSub, font, hairTitles[h], 13, sprites, out _);
+                float bx = -255f + b * 170f;
+                bodyBtns[b] = CreateButton(charRight.transform, $"Body_{b}", new Vector2(bx, 202f), new Vector2(162f, 32f), glassSub, font, bodyTitles[b], 12, sprites, out _);
             }
 
-            // Skin Tone Swatches (5)
-            Text skinLbl = CreateText(charRight.transform, "SkinLbl", "MÀU DA (ĐỒNG BỘ TAY GÓC NHÌN 1)", 12, TextAnchor.UpperLeft, new Color(0.64f, 0.74f, 0.84f), font);
-            skinLbl.rectTransform.offsetMin = new Vector2(24f, 288f);
-            skinLbl.rectTransform.offsetMax = new Vector2(-24f, -254f);
-            Button[] skinBtns = new Button[5];
-            for (int s = 0; s < 5; s++)
+            // 3. Hair Style (8 in 2x4 grid)
+            MakeCharLabel("HairLbl", "KIỂU TÓC (8)", new Vector2(0f, 170f), new Vector2(682f, 16f));
+            string[] hairTitles = charProfile != null && charProfile.hairNames != null && charProfile.hairNames.Length >= 8
+                ? charProfile.hairNames
+                : new[] { "Tóc ngắn", "Búi sau", "Xoăn rối", "Cạo gọn", "Dài thẳng", "Đuôi ngựa", "Mohawk", "Mái rẽ" };
+            Button[] hairBtns = new Button[8];
+            for (int h = 0; h < 8; h++)
+            {
+                int col = h % 4;
+                int row = h / 4;
+                float hx = -255f + col * 170f;
+                float hy = 144f - row * 36f;
+                hairBtns[h] = CreateButton(charRight.transform, $"Hair_{h}", new Vector2(hx, hy), new Vector2(162f, 30f), glassSub, font, hairTitles[h], 12, sprites, out _);
+            }
+
+            // 4. Skin Tones (8)
+            MakeCharLabel("SkinLbl", "MÀU DA ĐỒNG BỘ TAY GÓC NHÌN 1 & 3 (8)", new Vector2(0f, 76f), new Vector2(682f, 16f));
+            Button[] skinBtns = new Button[8];
+            for (int s = 0; s < 8; s++)
             {
                 Color swCol = charProfile != null ? charProfile.GetSkinColor(s) : Color.white;
-                skinBtns[s] = CreateButton(charRight.transform, $"Skin_{s}", new Vector2(-232f + s * 116f, -16f), new Vector2(104f, 40f), swCol, font, "", 12, sprites, out _);
+                skinBtns[s] = CreateButton(charRight.transform, $"Skin_{s}", new Vector2(-298f + s * 85f, 52f), new Vector2(76f, 28f), swCol, font, "", 11, sprites, out _);
             }
 
-            // Outfit (3)
-            Text outfitLbl = CreateText(charRight.transform, "OutfitLbl", "TRANG PHỤC SINH TỒN", 12, TextAnchor.UpperLeft, new Color(0.64f, 0.74f, 0.84f), font);
-            outfitLbl.rectTransform.offsetMin = new Vector2(24f, 210f);
-            outfitLbl.rectTransform.offsetMax = new Vector2(-24f, -332f);
-            string[] outfitTitles = { "Castaway Linen", "Pine Ranger", "Caldera Coat" };
-            Button[] outfitBtns = new Button[3];
-            for (int o = 0; o < 3; o++)
+            // 5. Hair Color (8) + Eye Color (5)
+            MakeCharLabel("HairColLbl", "MÀU TÓC (8)", new Vector2(-174f, 22f), new Vector2(334f, 16f));
+            Button[] hairColBtns = new Button[8];
+            for (int hc = 0; hc < 8; hc++)
             {
-                outfitBtns[o] = CreateButton(charRight.transform, $"Outfit_{o}", new Vector2(-196f + o * 196f, -94f), new Vector2(188f, 42f), glassSub, font, outfitTitles[o], 13, sprites, out _);
+                Color hcCol = charProfile != null ? charProfile.GetHairColor(hc) : Color.black;
+                hairColBtns[hc] = CreateButton(charRight.transform, $"HairCol_{hc}", new Vector2(-315f + hc * 42f, 0f), new Vector2(36f, 26f), hcCol, font, "", 10, sprites, out _);
             }
 
-            Text onceNote = CreateText(charRight.transform, "OnceNote", "* Tạo 1 lần duy nhất cho lượt chơi này (mở lại qua vật phẩm ở bản mở rộng sau).", 12, TextAnchor.MiddleCenter, new Color(0.58f, 0.68f, 0.78f), font);
-            onceNote.rectTransform.anchoredPosition = new Vector2(0f, -158f);
-            onceNote.rectTransform.sizeDelta = new Vector2(580f, 34f);
+            MakeCharLabel("EyeColLbl", "MÀU MẮT (5)", new Vector2(180f, 22f), new Vector2(320f, 16f));
+            Button[] eyeBtns = new Button[5];
+            for (int ec = 0; ec < 5; ec++)
+            {
+                Color eCol = charProfile != null ? charProfile.GetEyeColor(ec) : Color.blue;
+                eyeBtns[ec] = CreateButton(charRight.transform, $"EyeCol_{ec}", new Vector2(72f + ec * 56f, 0f), new Vector2(48f, 26f), eCol, font, "", 10, sprites, out _);
+            }
 
-            Button confirmCharBtn = CreateButton(charRight.transform, "ConfirmSurvivorBtn", new Vector2(0f, -222f), new Vector2(592f, 54f), new Color(0.86f, 0.50f, 0.12f, 0.98f), font, "BẮT ĐẦU SINH TỒN  ▶", 18, sprites, out _);
+            // 6. Facial Hair (4) + Accessory (4)
+            MakeCharLabel("FacialLbl", "RÂU MẶT (4)", new Vector2(-174f, -28f), new Vector2(334f, 16f));
+            string[] facialTitles = charProfile != null && charProfile.facialHairNames != null && charProfile.facialHairNames.Length >= 4
+                ? charProfile.facialHairNames
+                : new[] { "Không", "Râu lún phún", "Râu quai nón", "Râu dê" };
+            Button[] facialBtns = new Button[4];
+            for (int f = 0; f < 4; f++)
+            {
+                facialBtns[f] = CreateButton(charRight.transform, $"Facial_{f}", new Vector2(-292f + f * 83f, -54f), new Vector2(77f, 28f), glassSub, font, facialTitles[f], 10, sprites, out _);
+            }
+
+            MakeCharLabel("AccLbl", "PHỤ KIỆN (4)", new Vector2(174f, -28f), new Vector2(334f, 16f));
+            string[] accTitles = charProfile != null && charProfile.accessoryNames != null && charProfile.accessoryNames.Length >= 4
+                ? charProfile.accessoryNames
+                : new[] { "Không", "Khăn trán", "Mũ thám hiểm", "Khăn choàng" };
+            Button[] accBtns = new Button[4];
+            for (int a = 0; a < 4; a++)
+            {
+                accBtns[a] = CreateButton(charRight.transform, $"Acc_{a}", new Vector2(56f + a * 83f, -54f), new Vector2(77f, 28f), glassSub, font, accTitles[a], 10, sprites, out _);
+            }
+
+            // 7. Outfits (6 in 2x3 grid)
+            MakeCharLabel("OutfitLbl", "TRANG PHỤC SINH TỒN (6)", new Vector2(0f, -86f), new Vector2(682f, 16f));
+            Button[] outfitBtns = new Button[6];
+            for (int o = 0; o < 6; o++)
+            {
+                int col = o % 3;
+                int row = o / 3;
+                float ox = -226f + col * 226f;
+                float oy = -114f - row * 36f;
+                string oName = charProfile != null ? charProfile.GetOutfit(o).outfitName : $"Outfit {o + 1}";
+                outfitBtns[o] = CreateButton(charRight.transform, $"Outfit_{o}", new Vector2(ox, oy), new Vector2(216f, 30f), glassSub, font, oName, 12, sprites, out _);
+            }
+
+            MakeCharLabel("OnceNote", "* Đồng bộ 100% tay góc nhìn 1 & mô hình góc nhìn 3 [F5] · [F6/F9] Lưu/Tải", new Vector2(0f, -194f), new Vector2(682f, 20f));
+
+            Button confirmCharBtn = CreateButton(charRight.transform, "ConfirmSurvivorBtn", new Vector2(0f, -250f), new Vector2(682f, 52f), new Color(0.86f, 0.50f, 0.12f, 0.98f), font, "BẮT ĐẦU SINH TỒN  ▶", 18, sprites, out _);
 
             CharacterCreationPanel charPanel = canvasGo.AddComponent<CharacterCreationPanel>();
             charPanel.Configure(
                 creatorStateEv, charProfileEv, confirmCharEv, charProfile,
                 charRoot.gameObject, charModeSub, nameInput,
-                bodyBtns, hairBtns, skinBtns, outfitBtns,
-                rotLeftBtn, rotRightBtn, confirmCharBtn, charStage);
+                bodyBtns, hairBtns, hairColBtns, skinBtns, eyeBtns, facialBtns, accBtns, outfitBtns,
+                rotLeftBtn, rotRightBtn, randCharBtn, confirmCharBtn, charStage);
 
             // 10. Contextual Glassmorphic HUD Controller
             ContextualHudController ctxHud = canvasGo.AddComponent<ContextualHudController>();
-            ctxHud.Configure(vitalsEv, timeEv, promptEv, new[] { vitalsCg, timeCg, compassCg });
+            ctxHud.Configure(vitalsEv, timeEv, promptEv, new[] { vitalsCg, timeCg, compassCg, legendCg });
 
             // 11. Right-side 3D Item Toast Notification Card
             Image toast3DCard = CreateGlassPanel(canvasGo.transform, "ItemToast3DCard", new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360f, -135f), new Vector2(356f, 108f), modalBg, sprites);
@@ -651,6 +831,7 @@ namespace EmberIsle.Editor
             discBanner.gameObject.SetActive(false);
             charRoot.gameObject.SetActive(false);
             modeRoot.gameObject.SetActive(false);
+            dragGhostRoot.transform.SetAsLastSibling();
         }
 
         private static ItemPreviewStageController BuildPreviewStudio(string name, Vector3 worldPos, RenderTexture targetRt, Color bgColor, bool disableCamByDefault)
@@ -699,53 +880,48 @@ namespace EmberIsle.Editor
         private static CharacterPreviewStageController BuildCharacterPreviewStudio(
             CharacterProfileSO profile,
             RenderTexture targetRt,
-            Mesh maleMesh, Material[] maleMats,
-            Mesh femaleMesh, Material[] femaleMats,
-            Mesh[] hairMeshes, Material[] hairMats)
+            Mesh[] bodyMeshes, Material[][] bodyMatsPerPreset,
+            Mesh[] hairMeshes, Material[][] hairMatsPerStyle,
+            Mesh[] facialHairMeshes, Material[][] facialHairMatsPerStyle,
+            Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);
 
             var pivotGo = new GameObject("CharacterTurntable");
             pivotGo.transform.SetParent(studioGo.transform, false);
-            pivotGo.transform.localRotation = Quaternion.Euler(0f, 162f, 0f);
+            // Face the camera (+Z) at a clean 3/4 portrait angle so face/eyes/beard/outfit are directly visible
+            pivotGo.transform.localRotation = Quaternion.Euler(0f, -14f, 0f);
 
-            var maleGo = new GameObject("Body_Male");
-            maleGo.transform.SetParent(pivotGo.transform, false);
-            if (maleMesh != null)
+            GameObject[] BuildGroup(string prefix, Mesh[] meshes, Material[][] matsPerMesh, bool firstActiveOnly)
             {
-                maleGo.AddComponent<MeshFilter>().sharedMesh = maleMesh;
-                maleGo.AddComponent<MeshRenderer>().sharedMaterials = maleMats;
-            }
-
-            var femaleGo = new GameObject("Body_Female");
-            femaleGo.transform.SetParent(pivotGo.transform, false);
-            if (femaleMesh != null)
-            {
-                femaleGo.AddComponent<MeshFilter>().sharedMesh = femaleMesh;
-                femaleGo.AddComponent<MeshRenderer>().sharedMaterials = femaleMats;
-            }
-            femaleGo.SetActive(false);
-
-            int hairCount = hairMeshes != null ? hairMeshes.Length : 0;
-            var hairRoots = new GameObject[hairCount];
-            for (int i = 0; i < hairCount; i++)
-            {
-                var hGo = new GameObject($"Hair_{i}");
-                hGo.transform.SetParent(pivotGo.transform, false);
-                if (hairMeshes[i] != null)
+                int count = meshes != null ? meshes.Length : 0;
+                var roots = new GameObject[count];
+                for (int i = 0; i < count; i++)
                 {
-                    hGo.AddComponent<MeshFilter>().sharedMesh = hairMeshes[i];
-                    hGo.AddComponent<MeshRenderer>().sharedMaterials = hairMats;
+                    var go = new GameObject($"{prefix}_{i}");
+                    go.transform.SetParent(pivotGo.transform, false);
+                    if (meshes[i] != null)
+                    {
+                        go.AddComponent<MeshFilter>().sharedMesh = meshes[i];
+                        Material[] mats = (matsPerMesh != null && i < matsPerMesh.Length) ? matsPerMesh[i] : null;
+                        go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                    }
+                    go.SetActive(firstActiveOnly && i == 0);
+                    roots[i] = go;
                 }
-                hGo.SetActive(i == 0);
-                hairRoots[i] = hGo;
+                return roots;
             }
+
+            GameObject[] bodyRoots = BuildGroup("Body", bodyMeshes, bodyMatsPerPreset, firstActiveOnly: true);
+            GameObject[] hairRoots = BuildGroup("Hair", hairMeshes, hairMatsPerStyle, firstActiveOnly: true);
+            GameObject[] facialRoots = BuildGroup("FacialHair", facialHairMeshes, facialHairMatsPerStyle, firstActiveOnly: false);
+            GameObject[] accRoots = BuildGroup("Accessory", accessoryMeshes, accessoryMatsPerStyle, firstActiveOnly: false);
 
             var camGo = new GameObject("CharacterPreviewCamera");
             camGo.transform.SetParent(studioGo.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 1.02f, 2.55f);
-            camGo.transform.LookAt(studioGo.transform.position + new Vector3(0f, 0.94f, 0f));
+            camGo.transform.localPosition = new Vector3(0f, 1.06f, 2.52f);
+            camGo.transform.LookAt(studioGo.transform.position + new Vector3(0f, 0.96f, 0f));
             Camera cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.045f, 0.068f, 0.105f, 1f);
@@ -755,15 +931,24 @@ namespace EmberIsle.Editor
             cam.targetTexture = targetRt;
             cam.enabled = false;
 
-            // Warm campfire key light + cool coastal rim light (local Point Lights only)
+            // Warm campfire key light + soft front face fill + cool coastal rim light
             var keyGo = new GameObject("CharCampfireKey");
             keyGo.transform.SetParent(studioGo.transform, false);
-            keyGo.transform.localPosition = new Vector3(-1.35f, 1.45f, 1.95f);
+            keyGo.transform.localPosition = new Vector3(-1.35f, 1.48f, 2.05f);
             Light key = keyGo.AddComponent<Light>();
             key.type = LightType.Point;
-            key.color = new Color(1.0f, 0.72f, 0.45f);
+            key.color = new Color(1.0f, 0.78f, 0.56f);
             key.range = 8f;
-            key.intensity = 6.2f;
+            key.intensity = 6.5f;
+
+            var fillGo = new GameObject("CharFrontFill");
+            fillGo.transform.SetParent(studioGo.transform, false);
+            fillGo.transform.localPosition = new Vector3(1.15f, 1.55f, 2.25f);
+            Light fill = fillGo.AddComponent<Light>();
+            fill.type = LightType.Point;
+            fill.color = new Color(0.95f, 0.95f, 1.0f);
+            fill.range = 8f;
+            fill.intensity = 4.2f;
 
             var rimGo = new GameObject("CharCoastalRim");
             rimGo.transform.SetParent(studioGo.transform, false);
@@ -772,10 +957,10 @@ namespace EmberIsle.Editor
             rim.type = LightType.Point;
             rim.color = new Color(0.45f, 0.75f, 1.0f);
             rim.range = 8f;
-            rim.intensity = 3.6f;
+            rim.intensity = 3.8f;
 
             CharacterPreviewStageController ctrl = studioGo.AddComponent<CharacterPreviewStageController>();
-            ctrl.Configure(profile, pivotGo.transform, cam, maleGo, femaleGo, hairRoots);
+            ctrl.Configure(profile, pivotGo.transform, cam, bodyRoots, hairRoots, facialRoots, accRoots);
             return ctrl;
         }
 
@@ -801,15 +986,28 @@ namespace EmberIsle.Editor
             if (sprites.roundedCard != null) img.type = Image.Type.Sliced;
 
             Outline border = img.gameObject.AddComponent<Outline>();
-            border.effectColor = new Color(0.55f, 0.74f, 0.92f, 0.18f);
+            border.effectColor = new Color(0.58f, 0.78f, 0.96f, 0.22f);
+            border.effectDistance = new Vector2(1f, -1f);
+
+            Shadow drop = img.gameObject.AddComponent<Shadow>();
+            drop.effectColor = new Color(0f, 0f, 0f, 0.52f);
+            drop.effectDistance = new Vector2(0f, -3f);
+            return img;
+        }
+
+        private static Image CreateSlotPanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 anchoredPos, Vector2 size, Color color, UiSpriteSet sprites)
+        {
+            Sprite spr = sprites.slotFrame != null ? sprites.slotFrame : sprites.roundedCard;
+            Image img = CreatePanel(parent, name, anchorMin, anchorMax, anchoredPos, size, color, spr);
+            if (spr != null) img.type = Image.Type.Sliced;
+
+            Outline border = img.gameObject.AddComponent<Outline>();
+            border.effectColor = new Color(0.58f, 0.78f, 0.96f, 0.22f);
             border.effectDistance = new Vector2(1f, -1f);
 
             Shadow drop = img.gameObject.AddComponent<Shadow>();
             drop.effectColor = new Color(0f, 0f, 0f, 0.45f);
-            drop.effectDistance = new Vector2(0f, -3f);
-
-            Image topRim = CreatePanel(img.transform, "TopRim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -1f), new Vector2(-8f, 1.5f), new Color(0.85f, 0.94f, 1.0f, 0.24f), sprites.whiteFill);
-            topRim.raycastTarget = false;
+            drop.effectDistance = new Vector2(0f, -2f);
             return img;
         }
 
@@ -846,19 +1044,52 @@ namespace EmberIsle.Editor
             return btn;
         }
 
-        private static void CreateBar(Transform parent, string label, Vector2 pos, Color fillColor, Font font, UiSpriteSet sprites, out Image fillImg, out Text valueText)
+        private static void CreateBar(Transform parent, string label, Vector2 pos, Color fillColor, Sprite iconSprite, Font font, UiSpriteSet sprites, out Image fillImg, out Text valueText)
         {
-            Image bg = CreateGlassPanel(parent, $"{label}BarBg", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(292f, 24f), new Color(0.025f, 0.038f, 0.06f, 0.94f), sprites);
+            Image badgeBg = CreateSlotPanel(parent, $"{label}IconBg", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-148f, pos.y), new Vector2(26f, 24f), new Color(fillColor.r * 0.28f, fillColor.g * 0.28f, fillColor.b * 0.28f, 0.94f), sprites);
+            badgeBg.raycastTarget = false;
+            if (iconSprite != null)
+            {
+                Image ic = CreatePanel(badgeBg.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(15f, 15f), Color.Lerp(Color.white, fillColor, 0.35f), iconSprite);
+                ic.preserveAspect = true;
+                ic.raycastTarget = false;
+            }
+
+            Sprite trackSpr = sprites.barTrack != null ? sprites.barTrack : sprites.roundedCard;
+            Image bg = CreatePanel(parent, $"{label}BarBg", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(14f, pos.y), new Vector2(276f, 24f), new Color(0.025f, 0.038f, 0.06f, 0.94f), trackSpr);
+            if (trackSpr != null) bg.type = Image.Type.Sliced;
+            Outline ol = bg.gameObject.AddComponent<Outline>();
+            ol.effectColor = new Color(0.58f, 0.78f, 0.96f, 0.20f);
+            ol.effectDistance = new Vector2(1f, -1f);
+            bg.raycastTarget = false;
+
             fillImg = CreateFillBar(bg.transform, fillColor, sprites);
-            Text nameTxt = CreateText(bg.transform, "Name", label, 12, TextAnchor.MiddleLeft, Color.white, font);
-            nameTxt.rectTransform.offsetMin = new Vector2(8f, 0f);
+            fillImg.rectTransform.offsetMin = new Vector2(2f, 2f);
+            fillImg.rectTransform.offsetMax = new Vector2(-2f, -2f);
+
+            if (sprites.barTicks != null)
+            {
+                Image ticks = CreatePanel(bg.transform, "Ticks", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(1f, 1f, 1f, 0.22f), sprites.barTicks);
+                ticks.raycastTarget = false;
+            }
+
+            Text nameTxt = CreateText(bg.transform, "Name", label, 11, TextAnchor.MiddleLeft, Color.white, font);
+            nameTxt.rectTransform.offsetMin = new Vector2(9f, 0f);
+            Outline nameOl = nameTxt.gameObject.AddComponent<Outline>();
+            nameOl.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            nameOl.effectDistance = new Vector2(1f, -1f);
+
             valueText = CreateText(bg.transform, "Value", "100", 12, TextAnchor.MiddleRight, Color.white, font);
-            valueText.rectTransform.offsetMax = new Vector2(-8f, 0f);
+            valueText.rectTransform.offsetMax = new Vector2(-9f, 0f);
+            Outline valOl = valueText.gameObject.AddComponent<Outline>();
+            valOl.effectColor = new Color(0f, 0f, 0f, 0.85f);
+            valOl.effectDistance = new Vector2(1f, -1f);
         }
 
         private static Image CreateFillBar(Transform parent, Color color, UiSpriteSet sprites)
         {
-            Image fill = CreatePanel(parent, "Fill", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, color, sprites.whiteFill);
+            Sprite fillSpr = sprites.barFill != null ? sprites.barFill : sprites.whiteFill;
+            Image fill = CreatePanel(parent, "Fill", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, color, fillSpr);
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = 0;

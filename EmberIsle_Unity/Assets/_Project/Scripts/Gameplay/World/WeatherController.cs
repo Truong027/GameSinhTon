@@ -125,6 +125,16 @@ namespace EmberIsle.Gameplay
                     _sfx?.PlaySfx(SfxKind.RainAmbient, _player.transform.position, 0.24f * RainIntensity);
                 }
             }
+            else if ((MistIntensity > 0.35f || AshIntensity > 0.35f) && _player != null)
+            {
+                _rainSoundTimer += dt;
+                if (_rainSoundTimer >= 0.85f)
+                {
+                    _rainSoundTimer = 0f;
+                    float windStr = Mathf.Max(MistIntensity, AshIntensity);
+                    _sfx?.PlaySfx(SfxKind.WindAmbient, _player.transform.position, 0.16f * windStr);
+                }
+            }
         }
 
         private void AdvanceScheduledWeather(bool cozy)

@@ -21,6 +21,7 @@ namespace EmberIsle.Gameplay
         public bool ToggleMapPressed { get; private set; }
         public bool QuickSavePressed { get; private set; }
         public bool QuickLoadPressed { get; private set; }
+        public bool ToggleCameraViewPressed { get; private set; }
         public bool PausePressed { get; private set; }
         public int HotbarNumberPressed { get; private set; } = -1;
         public float ScrollDelta { get; private set; }
@@ -66,8 +67,9 @@ namespace EmberIsle.Gameplay
             ToggleBuildPressed = (kb != null && kb.bKey.wasPressedThisFrame) || (pad != null && pad.dpad.down.wasPressedThisFrame);
             RotateBuildPressed = (kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame);
             ToggleMapPressed = (kb != null && kb.mKey.wasPressedThisFrame) || (pad != null && pad.selectButton.wasPressedThisFrame);
-            QuickSavePressed = kb != null && kb.f5Key.wasPressedThisFrame;
+            QuickSavePressed = kb != null && kb.f6Key.wasPressedThisFrame;
             QuickLoadPressed = kb != null && kb.f9Key.wasPressedThisFrame;
+            ToggleCameraViewPressed = kb != null && kb.f5Key.wasPressedThisFrame;
             PausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
             float padScroll = 0f;
             if (pad != null)

@@ -12,6 +12,7 @@ namespace EmberIsle.UI
         [SerializeField] private InteractionPromptEventChannelSO _promptEvent;
         [SerializeField] private StringEventChannelSO _toastEvent;
         [SerializeField] private InventorySnapshotEventChannelSO _inventorySnapshotEvent;
+        [SerializeField] private InventoryActionEventChannelSO _inventoryActionEvent;
 
         [Header("Vital Bars")]
         [SerializeField] private Image _hpFill;
@@ -26,8 +27,12 @@ namespace EmberIsle.UI
 
         [Header("Unified Time & Status")]
         [SerializeField] private Text _timeAndStatusText;
+        [SerializeField] private Image _timePhaseIcon;
+        [SerializeField] private Sprite _sunSprite;
+        [SerializeField] private Sprite _moonSprite;
         [SerializeField] private Text[] _foodSlotTexts;
         [SerializeField] private Image[] _foodSlotRings;
+        [SerializeField] private Image[] _foodSlotIcons;
 
         [Header("Interaction & Legacy Toast")]
         [SerializeField] private GameObject _promptRoot;
@@ -39,9 +44,12 @@ namespace EmberIsle.UI
 
         [Header("Hotbar & Held Badge")]
         [SerializeField] private Image[] _hotbarFrames;
+        [SerializeField] private Image[] _hotbarIcons;
+        [SerializeField] private Image[] _hotbarSelectOverlays;
         [SerializeField] private Text[] _hotbarLabels;
         [SerializeField] private Image[] _hotbarDurabilityBars;
         [SerializeField] private Text _heldItemBadgeText;
+        [SerializeField] private Sprite[] _categoryIcons;
 
         private float _toastTimer;
         private TimeSnapshot _lastTime = new TimeSnapshot { dayCount = 1, normalizedTime = 0.28f, ambientTempCelsius = 20f };
@@ -73,13 +81,25 @@ namespace EmberIsle.UI
             GameObject promptRoot, Text promptKeyText, Text promptLabelText, Text promptSubText,
             GameObject toastRoot, Text toastText,
             Image[] hotbarFrames, Text[] hotbarLabels, Image[] hotbarDurabilityBars,
-            Text heldItemBadgeText)
+            Text heldItemBadgeText,
+            InventoryActionEventChannelSO invActEv = null,
+            Image timePhaseIcon = null, Sprite sunSprite = null, Sprite moonSprite = null,
+            Image[] foodSlotIcons = null, Image[] hotbarIcons = null, Image[] hotbarSelectOverlays = null,
+            Sprite[] categoryIcons = null)
         {
             _vitalsEvent = vitalsEv;
             _timeEvent = timeEv;
             _promptEvent = promptEv;
             _toastEvent = toastEv;
             _inventorySnapshotEvent = invSnapEv;
+            _inventoryActionEvent = invActEv;
+            _timePhaseIcon = timePhaseIcon;
+            _sunSprite = sunSprite;
+            _moonSprite = moonSprite;
+            _foodSlotIcons = foodSlotIcons;
+            _hotbarIcons = hotbarIcons;
+            _hotbarSelectOverlays = hotbarSelectOverlays;
+            _categoryIcons = categoryIcons;
             _hpFill = hpFill;
             _hpText = hpText;
             _staminaFill = staminaFill;
@@ -126,6 +146,21 @@ namespace EmberIsle.UI
         {
             if (_promptRoot != null) _promptRoot.SetActive(false);
             if (_toastRoot != null) _toastRoot.SetActive(false);
+            if (_hotbarFrames != null && _inventoryActionEvent != null)
+            {
+                for (int i = 0; i < Mathf.Min(8, _hotbarFrames.Length); i++)
+                {
+                    if (_hotbarFrames[i] == null) continue;
+                    int idx = i;
+                    InventorySlotInteractHandler h = _hotbarFrames[i].GetComponent<InventorySlotInteractHandler>();
+                    if (h == null) h = _hotbarFrames[i].gameObject.AddComponent<InventorySlotInteractHandler>();
+                    h.Configure(
+                        idx,
+                        _inventoryActionEvent,
+                        () => _lastInventory != null && _lastInventory.isInventoryOpen,
+                        slot => _inventoryActionEvent?.Raise(new InventorySlotAction { slotIndex = slot, kind = SlotActionKind.SelectHotbar }));
+                }
+            }
         }
 
         private void Update()
@@ -178,11 +213,19 @@ namespace EmberIsle.UI
                     : (slot.remainingRatio < 0.25f ? LowRingColor : ActiveRingColor);
             }
 
+            if (_foodSlotIcons != null && idx < _foodSlotIcons.Length && _foodSlotIcons[idx] != null)
+            {
+                Image ic = _foodSlotIcons[idx];
+                ic.color = filled
+                    ? Color.Lerp(Color.white, slot.food.accentColor, 0.55f)
+                    : new Color(0.55f, 0.64f, 0.76f, 0.48f);
+            }
+
             if (_foodSlotTexts != null && idx < _foodSlotTexts.Length && _foodSlotTexts[idx] != null)
             {
                 Text txt = _foodSlotTexts[idx];
-                txt.text = filled ? $"{ShortName(slot.food.displayName)}\n{Mathf.RoundToInt(slot.remainingRatio * 100f)}%" : "Empty";
-                txt.color = filled ? Color.white : EmptyFoodTextColor;
+                txt.text = filled ? $"{ShortName(slot.food.displayName)} {Mathf.RoundToInt(slot.remainingRatio * 100f)}%" : "Empty";
+                txt.color = filled ? Color.white : new Color(0.68f, 0.76f, 0.86f, 0.90f);
             }
         }
 
@@ -206,6 +249,15 @@ namespace EmberIsle.UI
 
             _timeAndStatusText.text = $"DAY {_lastTime.dayCount} · {hour:00}:00 · {phase} · {wx} · {temp:0}°C · {shelter}{rested}{swim}";
             _timeAndStatusText.color = _hasTime && _lastTime.isBloodMoon ? new Color(1f, 0.42f, 0.36f, 1f) : new Color(0.92f, 0.96f, 0.99f, 1f);
+
+            if (_timePhaseIcon != null)
+            {
+                bool night = _hasTime && _lastTime.isNight;
+                _timePhaseIcon.sprite = night && _moonSprite != null ? _moonSprite : (_sunSprite != null ? _sunSprite : _timePhaseIcon.sprite);
+                _timePhaseIcon.color = _hasTime && _lastTime.isBloodMoon
+                    ? new Color(1f, 0.32f, 0.26f, 1f)
+                    : (night ? new Color(0.56f, 0.80f, 1f, 1f) : new Color(0.98f, 0.76f, 0.26f, 1f));
+            }
         }
 
         private void HandlePrompt(InteractionPromptData data)
@@ -241,16 +293,49 @@ namespace EmberIsle.UI
 
                 if (_hotbarFrames != null && i < _hotbarFrames.Length && _hotbarFrames[i] != null)
                 {
-                    _hotbarFrames[i].color = selected ? HotbarSelectedColor : HotbarIdleColor;
+                    _hotbarFrames[i].color = selected ? new Color(0.24f, 0.19f, 0.12f, 0.94f) : HotbarIdleColor;
+                }
+
+                if (_hotbarSelectOverlays != null && i < _hotbarSelectOverlays.Length && _hotbarSelectOverlays[i] != null)
+                {
+                    _hotbarSelectOverlays[i].enabled = selected;
+                }
+
+                if (_hotbarIcons != null && i < _hotbarIcons.Length && _hotbarIcons[i] != null)
+                {
+                    bool hasItem = !s.IsEmpty;
+                    _hotbarIcons[i].enabled = hasItem;
+                    if (hasItem)
+                    {
+                        int catIdx = Mathf.Clamp((int)s.item.category, 0, _categoryIcons != null ? _categoryIcons.Length - 1 : 0);
+                        if (_categoryIcons != null && _categoryIcons.Length > 0 && _categoryIcons[catIdx] != null)
+                        {
+                            _hotbarIcons[i].sprite = _categoryIcons[catIdx];
+                        }
+                        Color c = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
+                        _hotbarIcons[i].color = Color.Lerp(Color.white, c, 0.65f);
+                    }
                 }
 
                 if (_hotbarLabels[i] != null)
                 {
-                    _hotbarLabels[i].text = s.IsEmpty
-                        ? $"<color=#64748B>{i + 1}\n—</color>"
-                        : (s.item.hasDurability
-                            ? $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}"
-                            : $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}\n<color=#94A3B8>x{s.count}</color>");
+                    bool hasRichIcon = _hotbarIcons != null && i < _hotbarIcons.Length && _hotbarIcons[i] != null;
+                    if (hasRichIcon)
+                    {
+                        _hotbarLabels[i].text = s.IsEmpty
+                            ? string.Empty
+                            : (s.item.hasDurability
+                                ? ShortName(s.item.displayName)
+                                : $"{ShortName(s.item.displayName)} <color=#F59E0B>x{s.count}</color>");
+                    }
+                    else
+                    {
+                        _hotbarLabels[i].text = s.IsEmpty
+                            ? $"<color=#64748B>{i + 1}\n—</color>"
+                            : (s.item.hasDurability
+                                ? $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}"
+                                : $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}\n<color=#94A3B8>x{s.count}</color>");
+                    }
                 }
 
                 if (_hotbarDurabilityBars != null && i < _hotbarDurabilityBars.Length && _hotbarDurabilityBars[i] != null)

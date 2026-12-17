@@ -506,9 +506,13 @@ namespace EmberIsle.Tests.PlayMode
             yield return null;
             Assert.IsTrue(session.IsCharacterCreatorOpen, "First StartOrResumeFromMenu must open Character Creator.");
 
-            charPanel.SelectBody(1);
-            charPanel.SelectHair(1);
-            charPanel.SelectSkin(2);
+            charPanel.SelectBody(2);
+            charPanel.SelectHair(4);
+            charPanel.SelectHairColor(4);
+            charPanel.SelectSkin(4);
+            charPanel.SelectEyeColor(3);
+            charPanel.SelectFacialHair(0);
+            charPanel.SelectAccessory(1);
             charPanel.SelectOutfit(1);
             yield return null;
 
@@ -563,10 +567,27 @@ namespace EmberIsle.Tests.PlayMode
                     yield return new WaitForSeconds(0.15f);
                     CaptureCameraPng(cam, "playtest_craft_3col.png");
 
-                    // Shot C: Spacious Inventory Tab (Tab -> Inventory)
+                    // Shot C: Spacious Inventory Tab (Tab -> Inventory) + Minecraft Split & Merge Drag-Drop
                     craftPanel.SetActiveTab(false);
+                    PlayerSurvivalController playerCtrl = Object.FindAnyObjectByType<PlayerSurvivalController>();
+                    Assert.IsNotNull(playerCtrl);
+                    ItemDataSO berryItem = FindLoadedAsset<ItemDataSO>("Item_WildBerry");
+                    if (berryItem != null) playerCtrl.Inventory.AddItem(berryItem, 8);
+                    InventoryActionEventChannelSO invActEv = FindLoadedAsset<InventoryActionEventChannelSO>("Ev_InventoryAction");
+                    int stackSlot = berryItem != null ? FindHotbarSlot(playerCtrl, berryItem) : 3;
+                    if (invActEv != null && stackSlot >= 0)
+                    {
+                        invActEv.Raise(new InventorySlotAction { slotIndex = stackSlot, kind = SlotActionKind.RightClickSlot });
+                        Assert.IsFalse(playerCtrl.Inventory.CursorStack.IsEmpty, "RightClickSlot should pick up half stack into cursor.");
+                        invActEv.Raise(new InventorySlotAction { slotIndex = 12, kind = SlotActionKind.RightClickSlot });
+                        Assert.AreEqual(1, playerCtrl.Inventory.GetSlot(12).count);
+                        invActEv.Raise(new InventorySlotAction { slotIndex = 13, kind = SlotActionKind.LeftClickSlot });
+                        Assert.IsTrue(playerCtrl.Inventory.CursorStack.IsEmpty);
+                        invActEv.Raise(new InventorySlotAction { slotIndex = 12, targetSlotIndex = 13, kind = SlotActionKind.DragMoveOrMerge });
+                        Assert.IsTrue(playerCtrl.Inventory.GetSlot(12).IsEmpty);
+                    }
                     yield return new WaitForSeconds(0.15f);
-                    CaptureCameraPng(cam, "playtest_inventory_tab.png");
+                    CaptureCameraPng(cam, "playtest_inventory_drag.png");
                     session.SetInventoryOpen(false);
                     yield return null;
 
@@ -575,6 +596,65 @@ namespace EmberIsle.Tests.PlayMode
                     yield return new WaitForSeconds(0.15f);
                     CaptureCameraPng(cam, "playtest_build_mode.png");
                     building.SetBuildModeForTest(false);
+                    yield return null;
+
+                    // Shot E/F/G: Verify FP Arms Sync & F5 Third-Person Back / Front Camera Modes
+                    CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+                    CharacterProfileSO charProfile = FindLoadedAsset<CharacterProfileSO>("CharacterProfile");
+                    Assert.IsNotNull(charSync);
+                    Assert.IsNotNull(charProfile);
+                    GameObject fpArmsRoot = GameObject.Find("FirstPersonArmsRoot");
+                    Transform armsMeshTr = fpArmsRoot != null ? fpArmsRoot.transform.Find("ArmsMesh") : null;
+                    Assert.IsNotNull(armsMeshTr);
+                    Assert.AreEqual(charProfile.GetFpArmsScale(2), armsMeshTr.localScale, "FP Arms scale must match Female bodyPreset=2.");
+
+                    // Verify Sleeve & Skin MPB tints match CharacterProfileSO unified helpers
+                    Renderer armsRend = armsMeshTr.GetComponent<Renderer>();
+                    var mpb = new MaterialPropertyBlock();
+                    Material[] armMats = armsRend.sharedMaterials;
+                    int clothIdx = System.Array.FindIndex(armMats, m => m != null && m.name.Contains("ClothTunic"));
+                    Assert.GreaterOrEqual(clothIdx, 0, "FP Arms must have ClothTunic sleeve submesh.");
+                    armsRend.GetPropertyBlock(mpb, clothIdx);
+                    Color actualSleeve = mpb.GetColor("_BaseColor");
+                    Color expectedSleeve = charProfile.GetTintedTunic(1);
+                    Assert.AreEqual(expectedSleeve.r, actualSleeve.r, 0.01f, "FP Sleeve red must match Pine Ranger green.");
+                    Assert.AreEqual(expectedSleeve.g, actualSleeve.g, 0.01f, "FP Sleeve green must match Pine Ranger green.");
+                    Assert.AreEqual(expectedSleeve.b, actualSleeve.b, 0.01f, "FP Sleeve blue must match Pine Ranger green.");
+
+                    CaptureCameraPng(cam, "playtest_fp_arms_sync.png");
+
+                    // Cycle F5 -> ThirdPersonBack
+                    CameraViewMode backMode = fps.CycleCameraViewMode();
+                    charSync.SetCameraPerspective(backMode);
+                    Assert.AreEqual(CameraViewMode.ThirdPersonBack, backMode);
+                    Assert.IsFalse(fpArmsRoot.activeSelf, "FP Arms must hide in ThirdPersonBack.");
+                    yield return new WaitForSeconds(0.25f);
+                    CaptureCameraPng(cam, "playtest_f5_third_back.png");
+
+                    // Cycle F5 -> ThirdPersonFront
+                    CameraViewMode frontMode = fps.CycleCameraViewMode();
+                    charSync.SetCameraPerspective(frontMode);
+                    Assert.AreEqual(CameraViewMode.ThirdPersonFront, frontMode);
+                    yield return new WaitForSeconds(0.25f);
+                    CaptureCameraPng(cam, "playtest_f5_third_front.png");
+
+                    // Cycle F5 -> Back to FirstPerson & Save/Load character roundtrip check
+                    CameraViewMode fpAgain = fps.CycleCameraViewMode();
+                    charSync.SetCameraPerspective(fpAgain);
+                    Assert.AreEqual(CameraViewMode.FirstPerson, fpAgain);
+                    Assert.IsTrue(fpArmsRoot.activeSelf);
+
+                    SaveLoadManager saveMgr = Object.FindAnyObjectByType<SaveLoadManager>();
+                    Assert.IsNotNull(saveMgr);
+                    Assert.IsTrue(saveMgr.SaveGame());
+                    session.RestoreCharacterAppearance(new CharacterAppearanceData { bodyPreset = 0, hairStyle = 0, outfitIndex = 0, hasCreatedCharacter = true });
+                    Assert.IsTrue(saveMgr.LoadGame());
+                    Assert.AreEqual(2, session.ActiveAppearance.bodyPreset);
+                    Assert.AreEqual(4, session.ActiveAppearance.hairStyle);
+                    Assert.AreEqual(4, session.ActiveAppearance.hairColorIndex);
+                    Assert.AreEqual(3, session.ActiveAppearance.eyeColorIndex);
+                    Assert.AreEqual(1, session.ActiveAppearance.accessoryIndex);
+                    Assert.AreEqual(1, session.ActiveAppearance.outfitIndex);
                 }
             }
             finally

@@ -12,39 +12,87 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ea557883d924a424dbf0eb57dbf5707a, type: 3}
   m_Name: CharacterProfile
   m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CharacterProfileSO
+  bodyNames:
+  - "Nam \xB7 R\u1EAFn r\u1ECFi"
+  - "Nam \xB7 V\u1EA1m v\u1EE1"
+  - "N\u1EEF \xB7 Linh ho\u1EA1t"
+  - "N\u1EEF \xB7 M\u1EA1nh m\u1EBD"
   skinTones:
-  - {r: 0.95, g: 0.8, b: 0.7, a: 1}
-  - {r: 0.88, g: 0.69, b: 0.56, a: 1}
-  - {r: 0.76, g: 0.55, b: 0.41, a: 1}
-  - {r: 0.56, g: 0.37, b: 0.27, a: 1}
-  - {r: 0.36, g: 0.24, b: 0.18, a: 1}
+  - {r: 0.96, g: 0.85, b: 0.77, a: 1}
+  - {r: 0.93, g: 0.78, b: 0.66, a: 1}
+  - {r: 0.87, g: 0.68, b: 0.54, a: 1}
+  - {r: 0.77, g: 0.56, b: 0.41, a: 1}
+  - {r: 0.65, g: 0.45, b: 0.32, a: 1}
+  - {r: 0.52, g: 0.35, b: 0.24, a: 1}
+  - {r: 0.39, g: 0.26, b: 0.18, a: 1}
+  - {r: 0.28, g: 0.18, b: 0.13, a: 1}
   outfits:
   - outfitName: Castaway Linen
-    tunicColor: {r: 0.72, g: 0.64, b: 0.52, a: 1}
+    tunicColor: {r: 0.74, g: 0.66, b: 0.53, a: 1}
     trousersColor: {r: 0.3, g: 0.27, b: 0.24, a: 1}
-    bootsColor: {r: 0.28, g: 0.18, b: 0.12, a: 1}
+    bootsColor: {r: 0.32, g: 0.21, b: 0.14, a: 1}
   - outfitName: Pine Ranger
-    tunicColor: {r: 0.25, g: 0.38, b: 0.26, a: 1}
-    trousersColor: {r: 0.24, g: 0.2, b: 0.16, a: 1}
-    bootsColor: {r: 0.2, g: 0.14, b: 0.1, a: 1}
+    tunicColor: {r: 0.24, g: 0.4, b: 0.25, a: 1}
+    trousersColor: {r: 0.22, g: 0.19, b: 0.15, a: 1}
+    bootsColor: {r: 0.22, g: 0.15, b: 0.1, a: 1}
   - outfitName: Caldera Coat
-    tunicColor: {r: 0.46, g: 0.24, b: 0.2, a: 1}
+    tunicColor: {r: 0.5, g: 0.23, b: 0.19, a: 1}
     trousersColor: {r: 0.18, g: 0.2, b: 0.24, a: 1}
-    bootsColor: {r: 0.16, g: 0.14, b: 0.14, a: 1}
+    bootsColor: {r: 0.17, g: 0.14, b: 0.14, a: 1}
+  - outfitName: Tide Mariner
+    tunicColor: {r: 0.19, g: 0.34, b: 0.46, a: 1}
+    trousersColor: {r: 0.24, g: 0.27, b: 0.3, a: 1}
+    bootsColor: {r: 0.2, g: 0.16, b: 0.12, a: 1}
+  - outfitName: Ash Nomad
+    tunicColor: {r: 0.3, g: 0.31, b: 0.34, a: 1}
+    trousersColor: {r: 0.16, g: 0.16, b: 0.18, a: 1}
+    bootsColor: {r: 0.14, g: 0.12, b: 0.12, a: 1}
+  - outfitName: Highland Scout
+    tunicColor: {r: 0.58, g: 0.44, b: 0.22, a: 1}
+    trousersColor: {r: 0.25, g: 0.22, b: 0.17, a: 1}
+    bootsColor: {r: 0.26, g: 0.17, b: 0.11, a: 1}
   hairNames:
-  - Short Crop
-  - Tied Bun
-  - Wavy Tousled
-  - Buzz Cut
+  - "T\xF3c ng\u1EAFn"
+  - "B\xFAi sau"
+  - "Xo\u0103n r\u1ED1i"
+  - "C\u1EA1o g\u1ECDn"
+  - "D\xE0i th\u1EB3ng"
+  - "\u0110u\xF4i ng\u1EF1a"
+  - Mohawk
+  - "M\xE1i r\u1EBD"
   hairColors:
-  - {r: 0.18, g: 0.13, b: 0.1, a: 1}
-  - {r: 0.36, g: 0.24, b: 0.14, a: 1}
-  - {r: 0.58, g: 0.38, b: 0.2, a: 1}
-  - {r: 0.24, g: 0.24, b: 0.26, a: 1}
+  - {r: 0.12, g: 0.1, b: 0.1, a: 1}
+  - {r: 0.24, g: 0.16, b: 0.11, a: 1}
+  - {r: 0.42, g: 0.24, b: 0.14, a: 1}
+  - {r: 0.74, g: 0.58, b: 0.3, a: 1}
+  - {r: 0.62, g: 0.24, b: 0.13, a: 1}
+  - {r: 0.54, g: 0.56, b: 0.59, a: 1}
+  - {r: 0.78, g: 0.78, b: 0.76, a: 1}
+  - {r: 0.2, g: 0.24, b: 0.3, a: 1}
+  eyeColors:
+  - {r: 0.24, g: 0.15, b: 0.09, a: 1}
+  - {r: 0.52, g: 0.38, b: 0.16, a: 1}
+  - {r: 0.2, g: 0.48, b: 0.26, a: 1}
+  - {r: 0.18, g: 0.44, b: 0.72, a: 1}
+  - {r: 0.42, g: 0.48, b: 0.54, a: 1}
+  facialHairNames:
+  - "Kh\xF4ng"
+  - "R\xE2u l\xFAn ph\xFAn"
+  - "R\xE2u quai n\xF3n"
+  - "R\xE2u d\xEA"
+  accessoryNames:
+  - "Kh\xF4ng"
+  - "Kh\u0103n tr\xE1n"
+  - "M\u0169 th\xE1m hi\u1EC3m"
+  - "Kh\u0103n cho\xE0ng"
   activeAppearance:
     survivorName: Castaway
     bodyPreset: 0
     hairStyle: 0
-    skinToneIndex: 1
+    hairColorIndex: 1
+    skinToneIndex: 2
+    eyeColorIndex: 0
+    facialHairIndex: 0
+    accessoryIndex: 0
     outfitIndex: 0
     hasCreatedCharacter: 0

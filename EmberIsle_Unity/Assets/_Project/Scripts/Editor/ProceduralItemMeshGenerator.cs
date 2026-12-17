@@ -909,36 +909,38 @@ namespace EmberIsle.Editor
         public static Mesh BuildFirstPersonArmsMesh(out PbrMatId[] mats)
         {
             var mb = new PbrMeshBuilder();
-            // Right forearm: rolled leather jacket cuff + leather wrist-wrap + tapered forearm + sculpted palm & 5 grip fingers
+            // Right forearm: ClothTunic sleeve (syncs outfit tint) + rolled cuff + LeatherFabric strap + crisp sculpted SkinHuman hand
             mb.AddSmoothTube(
-                new[] { new Vector3(0.21f, -0.32f, -0.46f), new Vector3(0.09f, -0.16f, -0.23f) },
-                new[] { 0.075f, 0.058f }, 12, PbrMatId.LeatherFabric);
-            mb.AddSmoothCylinder(new Vector3(0.098f, -0.17f, -0.24f), new Vector3(0.068f, -0.128f, -0.185f), 0.062f, 0.056f, 12, PbrMatId.LeatherFabric);
+                new[] { new Vector3(0.21f, -0.32f, -0.46f), new Vector3(0.095f, -0.165f, -0.235f) },
+                new[] { 0.076f, 0.059f }, 16, PbrMatId.ClothTunic);
+            mb.AddSmoothCylinder(new Vector3(0.102f, -0.175f, -0.245f), new Vector3(0.070f, -0.130f, -0.188f), 0.064f, 0.058f, 16, PbrMatId.ClothTunic);
             mb.AddSmoothTube(
-                new[] { new Vector3(0.075f, -0.135f, -0.195f), new Vector3(0.014f, -0.048f, -0.045f) },
-                new[] { 0.048f, 0.041f }, 12, PbrMatId.SkinHuman);
-            // Wrist leather strap
-            mb.AddSmoothCylinder(new Vector3(0.036f, -0.082f, -0.105f), new Vector3(0.022f, -0.060f, -0.068f), 0.046f, 0.044f, 12, PbrMatId.LeatherFabric);
-            // Palm + 4 curled fingers + opposable thumb wrapping around grip socket (0,0,0)
-            mb.AddSmoothSphere(new Vector3(0.008f, -0.028f, 0.004f), new Vector3(0.044f, 0.042f, 0.054f), Quaternion.identity, 6, 10, PbrMatId.SkinHuman);
+                new[] { new Vector3(0.075f, -0.135f, -0.195f), new Vector3(0.036f, -0.082f, -0.105f), new Vector3(0.014f, -0.048f, -0.045f) },
+                new[] { 0.048f, 0.044f, 0.041f }, 16, PbrMatId.SkinHuman);
+            // Wrist leather brace (uses outfit leather palette)
+            mb.AddSmoothCylinder(new Vector3(0.042f, -0.090f, -0.118f), new Vector3(0.022f, -0.060f, -0.068f), 0.047f, 0.044f, 16, PbrMatId.LeatherFabric);
+            // Sculpted palm + knuckle ridge + 4 articulated fingers + opposable thumb wrapping grip socket (0,0,0)
+            mb.AddSmoothSphere(new Vector3(0.008f, -0.028f, 0.004f), new Vector3(0.044f, 0.042f, 0.054f), Quaternion.identity, 8, 14, PbrMatId.SkinHuman);
+            mb.AddSmoothCylinder(new Vector3(0.020f, 0.018f, 0.020f), new Vector3(0.020f, -0.036f, 0.020f), 0.015f, 0.015f, 10, PbrMatId.SkinHuman);
             for (int f = 0; f < 4; f++)
             {
                 float fy = 0.014f - f * 0.016f;
                 mb.AddSmoothTube(
-                    new[] { new Vector3(0.024f, fy, 0.018f), new Vector3(0.022f, fy + 0.006f, 0.044f), new Vector3(-0.005f, fy + 0.002f, 0.036f) },
-                    new[] { 0.0115f, 0.0095f, 0.0075f }, 7, PbrMatId.SkinHuman);
+                    new[] { new Vector3(0.024f, fy, 0.018f), new Vector3(0.023f, fy + 0.006f, 0.046f), new Vector3(-0.006f, fy + 0.002f, 0.036f) },
+                    new[] { 0.0118f, 0.0098f, 0.0076f }, 9, PbrMatId.SkinHuman);
             }
             mb.AddSmoothTube(
-                new[] { new Vector3(-0.022f, -0.010f, -0.010f), new Vector3(-0.032f, 0.020f, 0.022f), new Vector3(-0.010f, 0.030f, 0.038f) },
-                new[] { 0.013f, 0.011f, 0.0085f }, 8, PbrMatId.SkinHuman);
+                new[] { new Vector3(-0.022f, -0.010f, -0.010f), new Vector3(-0.033f, 0.020f, 0.023f), new Vector3(-0.010f, 0.030f, 0.039f) },
+                new[] { 0.0132f, 0.0112f, 0.0086f }, 10, PbrMatId.SkinHuman);
 
-            // Subtle Left support forearm resting low on left edge of camera view
+            // Left support forearm with ClothTunic sleeve
             mb.AddSmoothTube(
                 new[] { new Vector3(-0.68f, -0.34f, -0.42f), new Vector3(-0.56f, -0.20f, -0.18f) },
-                new[] { 0.070f, 0.055f }, 12, PbrMatId.LeatherFabric);
+                new[] { 0.070f, 0.056f }, 14, PbrMatId.ClothTunic);
+            mb.AddSmoothCylinder(new Vector3(-0.58f, -0.22f, -0.21f), new Vector3(-0.545f, -0.185f, -0.16f), 0.059f, 0.054f, 14, PbrMatId.ClothTunic);
             mb.AddSmoothTube(
-                new[] { new Vector3(-0.56f, -0.20f, -0.18f), new Vector3(-0.46f, -0.11f, -0.02f) },
-                new[] { 0.048f, 0.042f }, 12, PbrMatId.SkinHuman);
+                new[] { new Vector3(-0.55f, -0.19f, -0.17f), new Vector3(-0.46f, -0.11f, -0.02f) },
+                new[] { 0.048f, 0.042f }, 14, PbrMatId.SkinHuman);
 
             return mb.Build("Mesh_FirstPerson_Arms", out mats);
         }

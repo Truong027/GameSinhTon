@@ -31,7 +31,19 @@ namespace EmberIsle.Gameplay
                 [SfxKind.RegionDiscover] = MakeChord("SFX_RegionDiscover", 0.65f, 329.6f, 493.9f, 659.3f),
                 [SfxKind.CrateOpen] = MakePercussive("SFX_CrateOpen", 0.22f, 260f, 110f, 0.45f),
                 [SfxKind.WaterSplash] = MakeNoise("SFX_WaterSplash", 0.26f, 0.32f),
-                [SfxKind.RainAmbient] = MakeNoise("SFX_RainAmbient", 0.45f, 0.14f)
+                [SfxKind.RainAmbient] = MakeNoise("SFX_RainAmbient", 0.45f, 0.14f),
+                [SfxKind.FootstepSand] = MakeNoise("SFX_FootstepSand", 0.10f, 0.22f),
+                [SfxKind.FootstepDirt] = MakePercussive("SFX_FootstepDirt", 0.085f, 130f, 60f, 0.45f),
+                [SfxKind.FootstepGrass] = MakeNoise("SFX_FootstepGrass", 0.11f, 0.18f),
+                [SfxKind.FootstepRock] = MakePercussive("SFX_FootstepRock", 0.07f, 440f, 180f, 0.28f),
+                [SfxKind.FootstepWood] = MakePercussive("SFX_FootstepWood", 0.08f, 240f, 105f, 0.18f),
+                [SfxKind.FootstepWater] = MakeNoise("SFX_FootstepWater", 0.18f, 0.28f),
+                [SfxKind.UiPickup] = MakeTone("SFX_UiPickup", 0.06f, 560f, 820f, 0.18f),
+                [SfxKind.UiPlace] = MakeTone("SFX_UiPlace", 0.065f, 640f, 420f, 0.18f),
+                [SfxKind.UiSplit] = MakeTone("SFX_UiSplit", 0.07f, 760f, 980f, 0.16f),
+                [SfxKind.HarvestPop] = MakeChord("SFX_HarvestPop", 0.16f, 480f, 720f, 960f),
+                [SfxKind.EquipSwitch] = MakeTone("SFX_EquipSwitch", 0.08f, 290f, 420f, 0.16f),
+                [SfxKind.WindAmbient] = MakeNoise("SFX_WindAmbient", 0.65f, 0.10f)
             };
             return dict;
         }

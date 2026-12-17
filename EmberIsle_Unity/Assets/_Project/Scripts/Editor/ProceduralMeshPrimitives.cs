@@ -33,7 +33,9 @@ namespace EmberIsle.Editor
         FishScale = 25,
         ClothTunic = 26,
         ClothTrousers = 27,
-        HairMat = 28
+        HairMat = 28,
+        EyeSclera = 29,
+        EyeIris = 30
     }
 
     public sealed class PbrMeshBuilder
@@ -431,6 +433,64 @@ namespace EmberIsle.Editor
                     AddTriIndices(sub, i00, i11, i10);
                 }
             }
+        }
+
+        public void AddBeveledBox(Vector3 center, Vector3 size, Quaternion rot, PbrMatId mat, float uvScale = 1.0f)
+        {
+            Vector3 core = new Vector3(size.x * 0.86f, size.y * 0.86f, size.z * 0.86f);
+            AddUvBox(center, core, rot, mat, uvScale);
+            Vector3 flange = new Vector3(size.x, size.y * 0.68f, size.z * 0.68f);
+            AddUvBox(center, flange, rot, mat, uvScale);
+            Vector3 spine = new Vector3(size.x * 0.68f, size.y, size.z * 0.68f);
+            AddUvBox(center, spine, rot, mat, uvScale);
+        }
+
+        public void AddFacetedCrystal(Vector3 center, float radius, float height, Quaternion rot, int sides, PbrMatId mat)
+        {
+            int sub = GetSubmesh(mat);
+            sides = Mathf.Max(5, sides);
+            float halfH = height * 0.5f;
+            float waistY = halfH * 0.32f;
+
+            Vector3 tipTop = center + rot * new Vector3(0f, halfH, 0f);
+            Vector3 tipBot = center + rot * new Vector3(0f, -halfH, 0f);
+
+            var topRing = new int[sides];
+            var botRing = new int[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = (float)i / sides * Mathf.PI * 2f;
+                Vector3 radial = new Vector3(Mathf.Cos(a) * radius, 0f, Mathf.Sin(a) * radius);
+                topRing[i] = AddVertex(center + rot * (radial + Vector3.up * waistY), new Vector2((float)i / sides, 0.72f));
+                botRing[i] = AddVertex(center + rot * (radial * 0.92f - Vector3.up * waistY), new Vector2((float)i / sides, 0.28f));
+            }
+            int iTopTip = AddVertex(tipTop, new Vector2(0.5f, 1f));
+            int iBotTip = AddVertex(tipBot, new Vector2(0.5f, 0f));
+
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                AddTriIndices(sub, topRing[i], iTopTip, topRing[next]);
+                AddTriIndices(sub, botRing[i], topRing[i], topRing[next]);
+                AddTriIndices(sub, botRing[i], topRing[next], botRing[next]);
+                AddTriIndices(sub, botRing[next], iBotTip, botRing[i]);
+            }
+        }
+
+        public void AddTaperedRing(Vector3 center, float outerR, float innerR, float height, Quaternion rot, int sides, PbrMatId mat)
+        {
+            sides = Mathf.Max(8, sides);
+            var pts = new Vector3[sides + 1];
+            var rads = new float[sides + 1];
+            float tubeR = Mathf.Max(0.01f, (outerR - innerR) * 0.5f);
+            float midR = (outerR + innerR) * 0.5f;
+            for (int i = 0; i <= sides; i++)
+            {
+                float a = (float)i / sides * Mathf.PI * 2f;
+                pts[i] = center + rot * new Vector3(Mathf.Cos(a) * midR, Mathf.Sin(a) * height * 0.04f, Mathf.Sin(a) * midR);
+                rads[i] = tubeR;
+            }
+            AddSmoothTube(pts, rads, 8, mat, capEnds: false);
         }
 
         public Mesh Build(string meshName, out PbrMatId[] materialSlots)

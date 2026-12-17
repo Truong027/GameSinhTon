@@ -94,7 +94,11 @@ namespace EmberIsle.Gameplay
                 survivorName = _session != null ? _session.ActiveAppearance.survivorName : "Castaway",
                 bodyPreset = _session != null ? _session.ActiveAppearance.bodyPreset : 0,
                 hairStyle = _session != null ? _session.ActiveAppearance.hairStyle : 0,
-                skinToneIndex = _session != null ? _session.ActiveAppearance.skinToneIndex : 1,
+                hairColorIndex = _session != null ? _session.ActiveAppearance.hairColorIndex : 1,
+                skinToneIndex = _session != null ? _session.ActiveAppearance.skinToneIndex : 2,
+                eyeColorIndex = _session != null ? _session.ActiveAppearance.eyeColorIndex : 0,
+                facialHairIndex = _session != null ? _session.ActiveAppearance.facialHairIndex : 0,
+                accessoryIndex = _session != null ? _session.ActiveAppearance.accessoryIndex : 0,
                 outfitIndex = _session != null ? _session.ActiveAppearance.outfitIndex : 0
             };
 
@@ -129,7 +133,7 @@ namespace EmberIsle.Gameplay
             string json = JsonUtility.ToJson(data, true);
             File.WriteAllText(SavePath, json);
             _sfx?.PlayUiSfx(SfxKind.CraftChime, 0.7f);
-            _toastChannel?.Raise("Progress Saved (F5)");
+            _toastChannel?.Raise("Progress Saved (F6)");
             return true;
         }
 
@@ -137,7 +141,7 @@ namespace EmberIsle.Gameplay
         {
             if (!HasSaveFile || _player == null)
             {
-                _toastChannel?.Raise("No saved game found yet. Press [F5] to save.");
+                _toastChannel?.Raise("No saved game found yet. Press [F6] to save.");
                 return false;
             }
 
@@ -176,17 +180,36 @@ namespace EmberIsle.Gameplay
 
             _exploration?.SetDiscoveredRegions(data.discoveredRegions);
             _building?.ClearAndRestorePlacedPieces(data.placedBuildings);
-            if (_session != null && data.hasCreatedCharacter)
+            if (_session != null)
             {
-                _session.RestoreCharacterAppearance(new CharacterAppearanceData
-                {
-                    hasCreatedCharacter = data.hasCreatedCharacter,
-                    survivorName = data.survivorName,
-                    bodyPreset = data.bodyPreset,
-                    hairStyle = data.hairStyle,
-                    skinToneIndex = data.skinToneIndex,
-                    outfitIndex = data.outfitIndex
-                });
+                CharacterAppearanceData restored = data.hasCreatedCharacter
+                    ? new CharacterAppearanceData
+                    {
+                        hasCreatedCharacter = true,
+                        survivorName = data.survivorName,
+                        bodyPreset = data.bodyPreset,
+                        hairStyle = data.hairStyle,
+                        hairColorIndex = data.hairColorIndex,
+                        skinToneIndex = data.skinToneIndex,
+                        eyeColorIndex = data.eyeColorIndex,
+                        facialHairIndex = data.facialHairIndex,
+                        accessoryIndex = data.accessoryIndex,
+                        outfitIndex = data.outfitIndex
+                    }
+                    : new CharacterAppearanceData
+                    {
+                        hasCreatedCharacter = false,
+                        survivorName = "Castaway",
+                        bodyPreset = 0,
+                        hairStyle = 0,
+                        hairColorIndex = 1,
+                        skinToneIndex = 2,
+                        eyeColorIndex = 0,
+                        facialHairIndex = 0,
+                        accessoryIndex = 0,
+                        outfitIndex = 0
+                    };
+                _session.RestoreCharacterAppearance(restored);
             }
 
             _sfx?.PlayUiSfx(SfxKind.PickupPop, 0.75f);

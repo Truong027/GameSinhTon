@@ -104,8 +104,18 @@ namespace EmberIsle.UI
                     }
                     if (_pieceButtons != null && i < _pieceButtons.Length && _pieceButtons[i] != null)
                     {
+                        bool selBtn = i == _latestBuildState.selectedIndex;
+                        Color col = selBtn ? SelectedBg : IdleBg;
                         Image img = _pieceButtons[i].GetComponent<Image>();
-                        if (img != null) img.color = i == _latestBuildState.selectedIndex ? SelectedBg : IdleBg;
+                        if (img != null) img.color = col;
+                        UiMicroInteraction micro = _pieceButtons[i].GetComponent<UiMicroInteraction>();
+                        if (micro != null) micro.SetBaseColor(col);
+                        Outline ol = _pieceButtons[i].GetComponent<Outline>();
+                        if (ol != null)
+                        {
+                            ol.effectColor = selBtn ? new Color(0.98f, 0.74f, 0.24f, 0.95f) : new Color(0.55f, 0.74f, 0.92f, 0.22f);
+                            ol.effectDistance = selBtn ? new Vector2(2.5f, -2.5f) : new Vector2(1f, -1f);
+                        }
                     }
                 }
             }

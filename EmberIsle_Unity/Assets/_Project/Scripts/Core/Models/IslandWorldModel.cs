@@ -210,6 +210,36 @@ namespace EmberIsle.Core
 
             return baseH;
         }
+
+        private static float SmoothStepEdge(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / Mathf.Max(0.0001f, edge1 - edge0));
+            return t * t * (3f - 2f * t);
+        }
+
+        public static GroundSurfaceKind SampleSurfaceKind(Vector3 worldPos, Vector3 groundNormal)
+        {
+            if (worldPos.y <= WaterLevel + 0.15f)
+            {
+                return GroundSurfaceKind.Water;
+            }
+
+            float y = worldPos.y;
+            float forestPatch = Mathf.Clamp01(Mathf.Sin(worldPos.x * 0.075f + 0.7f) * Mathf.Cos(worldPos.z * 0.068f - 0.4f) * 0.6f + 0.48f);
+            float midVeg = SmoothStepEdge(0.95f, 2.35f, y) * (1f - SmoothStepEdge(4.8f, 7.0f, y));
+
+            float grassW = midVeg * (1f - forestPatch * 0.65f);
+            float forestW = midVeg * forestPatch * 0.85f;
+            float highRock = SmoothStepEdge(4.5f, 6.8f, y);
+            float slopeRock = SmoothStepEdge(0.24f, 0.56f, 1f - groundNormal.y);
+            float rockW = Mathf.Clamp01(Mathf.Max(highRock, slopeRock));
+            float sandW = Mathf.Clamp01(1f - SmoothStepEdge(0.85f, 2.25f, y)) * (1f - rockW * 0.75f);
+
+            if (rockW >= sandW && rockW >= grassW && rockW >= forestW) return GroundSurfaceKind.Rock;
+            if (sandW >= grassW && sandW >= forestW) return GroundSurfaceKind.Sand;
+            if (forestW > grassW) return GroundSurfaceKind.Dirt;
+            return GroundSurfaceKind.Grass;
+        }
     }
 
     [Serializable]
@@ -248,7 +278,11 @@ namespace EmberIsle.Core
         public string survivorName;
         public int bodyPreset;
         public int hairStyle;
+        public int hairColorIndex;
         public int skinToneIndex;
+        public int eyeColorIndex;
+        public int facialHairIndex;
+        public int accessoryIndex;
         public int outfitIndex;
         public List<SavedSlotData> inventorySlots = new List<SavedSlotData>();
         public List<int> discoveredRegions = new List<int>();

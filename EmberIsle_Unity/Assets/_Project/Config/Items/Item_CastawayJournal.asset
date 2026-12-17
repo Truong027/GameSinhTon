@@ -18,6 +18,8 @@ MonoBehaviour:
   category: 8
   meshShape: 23
   accentColor: {r: 0.68, g: 0.42, b: 0.24, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
   maxStack: 1
   hasDurability: 0
   maxDurability: 100

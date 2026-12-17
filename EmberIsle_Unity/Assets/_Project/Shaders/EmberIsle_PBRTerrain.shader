@@ -18,6 +18,11 @@ Shader "EmberIsle/PBRTerrain"
         _MacroTiling ("Macro Anti-Tile Scale", Range(0.01, 0.3)) = 0.065
         _NormalStrength ("Normal Strength", Range(0.0, 2.0)) = 1.25
         _WetShoreHeight ("Wet Shore Height", Float) = 1.25
+        _DrySmoothnessCap ("Dry Terrain Smoothness Cap", Range(0.02, 0.5)) = 0.18
+        _SandTint ("Sand Biome Tint", Color) = (0.94, 0.92, 0.88, 1)
+        _GrassTint ("Grass Biome Tint", Color) = (0.90, 0.95, 0.86, 1)
+        _ForestTint ("Forest Floor Tint", Color) = (0.92, 0.90, 0.86, 1)
+        _RockTint ("Rock Cliff Tint", Color) = (0.92, 0.94, 0.96, 1)
     }
 
     SubShader
@@ -73,6 +78,11 @@ Shader "EmberIsle/PBRTerrain"
                 half _MacroTiling;
                 half _NormalStrength;
                 half _WetShoreHeight;
+                half _DrySmoothnessCap;
+                half4 _SandTint;
+                half4 _GrassTint;
+                half4 _ForestTint;
+                half4 _RockTint;
             CBUFFER_END
 
             struct Attributes
@@ -111,7 +121,15 @@ Shader "EmberIsle/PBRTerrain"
                 half4 macroY = SAMPLE_TEXTURE2D(tex, samp, mY);
                 half4 macroZ = SAMPLE_TEXTURE2D(tex, samp, mZ);
                 half4 macro = macroX * weights.x + macroY * weights.y + macroZ * weights.z;
-                return lerp(detail, macro, 0.24h);
+                return lerp(detail, macro, 0.28h);
+            }
+
+            half4 SampleTriplanarSingle(TEXTURE2D_PARAM(tex, samp), float3 posWS, float3 weights)
+            {
+                half4 dX = SAMPLE_TEXTURE2D(tex, samp, posWS.zy * _Tiling);
+                half4 dY = SAMPLE_TEXTURE2D(tex, samp, posWS.xz * _Tiling);
+                half4 dZ = SAMPLE_TEXTURE2D(tex, samp, posWS.xy * _Tiling);
+                return dX * weights.x + dY * weights.y + dZ * weights.z;
             }
 
             half3 SampleTriplanarNormalWS(TEXTURE2D_PARAM(tex, samp), float3 posWS, float3 nWS, float3 weights, half scale)
@@ -142,7 +160,6 @@ Shader "EmberIsle/PBRTerrain"
                 half rawRock = saturate(max(highRock, slopeRock));
                 half rawSand = saturate(1.0h - smoothstep(0.85h, 2.25h, y)) * (1.0h - rawRock * 0.75h);
 
-                // Height-based sharp splat blending
                 half dSand = rawSand + hSand * 0.42h;
                 half dGrass = rawGrass + hGrass * 0.42h;
                 half dForest = rawForest + hForest * 0.42h;
@@ -179,33 +196,36 @@ Shader "EmberIsle/PBRTerrain"
                 float3 triW = pow(abs(geomN), 4.0);
                 triW /= (triW.x + triW.y + triW.z + 1e-5);
 
-                half3 sandAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_SandMap, sampler_SandMap), input.positionWS, triW).rgb;
-                half3 grassAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_GrassMap, sampler_GrassMap), input.positionWS, triW).rgb;
-                half3 forestAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_ForestMap, sampler_ForestMap), input.positionWS, triW).rgb;
-                half3 rockAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_RockMap, sampler_RockMap), input.positionWS, triW).rgb;
+                half3 sandAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_SandMap, sampler_SandMap), input.positionWS, triW).rgb * _SandTint.rgb;
+                half3 grassAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_GrassMap, sampler_GrassMap), input.positionWS, triW).rgb * _GrassTint.rgb;
+                half3 forestAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_ForestMap, sampler_ForestMap), input.positionWS, triW).rgb * _ForestTint.rgb;
+                half3 rockAlb = SampleTriplanarDual(TEXTURE2D_ARGS(_RockMap, sampler_RockMap), input.positionWS, triW).rgb * _RockTint.rgb;
 
-                half4 sandMsk = SampleTriplanarDual(TEXTURE2D_ARGS(_SandMask, sampler_SandMask), input.positionWS, triW);
-                half4 grassMsk = SampleTriplanarDual(TEXTURE2D_ARGS(_GrassMask, sampler_GrassMask), input.positionWS, triW);
-                half4 forestMsk = SampleTriplanarDual(TEXTURE2D_ARGS(_ForestMask, sampler_ForestMask), input.positionWS, triW);
-                half4 rockMsk = SampleTriplanarDual(TEXTURE2D_ARGS(_RockMask, sampler_RockMask), input.positionWS, triW);
+                half4 sandMsk = SampleTriplanarSingle(TEXTURE2D_ARGS(_SandMask, sampler_SandMask), input.positionWS, triW);
+                half4 grassMsk = SampleTriplanarSingle(TEXTURE2D_ARGS(_GrassMask, sampler_GrassMask), input.positionWS, triW);
+                half4 forestMsk = SampleTriplanarSingle(TEXTURE2D_ARGS(_ForestMask, sampler_ForestMask), input.positionWS, triW);
+                half4 rockMsk = SampleTriplanarSingle(TEXTURE2D_ARGS(_RockMask, sampler_RockMask), input.positionWS, triW);
 
                 half wSand, wGrass, wForest, wRock;
                 ComputeBiomeWeights(input.positionWS, geomN, sandMsk.b, grassMsk.b, forestMsk.b, rockMsk.b, wSand, wGrass, wForest, wRock);
 
-                half3 albedo = sandAlb * wSand + grassAlb * wGrass + forestAlb * wForest + rockAlb * wRock;
+                // Harmonize upward-facing rock ledges with mossy pine-forest tones
+                half rockMoss = wRock * smoothstep(0.62h, 0.88h, (half)geomN.y) * 0.42h;
+                half3 rockBlended = lerp(rockAlb, lerp(grassAlb, forestAlb, 0.5h), rockMoss);
 
-                // Subtle macro organic tint variation across island
-                half macroVar = 0.90h + 0.18h * (half)(sin(input.positionWS.x * 0.09) * cos(input.positionWS.z * 0.09) * 0.5 + 0.5);
+                half3 albedo = sandAlb * wSand + grassAlb * wGrass + forestAlb * wForest + rockBlended * wRock;
+
+                half macroVar = 0.90h + 0.16h * (half)(sin(input.positionWS.x * 0.09) * cos(input.positionWS.z * 0.09) * 0.5 + 0.5);
                 albedo *= macroVar;
 
-                // Regional biomes: Ashen Caldera volcanic basalt/ash + glowing magma floor fissures, Emerald Lagoon rich moss
+                // Regional biomes
                 float calDist = length(input.positionWS.xz - float2(-88.0, 92.0));
                 half calderaMask = 1.0h - smoothstep(26.0h, 64.0h, (half)calDist);
                 albedo = lerp(albedo, rockAlb * half3(0.45h, 0.42h, 0.44h), calderaMask * 0.78h);
 
                 float lagDist = length(input.positionWS.xz - float2(-102.0, -8.0));
                 half lagoonMask = 1.0h - smoothstep(18.0h, 48.0h, (half)lagDist);
-                albedo = lerp(albedo, albedo * half3(0.76h, 1.16h, 0.84h), lagoonMask * (wGrass + wForest) * 0.65h);
+                albedo = lerp(albedo, albedo * half3(0.80h, 1.12h, 0.86h), lagoonMask * (wGrass + wForest) * 0.55h);
 
                 half magmaCrack = 0.0h;
                 if (calDist < 22.0 && input.positionWS.y < 9.5)
@@ -215,10 +235,11 @@ Shader "EmberIsle/PBRTerrain"
                     magmaCrack = craterFloor * crackNoise * (0.75h + 0.25h * (half)sin(_Time.y * 2.4));
                 }
 
-                // Wet shoreline physics (darkened damp sand & glassy smoothness near tide)
+                // Slope-gated wet shoreline physics: cliffs stay matte stone, flat tide sand glistens naturally
                 half tide = sin(_Time.y * 0.85h) * 0.14h;
-                half wetness = 1.0h - smoothstep(0.05h, _WetShoreHeight + tide, (half)input.positionWS.y);
-                half nScale = _NormalStrength * lerp(1.0h, 0.55h, wetness);
+                half shoreFlat = smoothstep(0.55h, 0.90h, (half)geomN.y);
+                half wetness = (1.0h - smoothstep(0.05h, _WetShoreHeight + tide, (half)input.positionWS.y)) * shoreFlat;
+                half nScale = _NormalStrength * lerp(1.0h, 0.62h, wetness);
 
                 half3 sandN = SampleTriplanarNormalWS(TEXTURE2D_ARGS(_SandNormal, sampler_SandNormal), input.positionWS, geomN, triW, nScale);
                 half3 grassN = SampleTriplanarNormalWS(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassNormal), input.positionWS, geomN, triW, nScale);
@@ -227,10 +248,11 @@ Shader "EmberIsle/PBRTerrain"
                 float3 n = normalize(sandN * wSand + grassN * wGrass + forestN * wForest + rockN * wRock);
 
                 half occlusion = saturate(sandMsk.g * wSand + grassMsk.g * wGrass + forestMsk.g * wForest + rockMsk.g * wRock);
-                half smoothness = saturate(sandMsk.a * wSand + grassMsk.a * wGrass + forestMsk.a * wForest + rockMsk.a * wRock) * 0.58h;
+                half rawSmooth = saturate(sandMsk.a * wSand + grassMsk.a * wGrass + forestMsk.a * wForest + rockMsk.a * wRock);
+                half smoothness = min(rawSmooth * 0.35h, _DrySmoothnessCap);
 
-                albedo *= lerp(1.0h, 0.44h, wetness);
-                smoothness = lerp(smoothness, 0.86h, wetness * 0.92h);
+                albedo *= lerp(1.0h, 0.48h, wetness);
+                smoothness = lerp(smoothness, 0.72h, wetness * 0.88h);
 
                 InputData inputData = (InputData)0;
                 inputData.positionWS = input.positionWS;
@@ -247,7 +269,7 @@ Shader "EmberIsle/PBRTerrain"
                 surfaceData.albedo = albedo;
                 surfaceData.metallic = 0.0h;
                 surfaceData.smoothness = smoothness;
-                surfaceData.occlusion = lerp(0.38h, 1.0h, occlusion);
+                surfaceData.occlusion = lerp(0.36h, 1.0h, occlusion);
                 surfaceData.emission = half3(1.6h, 0.42h, 0.06h) * magmaCrack;
                 surfaceData.alpha = 1.0h;
 
@@ -283,6 +305,11 @@ Shader "EmberIsle/PBRTerrain"
                 half _MacroTiling;
                 half _NormalStrength;
                 half _WetShoreHeight;
+                half _DrySmoothnessCap;
+                half4 _SandTint;
+                half4 _GrassTint;
+                half4 _ForestTint;
+                half4 _RockTint;
             CBUFFER_END
 
             struct Attributes
@@ -329,6 +356,11 @@ Shader "EmberIsle/PBRTerrain"
                 half _MacroTiling;
                 half _NormalStrength;
                 half _WetShoreHeight;
+                half _DrySmoothnessCap;
+                half4 _SandTint;
+                half4 _GrassTint;
+                half4 _ForestTint;
+                half4 _RockTint;
             CBUFFER_END
 
             struct Attributes { float4 positionOS : POSITION; };
@@ -362,6 +394,11 @@ Shader "EmberIsle/PBRTerrain"
                 half _MacroTiling;
                 half _NormalStrength;
                 half _WetShoreHeight;
+                half _DrySmoothnessCap;
+                half4 _SandTint;
+                half4 _GrassTint;
+                half4 _ForestTint;
+                half4 _RockTint;
             CBUFFER_END
 
             struct Attributes

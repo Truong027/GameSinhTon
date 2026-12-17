@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_UI_Char_v9";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_Polish_v10d";
 
         static EmberIsleProjectBuilder()
         {
@@ -95,8 +95,7 @@ namespace EmberIsle.Editor
             var confirmCharEv = CreateOrLoadAsset<CharacterProfileEventChannelSO>(Root + "/Config/Events/Ev_ConfirmCharacter.asset");
             var creatorStateEv = CreateOrLoadAsset<CharacterCreatorStateEventChannelSO>(Root + "/Config/Events/Ev_CharacterCreatorState.asset");
             var charProfile = BuildCharacterProfileAsset();
-            var feelConfig = CreateOrLoadAsset<GameFeelConfigSO>(Root + "/Config/GameFeelConfig.asset");
-            EditorUtility.SetDirty(feelConfig);
+            var feelConfig = BuildGameFeelConfigAsset();
 
             UiSpriteSet uiSprites = BuildUiSprites();
 
@@ -120,17 +119,36 @@ namespace EmberIsle.Editor
             Mesh fpArmsMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildFirstPersonArmsMesh(out PbrMatId[] fpArmSlots), Root + "/Art/Meshes/Mesh_FirstPerson_Arms.asset");
             Material[] fpArmMats = ResolveMaterialArray(fpArmSlots, pbrMats);
 
-            Mesh maleBodyMesh = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildCharacterBodyMesh(false, out PbrMatId[] maleSlots), Root + "/Art/Meshes/Mesh_Character_Male.asset");
-            Material[] maleBodyMats = ResolveMaterialArray(maleSlots, pbrMats);
-            Mesh femaleBodyMesh = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildCharacterBodyMesh(true, out PbrMatId[] femaleSlots), Root + "/Art/Meshes/Mesh_Character_Female.asset");
-            Material[] femaleBodyMats = ResolveMaterialArray(femaleSlots, pbrMats);
+            var bodyMeshes = new Mesh[4];
+            var bodyMatsPerPreset = new Material[4][];
+            for (int b = 0; b < 4; b++)
+            {
+                bodyMeshes[b] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildCharacterBodyMesh(b, out PbrMatId[] bSlots), $"{Root}/Art/Meshes/Mesh_Character_Body_{b}.asset");
+                bodyMatsPerPreset[b] = ResolveMaterialArray(bSlots, pbrMats);
+            }
 
-            Mesh[] hairMeshes = new Mesh[4];
-            Material[] hairMats = null;
-            for (int h = 0; h < 4; h++)
+            var hairMeshes = new Mesh[8];
+            var hairMatsPerStyle = new Material[8][];
+            for (int h = 0; h < 8; h++)
             {
                 hairMeshes[h] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildHairMesh(h, out PbrMatId[] hSlots), $"{Root}/Art/Meshes/Mesh_Character_Hair_{h}.asset");
-                if (hairMats == null) hairMats = ResolveMaterialArray(hSlots, pbrMats);
+                hairMatsPerStyle[h] = ResolveMaterialArray(hSlots, pbrMats);
+            }
+
+            var facialHairMeshes = new Mesh[3];
+            var facialHairMatsPerStyle = new Material[3][];
+            for (int f = 0; f < 3; f++)
+            {
+                facialHairMeshes[f] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildFacialHairMesh(f + 1, out PbrMatId[] fhSlots), $"{Root}/Art/Meshes/Mesh_Character_FacialHair_{f + 1}.asset");
+                facialHairMatsPerStyle[f] = ResolveMaterialArray(fhSlots, pbrMats);
+            }
+
+            var accessoryMeshes = new Mesh[3];
+            var accessoryMatsPerStyle = new Material[3][];
+            for (int a = 0; a < 3; a++)
+            {
+                accessoryMeshes[a] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildAccessoryMesh(a + 1, out PbrMatId[] accSlots), $"{Root}/Art/Meshes/Mesh_Character_Accessory_{a + 1}.asset");
+                accessoryMatsPerStyle[a] = ResolveMaterialArray(accSlots, pbrMats);
             }
 
             // 7. URP ACES Post-Processing Volume Profile & Preview RenderTextures
@@ -152,7 +170,7 @@ namespace EmberIsle.Editor
                 feelConfig, modes, items, recipes, buildPieces,
                 nodePrefabs, boarPrefab, stalkerPrefab, arrowPrefab, deathPouchPrefab,
                 fpArmsMesh, fpArmMats,
-                maleBodyMesh, maleBodyMats, femaleBodyMesh, femaleBodyMats, hairMeshes, hairMats,
+                bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
                 volumeProfile, previewRt, toastPreviewRt, charPreviewRt, uiSprites);
 
             AssetDatabase.SaveAssets();
@@ -317,28 +335,30 @@ namespace EmberIsle.Editor
                 return mat;
             }
 
-            MakePbr(PbrMatId.BarkPine, "Bark_Pine", Color.white, 1.40f, 0.55f);
-            MakePbr(PbrMatId.WoodTimber, "Wood_Timber", Color.white, 1.10f, 0.62f);
-            MakePbr(PbrMatId.StoneFlint, "Stone_Flint", Color.white, 1.35f, 0.68f);
+            MakePbr(PbrMatId.BarkPine, "Bark_Pine", Color.white, 1.42f, 0.34f);
+            MakePbr(PbrMatId.WoodTimber, "Wood_Timber", Color.white, 1.15f, 0.38f);
+            MakePbr(PbrMatId.StoneFlint, "Stone_Flint", Color.white, 1.38f, 0.36f);
             MakePbr(PbrMatId.IronForged, "Iron_Forged", Color.white, 0.95f, 0.92f);
-            MakePbr(PbrMatId.IronOre, "Iron_Ore", Color.white, 1.35f, 0.90f);
-            MakePbr(PbrMatId.FoliagePine, "Foliage_Pine", Color.white, 1.15f, 0.58f);
-            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", Color.white, 1.10f, 0.62f);
-            MakePbr(PbrMatId.MeatRaw, "Meat_Raw", Color.white, 1.0f, 0.80f);
-            MakePbr(PbrMatId.MeatCooked, "Meat_Cooked", Color.white, 1.05f, 0.72f);
-            MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.25f, 0.45f);
-            MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.25f, 0.52f);
-            MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.3f, 0.90f);
-            MakePbr(PbrMatId.SkinHuman, "Skin_Human", Color.white, 0.95f, 0.50f);
+            MakePbr(PbrMatId.IronOre, "Iron_Ore", Color.white, 1.35f, 0.88f);
+            MakePbr(PbrMatId.FoliagePine, "Foliage_Pine", Color.white, 1.15f, 0.32f);
+            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", Color.white, 1.12f, 0.38f);
+            MakePbr(PbrMatId.MeatRaw, "Meat_Raw", Color.white, 1.0f, 0.72f);
+            MakePbr(PbrMatId.MeatCooked, "Meat_Cooked", Color.white, 1.05f, 0.62f);
+            MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.25f, 0.25f);
+            MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.28f, 0.32f);
+            MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.3f, 0.85f);
+            MakePbr(PbrMatId.SkinHuman, "Skin_Human", Color.white, 0.85f, 0.34f);
             MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 0.95f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
-            MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 0.72f);
-            MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.15f, 0.55f);
-            MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.20f, 0.58f);
-            MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.15f, 0.82f);
+            MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 0.65f);
+            MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.15f, 0.28f);
+            MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.20f, 0.30f);
+            MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.15f, 0.80f);
             MakePbr(PbrMatId.FishScale, "Fish_Scale", Color.white, 1.0f, 0.88f);
-            MakePbr(PbrMatId.ClothTunic, "Leather_Fabric", new Color(1.65f, 1.65f, 1.65f, 1f), 0.90f, 0.52f);
-            MakePbr(PbrMatId.ClothTrousers, "Leather_Fabric", new Color(1.35f, 1.35f, 1.35f, 1f), 0.95f, 0.48f);
-            MakePbr(PbrMatId.HairMat, "Bark_Pine", new Color(1.45f, 1.45f, 1.45f, 1f), 1.05f, 0.34f);
+            MakePbr(PbrMatId.ClothTunic, "Leather_Fabric", new Color(1.65f, 1.65f, 1.65f, 1f), 0.90f, 0.36f);
+            MakePbr(PbrMatId.ClothTrousers, "Leather_Fabric", new Color(1.40f, 1.40f, 1.40f, 1f), 0.95f, 0.34f);
+            MakePbr(PbrMatId.HairMat, "Bark_Pine", new Color(1.45f, 1.45f, 1.45f, 1f), 1.05f, 0.26f);
+            MakePbr(PbrMatId.EyeSclera, "Skin_Human", new Color(1.08f, 1.06f, 1.04f, 1f), 0.15f, 0.65f);
+            MakePbr(PbrMatId.EyeIris, "Skin_Human", new Color(1.15f, 1.15f, 1.15f, 1f), 0.20f, 0.72f);
 
             // Neutral-albedo woven fabric & hair materials so MaterialPropertyBlock tints outfits & hair accurately without brown mud
             void OverrideNeutralAlbedo(PbrMatId id, string neutralAlbedoPrefix)
@@ -414,8 +434,13 @@ namespace EmberIsle.Editor
 
             mat.SetFloat("_Tiling", 0.26f);
             mat.SetFloat("_MacroTiling", 0.065f);
-            mat.SetFloat("_NormalStrength", 1.25f);
+            mat.SetFloat("_NormalStrength", 1.32f);
             mat.SetFloat("_WetShoreHeight", 1.25f);
+            mat.SetFloat("_DrySmoothnessCap", 0.16f);
+            mat.SetColor("_SandTint", new Color(0.92f, 0.90f, 0.86f, 1f));
+            mat.SetColor("_GrassTint", new Color(0.86f, 0.94f, 0.82f, 1f));
+            mat.SetColor("_ForestTint", new Color(0.90f, 0.88f, 0.84f, 1f));
+            mat.SetColor("_RockTint", new Color(0.92f, 0.94f, 0.96f, 1f));
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -1320,15 +1345,15 @@ namespace EmberIsle.Editor
             tone.mode.Override(TonemappingMode.ACES);
 
             if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.28f);
-            bloom.scatter.Override(0.78f);
+            bloom.threshold.Override(1.08f);
+            bloom.intensity.Override(0.24f);
+            bloom.scatter.Override(0.76f);
             bloom.highQualityFiltering.Override(true);
 
             if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.04f);
-            colorAdj.contrast.Override(18f);
-            colorAdj.saturation.Override(-4f);
+            colorAdj.postExposure.Override(0.03f);
+            colorAdj.contrast.Override(15f);
+            colorAdj.saturation.Override(-6f);
 
             if (!profile.TryGet(out WhiteBalance wb)) wb = profile.Add<WhiteBalance>(true);
             wb.temperature.Override(-3f);
@@ -1363,7 +1388,10 @@ namespace EmberIsle.Editor
             Dictionary<string, ItemDataSO> items, CraftingRecipeSO[] recipes, BuildPieceDataSO[] buildPieces,
             GameObject[] nodePrefabs, GameObject boarPrefab, GameObject stalkerPrefab,
             ProjectileArrow arrowPrefab, GameObject deathPouchPrefab, Mesh fpArmsMesh, Material[] fpArmMats,
-            Mesh maleBodyMesh, Material[] maleBodyMats, Mesh femaleBodyMesh, Material[] femaleBodyMats, Mesh[] hairMeshes, Material[] hairMats,
+            Mesh[] bodyMeshes, Material[][] bodyMatsPerPreset,
+            Mesh[] hairMeshes, Material[][] hairMatsPerStyle,
+            Mesh[] facialHairMeshes, Material[][] facialHairMatsPerStyle,
+            Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle,
             VolumeProfile volumeProfile, RenderTexture previewRt, RenderTexture toastPreviewRt, RenderTexture charPreviewRt, UiSpriteSet uiSprites)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -1462,6 +1490,9 @@ namespace EmberIsle.Editor
             camData.antialiasingQuality = AntialiasingQuality.High;
             camGo.AddComponent<AudioListener>();
             CinemachineImpulseSource impulse = camGo.AddComponent<CinemachineImpulseSource>();
+            impulse.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
+            impulse.ImpulseDefinition.ImpulseDuration = 0.20f;
+            impulse.DefaultVelocity = new Vector3(0.08f, -0.14f, 0.06f);
 
             var armsPivot = new GameObject("FirstPersonArmsRoot");
             armsPivot.transform.SetParent(camGo.transform, false);
@@ -1486,15 +1517,51 @@ namespace EmberIsle.Editor
             torchLight.shadows = LightShadows.None;
             torchLight.enabled = false;
 
+            // Third-person Avatar rig (ShadowsOnly in 1P, Visible in F5 3P Back/Front; no colliders)
+            var tpAvatarGo = new GameObject("ThirdPersonAvatar");
+            tpAvatarGo.transform.SetParent(playerGo.transform, false);
+
+            GameObject[] BuildPlayerAvatarGroup(string prefix, Mesh[] meshes, Material[][] matsPerMesh, bool firstActive)
+            {
+                int n = meshes != null ? meshes.Length : 0;
+                var arr = new GameObject[n];
+                for (int i = 0; i < n; i++)
+                {
+                    var go = new GameObject($"{prefix}_{i}");
+                    go.transform.SetParent(tpAvatarGo.transform, false);
+                    if (meshes[i] != null)
+                    {
+                        go.AddComponent<MeshFilter>().sharedMesh = meshes[i];
+                        Material[] mats = (matsPerMesh != null && i < matsPerMesh.Length) ? matsPerMesh[i] : null;
+                        go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                    }
+                    go.SetActive(firstActive && i == 0);
+                    arr[i] = go;
+                }
+                return arr;
+            }
+
+            GameObject[] tpBodies = BuildPlayerAvatarGroup("TP_Body", bodyMeshes, bodyMatsPerPreset, true);
+            GameObject[] tpHairs = BuildPlayerAvatarGroup("TP_Hair", hairMeshes, hairMatsPerStyle, true);
+            GameObject[] tpFacials = BuildPlayerAvatarGroup("TP_Facial", facialHairMeshes, facialHairMatsPerStyle, false);
+            GameObject[] tpAccs = BuildPlayerAvatarGroup("TP_Accessory", accessoryMeshes, accessoryMatsPerStyle, false);
+
+            var tpHandSocket = new GameObject("ThirdPersonHandSocket");
+            tpHandSocket.transform.SetParent(tpAvatarGo.transform, false);
+            tpHandSocket.transform.localPosition = new Vector3(0.30f, 1.05f, 0.34f);
+            tpHandSocket.transform.localRotation = Quaternion.Euler(14f, 0f, -6f);
+
             playerGo.AddComponent<PlayerInputReader>();
             playerGo.AddComponent<FirstPersonController>().Configure(camPivot.transform, feelConfig, impulse);
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
             vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig);
-            playerGo.AddComponent<BaseBuildingController>().Configure(camGo.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
-            playerGo.AddComponent<PlayerSurvivalController>().Configure(camGo.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
-            playerGo.AddComponent<PlayerInteractionController>().Configure(camGo.transform, promptEv, worldBadgeEv);
-            playerGo.AddComponent<CoastalFishingController>().Configure(camGo.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv);
-            playerGo.AddComponent<CharacterAppearanceSync>().Configure(charProfile, charProfileEv, armsRend);
+            playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
+            playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
+            playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
+            playerGo.AddComponent<CoastalFishingController>().Configure(camPivot.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv);
+            playerGo.AddComponent<CharacterAppearanceSync>().Configure(
+                charProfile, charProfileEv, armsPivot, armsMeshGo.transform, armsRend,
+                tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform);
 
             // Ambient drifting sunlit dust motes / forest pollen attached subtly near player
             var atmoGo = new GameObject("IslandAtmosphereParticles");
@@ -1750,7 +1817,9 @@ namespace EmberIsle.Editor
                 itemToastEv, worldBadgeEv, toastPreviewRt,
                 invSnapEv, craftReqEv, invActEv, buildStateEv, selectPieceEv,
                 charProfile, charProfileEv, confirmCharEv, creatorStateEv,
-                charPreviewRt, maleBodyMesh, maleBodyMats, femaleBodyMesh, femaleBodyMats, hairMeshes, hairMats, uiSprites);
+                charPreviewRt,
+                bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
+                uiSprites);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -2015,27 +2084,125 @@ namespace EmberIsle.Editor
         private static CharacterProfileSO BuildCharacterProfileAsset()
         {
             var profile = CreateOrLoadAsset<CharacterProfileSO>(Root + "/Config/CharacterProfile.asset");
-            profile.activeAppearance = new CharacterAppearanceData
-            {
-                survivorName = "Castaway",
-                bodyPreset = 0,
-                hairStyle = 0,
-                skinToneIndex = 1,
-                outfitIndex = 0,
-                hasCreatedCharacter = false
-            };
+            CharacterProfileSO defaults = ScriptableObject.CreateInstance<CharacterProfileSO>();
+            profile.bodyNames = defaults.bodyNames;
+            profile.skinTones = defaults.skinTones;
+            profile.outfits = defaults.outfits;
+            profile.hairNames = defaults.hairNames;
+            profile.hairColors = defaults.hairColors;
+            profile.eyeColors = defaults.eyeColors;
+            profile.facialHairNames = defaults.facialHairNames;
+            profile.accessoryNames = defaults.accessoryNames;
+            profile.activeAppearance = defaults.activeAppearance;
+            Object.DestroyImmediate(defaults);
             EditorUtility.SetDirty(profile);
             return profile;
         }
 
+        private static GameFeelConfigSO BuildGameFeelConfigAsset()
+        {
+            var cfg = CreateOrLoadAsset<GameFeelConfigSO>(Root + "/Config/GameFeelConfig.asset");
+            if (cfg.baseFov < 40f) cfg.baseFov = 72f;
+            if (cfg.sprintFovBoost <= 0.1f) cfg.sprintFovBoost = 6.0f;
+            if (cfg.directionSmoothTime <= 0.005f) cfg.directionSmoothTime = 0.08f;
+            if (cfg.decelDuration <= 0.01f) cfg.decelDuration = 0.11f;
+            if (cfg.thirdPersonDistance < 1f) cfg.thirdPersonDistance = 3.4f;
+            if (cfg.thirdPersonHeightOffset <= 0.01f) cfg.thirdPersonHeightOffset = 0.28f;
+            if (cfg.chopImpulseStrength <= 0.01f) cfg.chopImpulseStrength = 0.18f;
+            if (cfg.landImpulseStrength <= 0.01f) cfg.landImpulseStrength = 0.14f;
+            if (cfg.accelerationCurve == null || cfg.accelerationCurve.length < 2)
+                cfg.accelerationCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            if (cfg.decelerationCurve == null || cfg.decelerationCurve.length < 2)
+                cfg.decelerationCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            if (cfg.equipRaiseCurve == null || cfg.equipRaiseCurve.length < 2)
+                cfg.equipRaiseCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
+            if (cfg.swingWindupCurve == null || cfg.swingWindupCurve.length < 2)
+                cfg.swingWindupCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            if (cfg.swingSlashCurve == null || cfg.swingSlashCurve.length < 2)
+                cfg.swingSlashCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            if (cfg.swingRecoveryCurve == null || cfg.swingRecoveryCurve.length < 2)
+                cfg.swingRecoveryCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            if (cfg.jumpLandDipCurve == null || cfg.jumpLandDipCurve.length < 2)
+            {
+                cfg.jumpLandDipCurve = new AnimationCurve(
+                    new Keyframe(0f, 0f),
+                    new Keyframe(0.32f, -0.09f),
+                    new Keyframe(1f, 0f));
+            }
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
         private static UiSpriteSet BuildUiSprites()
         {
-            return new UiSpriteSet
+            var set = new UiSpriteSet
             {
-                roundedCard = CreateOrLoadUiSprite(Root + "/Art/UI/UI_RoundedCard.png", 64, isRing: false, isRounded: true, new Vector4(12f, 12f, 12f, 12f)),
-                whiteFill = CreateOrLoadUiSprite(Root + "/Art/UI/UI_WhiteFill.png", 8, isRing: false, isRounded: false, Vector4.zero),
-                circleRing = CreateOrLoadUiSprite(Root + "/Art/UI/UI_CircleRing.png", 64, isRing: true, isRounded: false, Vector4.zero)
+                roundedCard = ImportUiSpriteAsset(Root + "/Art/UI/UI_RoundedCard.png", new Vector4(22f, 22f, 22f, 22f)),
+                whiteFill = ImportUiSpriteAsset(Root + "/Art/UI/UI_WhiteFill.png", Vector4.zero),
+                circleRing = ImportUiSpriteAsset(Root + "/Art/UI/UI_CircleRing.png", Vector4.zero),
+                circleTrack = ImportUiSpriteAsset(Root + "/Art/UI/UI_CircleTrack.png", Vector4.zero),
+                barTrack = ImportUiSpriteAsset(Root + "/Art/UI/UI_BarTrack.png", new Vector4(18f, 12f, 18f, 12f)),
+                barFill = ImportUiSpriteAsset(Root + "/Art/UI/UI_BarFill.png", Vector4.zero),
+                barTicks = ImportUiSpriteAsset(Root + "/Art/UI/UI_BarTicks.png", Vector4.zero),
+                slotFrame = ImportUiSpriteAsset(Root + "/Art/UI/UI_SlotFrame.png", new Vector4(18f, 18f, 18f, 18f)),
+                slotSelected = ImportUiSpriteAsset(Root + "/Art/UI/UI_SlotSelected.png", new Vector4(18f, 18f, 18f, 18f)),
+                crosshair = ImportUiSpriteAsset(Root + "/Art/UI/UI_Crosshair.png", Vector4.zero),
+                compassPointer = ImportUiSpriteAsset(Root + "/Art/UI/UI_CompassPointer.png", Vector4.zero),
+                iconHeart = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Heart.png", Vector4.zero),
+                iconStamina = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Stamina.png", Vector4.zero),
+                iconThirst = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Thirst.png", Vector4.zero),
+                iconWarmth = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Warmth.png", Vector4.zero),
+                iconFood = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Food.png", Vector4.zero),
+                iconSun = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Sun.png", Vector4.zero),
+                iconMoon = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Moon.png", Vector4.zero),
+                iconCompass = ImportUiSpriteAsset(Root + "/Art/UI/UI_Icon_Compass.png", Vector4.zero),
+                categoryIcons = new Sprite[10]
             };
+
+            string[] catNames =
+            {
+                "UI_Cat_0_Resource.png",
+                "UI_Cat_1_Tool.png",
+                "UI_Cat_2_Weapon.png",
+                "UI_Cat_3_Ammo.png",
+                "UI_Cat_4_Food.png",
+                "UI_Cat_5_Consumable.png",
+                "UI_Cat_6_Farming.png",
+                "UI_Cat_7_Relic.png",
+                "UI_Cat_8_Narrative.png",
+                "UI_Cat_9_Deployable.png"
+            };
+            for (int i = 0; i < catNames.Length; i++)
+            {
+                set.categoryIcons[i] = ImportUiSpriteAsset($"{Root}/Art/UI/{catNames[i]}", Vector4.zero);
+            }
+            return set;
+        }
+
+        private static Sprite ImportUiSpriteAsset(string assetPath, Vector4 border)
+        {
+            if (System.IO.File.Exists(System.IO.Path.GetFullPath(assetPath)))
+            {
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+                var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+                if (importer != null)
+                {
+                    importer.textureType = TextureImporterType.Sprite;
+                    importer.spriteImportMode = SpriteImportMode.Single;
+                    importer.spriteBorder = border;
+                    importer.alphaIsTransparency = true;
+                    importer.mipmapEnabled = false;
+                    importer.filterMode = FilterMode.Bilinear;
+                    var settings = new TextureImporterSettings();
+                    importer.ReadTextureSettings(settings);
+                    settings.spriteMeshType = SpriteMeshType.FullRect;
+                    importer.SetTextureSettings(settings);
+                    importer.SaveAndReimport();
+                }
+                Sprite loaded = AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
+                if (loaded != null) return loaded;
+            }
+            return CreateOrLoadUiSprite(assetPath, 64, isRing: assetPath.Contains("Circle"), isRounded: border.sqrMagnitude > 0.1f, border);
         }
 
         private static Sprite CreateOrLoadUiSprite(string assetPath, int size, bool isRing, bool isRounded, Vector4 border)

@@ -24,9 +24,12 @@ namespace EmberIsle.Core
     public sealed class InventoryModel
     {
         private readonly ItemStack[] _slots;
+        private ItemStack _cursorStack;
+        private int _cursorOriginSlot = -1;
 
         public int SlotCount => _slots.Length;
         public int HotbarCount { get; }
+        public ItemStack CursorStack => _cursorStack;
 
         public event Action OnChanged;
 
@@ -175,6 +178,188 @@ namespace EmberIsle.Core
             OnChanged?.Invoke();
         }
 
+        public bool MoveOrMergeSlot(int fromIndex, int toIndex)
+        {
+            if (fromIndex < 0 || fromIndex >= _slots.Length || toIndex < 0 || toIndex >= _slots.Length || fromIndex == toIndex)
+                return false;
+
+            ItemStack src = _slots[fromIndex];
+            if (src.IsEmpty) return false;
+
+            ItemStack dst = _slots[toIndex];
+            int stackCap = Mathf.Max(1, src.item.maxStack);
+            if (!dst.IsEmpty && dst.item == src.item && !src.item.hasDurability && stackCap > 1 && dst.count < stackCap)
+            {
+                int add = Mathf.Min(src.count, stackCap - dst.count);
+                dst.count += add;
+                src.count -= add;
+                _slots[toIndex] = dst;
+                if (src.count <= 0) src.Clear();
+                _slots[fromIndex] = src;
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            _slots[toIndex] = src;
+            _slots[fromIndex] = dst;
+            OnChanged?.Invoke();
+            return true;
+        }
+
+        public bool LeftClickSlot(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= _slots.Length) return false;
+
+            ItemStack slot = _slots[slotIndex];
+            if (_cursorStack.IsEmpty)
+            {
+                if (slot.IsEmpty) return false;
+                _cursorStack = slot;
+                _cursorOriginSlot = slotIndex;
+                _slots[slotIndex].Clear();
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            if (slot.IsEmpty)
+            {
+                _slots[slotIndex] = _cursorStack;
+                _cursorStack.Clear();
+                _cursorOriginSlot = -1;
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            int stackCap = Mathf.Max(1, _cursorStack.item.maxStack);
+            if (slot.item == _cursorStack.item && !_cursorStack.item.hasDurability && stackCap > 1 && slot.count < stackCap)
+            {
+                int add = Mathf.Min(_cursorStack.count, stackCap - slot.count);
+                slot.count += add;
+                _slots[slotIndex] = slot;
+                _cursorStack.count -= add;
+                if (_cursorStack.count <= 0)
+                {
+                    _cursorStack.Clear();
+                    _cursorOriginSlot = -1;
+                }
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            _slots[slotIndex] = _cursorStack;
+            _cursorStack = slot;
+            _cursorOriginSlot = slotIndex;
+            OnChanged?.Invoke();
+            return true;
+        }
+
+        public bool RightClickSlot(int slotIndex)
+        {
+            if (slotIndex < 0 || slotIndex >= _slots.Length) return false;
+
+            ItemStack slot = _slots[slotIndex];
+            if (_cursorStack.IsEmpty)
+            {
+                if (slot.IsEmpty) return false;
+                if (slot.item.hasDurability || slot.count <= 1)
+                {
+                    return LeftClickSlot(slotIndex);
+                }
+
+                int takeHalf = Mathf.CeilToInt(slot.count * 0.5f);
+                _cursorStack = new ItemStack
+                {
+                    item = slot.item,
+                    count = takeHalf,
+                    durability = 0f
+                };
+                _cursorOriginSlot = slotIndex;
+                slot.count -= takeHalf;
+                if (slot.count <= 0) slot.Clear();
+                _slots[slotIndex] = slot;
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            int stackCap = Mathf.Max(1, _cursorStack.item.maxStack);
+            if (slot.IsEmpty)
+            {
+                _slots[slotIndex] = new ItemStack
+                {
+                    item = _cursorStack.item,
+                    count = 1,
+                    durability = _cursorStack.item.hasDurability ? _cursorStack.durability : 0f
+                };
+                _cursorStack.count -= 1;
+                if (_cursorStack.count <= 0)
+                {
+                    _cursorStack.Clear();
+                    _cursorOriginSlot = -1;
+                }
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            if (slot.item == _cursorStack.item && !_cursorStack.item.hasDurability && stackCap > 1 && slot.count < stackCap)
+            {
+                slot.count += 1;
+                _slots[slotIndex] = slot;
+                _cursorStack.count -= 1;
+                if (_cursorStack.count <= 0)
+                {
+                    _cursorStack.Clear();
+                    _cursorOriginSlot = -1;
+                }
+                OnChanged?.Invoke();
+                return true;
+            }
+
+            return LeftClickSlot(slotIndex);
+        }
+
+        public bool ReturnCursorToInventory()
+        {
+            if (_cursorStack.IsEmpty)
+            {
+                _cursorOriginSlot = -1;
+                return false;
+            }
+
+            ItemStack held = _cursorStack;
+            _cursorStack.Clear();
+            int origin = _cursorOriginSlot;
+            _cursorOriginSlot = -1;
+
+            if (origin >= 0 && origin < _slots.Length)
+            {
+                ItemStack orig = _slots[origin];
+                if (orig.IsEmpty)
+                {
+                    _slots[origin] = held;
+                    OnChanged?.Invoke();
+                    return true;
+                }
+                int cap = Mathf.Max(1, held.item.maxStack);
+                if (orig.item == held.item && !held.item.hasDurability && orig.count + held.count <= cap)
+                {
+                    orig.count += held.count;
+                    _slots[origin] = orig;
+                    OnChanged?.Invoke();
+                    return true;
+                }
+            }
+
+            int leftover = AddItem(held.item, held.count, held.durability);
+            if (leftover > 0)
+            {
+                // Keep overflow safely in cursor rather than losing items if pack is completely full
+                _cursorStack = held;
+                _cursorStack.count = leftover;
+            }
+            OnChanged?.Invoke();
+            return true;
+        }
+
         public int FindFirstSlot(ItemCategory category)
         {
             for (int i = 0; i < _slots.Length; i++)
@@ -186,6 +371,7 @@ namespace EmberIsle.Core
 
         public List<ItemStack> ExtractAllForDropPouch()
         {
+            ReturnCursorToInventory();
             var dropped = new List<ItemStack>(_slots.Length);
             for (int i = 0; i < _slots.Length; i++)
             {
@@ -194,6 +380,12 @@ namespace EmberIsle.Core
                     dropped.Add(_slots[i]);
                     _slots[i].Clear();
                 }
+            }
+            if (!_cursorStack.IsEmpty)
+            {
+                dropped.Add(_cursorStack);
+                _cursorStack.Clear();
+                _cursorOriginSlot = -1;
             }
             if (dropped.Count > 0)
             {
@@ -204,6 +396,8 @@ namespace EmberIsle.Core
 
         public void Clear()
         {
+            _cursorStack.Clear();
+            _cursorOriginSlot = -1;
             for (int i = 0; i < _slots.Length; i++) _slots[i].Clear();
             OnChanged?.Invoke();
         }
