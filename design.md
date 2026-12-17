@@ -14,7 +14,7 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Complete 24-Item 3D Catalog (`ItemMeshShape` 1:1)
+## 3. Complete 33-Item 3D Catalog (`ItemMeshShape` 1:1)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|
 | 1 | `WoodLog` | Resource | Fuel (+35s campfire), build material | Bark-textured split log with rings |
@@ -35,21 +35,36 @@
 | 16 | `WildBerry` | Food | +10 MaxHP, +25 MaxStam, +8 Thirst (120s) | Cluster of bright berries + leaf |
 | 17 | `GlowMushroom` | Food | +15 MaxHP, +30 MaxStam (150s), night glow | Cyan-capped stylized mushroom |
 | 18 | `MushroomSoup` | Food | +45 MaxHP, +40 MaxStam, +25 Thirst (240s) | Wooden bowl with steaming broth & spoon |
-| 19 | `WaterFlask` | Consumable | +45 Thirst, +10 Warmth cooldown | Corked leather/bamboo canteen |
+| 19 | `WaterFlask` | Consumable/Tool | +45 Thirst, +10 Warmth; waters `CropPlot` (`2x` growth) | Corked leather/bamboo canteen |
 | 20 | `HerbBandage` | Consumable | Instant +35 HP heal | Rolled linen wrap + green herb leaf |
-| 21 | `BerrySeed` | Farming | Plant in `CropPlot` -> grows 3 WildBerries | Winged seed pod |
+| 21 | `BerrySeed` | Farming | Plant in `CropPlot` -> Wild Berries | Winged seed pod |
 | 22 | `AncientShard` | Relic | Required for Conduit Awakening ending | Floating glowing teal crystal prism |
 | 23 | `RadioBattery` | Relic | Required for Flare/Radio Rescue ending | Industrial yellow-steel power cell |
 | 24 | `CastawayJournal` | Narrative | Opens survivor lore knots | Leather-bound weathered notebook |
+| 25 | `EmberHerbSeed` | Farming | Plant in `CropPlot` -> Ember Herb | Warm-tinted herbal seed pod |
+| 26 | `EmberHerb` | Food/Ingredient | +12 MaxHP, +15 Warmth buff / Hearty Stew spice | Serrated glowing-vein herb sprig |
+| 27 | `SunRootSeed` | Farming | Plant in `CropPlot` -> Sun Root | Earthy golden tuber bulb seed |
+| 28 | `SunRoot` | Food/Ingredient | +20 MaxHP, +20 MaxStam, +10 Thirst (150s) | Golden taproot vegetable |
+| 29 | `FishingRod` | Tool | Coastal shoreline fishing (`LMB`/`E`) | Curved lashed bamboo rod + float line |
+| 30 | `CoastalTrout` | Fish/Cookable | Caught near beach; cook at Campfire | Speckled blue-silver coastal trout |
+| 31 | `LagoonPerch` | Fish/Cookable | Caught near Emerald Lagoon reefs | Deep-emerald coastal perch |
+| 32 | `GrilledFish` | Food | +38 MaxHP, +30 MaxStam (210s) | Skewered golden-seared fish fillet |
+| 33 | `HeartyStew` | Food | +60 MaxHP, +50 MaxStam, +30 Thirst (300s) | Rich carved bowl stew w/ root & herb |
 
-## 4. Game Modes (`SurvivalModeConfigSO`)
+## 4. Stage 3 Systems & UI Highlights
+- **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports `BerrySeed`, `EmberHerbSeed`, and `SunRootSeed`, swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` enables shoreline casting with `FishingRod`.
+- **Perimeter Defense & Incremental Building (The Forest Branch):** `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (defensive wall + `IWarmthSource`), and `BlueprintSiteInteractable` incremental material delivery (`CozySandbox` `0.5x` or free toggle).
+- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`22` recipes w/ 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
+- **3D PBR Character Creation (`CharacterCreationPanel`):** Once-per-run studio with `Male/Female` body variants, `4` hair styles, `5` skin tones, `3` matte outfits, survivor naming, 360° turntable, first-person arm/sleeve synchronization (`CharacterAppearanceSync`), and `EmberIsleSaveData` persistence.
+
+## 5. Game Modes (`SurvivalModeConfigSO`)
 - **Survival (Default):** Hunger/Thirst/Warmth 1.0x drain, Blood Moon every 3 nights, Drop-and-Return death pouch at death site + Bed respawn.
 - **BloodMoonHardcore:** 1.35x drain, 1.4x enemy damage, Blood Moon every 2 nights, Permadeath (run reset on death).
 - **CozySandbox:** 0.0x thirst/warmth drain, no hostile night stalkers, 0.5x building material costs (min 1) or free creative building toggle.
 
-## 5. Controls
+## 6. Controls
 - `WASD` Move | `Shift` Sprint | `Space` Jump | `Mouse` Look
-- `LMB` Use/Chop/Attack/Place Build | `RMB` Alt Action / Cancel Build
-- `E` Interact / Pickup / Cook / Harvest | `F` Quick-Eat / Drink
+- `LMB` Use/Chop/Attack/Fish/Water/Place Build | `RMB` Alt Action / Cancel Build
+- `E` Interact / Pickup / Cook / Harvest / Rearm Trap / Feed Blueprint | `F` Quick-Eat / Drink
 - `1-8` or `Scroll` Hotbar | `Q` Drop Held 3D Item
-- `Tab` Inventory, Crafting & 3D Item Inspector | `B` Build Mode | `R` Rotate Build 90° | `Esc` Mode/Pause Menu
+- `Tab` Inventory, 3-Col Crafting & 3D Item Inspector | `B` Build Mode | `R` Rotate Build 90° | `M` Map | `Esc` Mode/Pause Menu
