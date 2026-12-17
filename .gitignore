@@ -14,6 +14,7 @@
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -30,3 +31,4 @@
 unity_build.log
 unity_tests.log
 editmode_results.xml
+playmode_results.xml

@@ -9,3 +9,5 @@ modes:
   - Survival
   - BloodMoonHardcore
   - CozySandbox
+stage: Production
+workflow: standard

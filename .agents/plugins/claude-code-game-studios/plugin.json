@@ -1,0 +1,12 @@
+{
+  "name": "claude-code-game-studios",
+  "displayName": "Claude Code Game Studios",
+  "version": "1.3.0",
+  "description": "Full indie game studio workflow imported from Donchitos/Claude-Code-Game-Studios: 78 workflow skills, 49 studio specialist agents, and Unity/Godot/Unreal/Web production pipelines.",
+  "author": "Donchitos",
+  "homepage": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+  "repository": "https://github.com/Donchitos/Claude-Code-Game-Studios",
+  "skills": [
+    "./skills"
+  ]
+}

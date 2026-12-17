@@ -7,7 +7,7 @@
 
 ## 2. Unity 6 API & Realistic PBR Rules
 - Always use `Rigidbody.linearVelocity` (never `Rigidbody.velocity`).
-- Always use `Object.FindFirstObjectByType<T>()` (never `FindObjectOfType`).
+- Always use `Object.FindAnyObjectByType<T>()` (never `FindObjectOfType` or deprecated `FindFirstObjectByType`).
 - Always use `UnityEngine.InputSystem` (`Keyboard.current`, `Mouse.current`, `Gamepad.current`) rather than legacy `UnityEngine.Input`.
 - For runtime uGUI text that must render cleanly out-of-the-box without TMP Essentials prompts, use `UnityEngine.UI.Text` with `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")`.
 - **Realistic Indie PBR Standard:** All 3D models must use smooth UV-mapped multi-submesh geometry with real Tangent-Space Normal maps (`_BumpMap`) and Metallic/Smoothness masks (`_MetallicGlossMap` R=Metallic, A=Smoothness) on `Universal Render Pipeline/Lit`, or custom URP `17.6.0` HLSL shaders (`Core.hlsl` + `Lighting.hlsl` + `CBUFFER_START(UnityPerMaterial)` + `UniversalForward`, `ShadowCaster`, `DepthOnly`). Flat plastic untextured blocks are strictly forbidden.
