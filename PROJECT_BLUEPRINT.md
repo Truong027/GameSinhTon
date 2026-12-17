@@ -4,24 +4,25 @@
 ```text
 Assets/_Project/
 ├── Art/
-│   ├── Materials/           # URP Lit PBR multi-material sets (calibrated roughness/AO), Triplanar Terrain, Realistic Water, Foliage Wind, Skybox
-│   ├── Meshes/              # Smooth UV-mapped multi-submesh .asset meshes (33 items, 13 build pieces, 5 nodes, articulated creatures, 5-finger FP arms, character body/hair variants, 6-region terrain)
-│   └── Textures/PBR/        # 21 seamless 512x512 Albedo + Normal + Metallic/Smoothness triplets (63 PNGs, incl. Soil_Wet & Fish_Scale)
+│   ├── Materials/           # URP Lit PBR multi-material sets (calibrated roughness/AO, MetalCopper/Bronze/Steel/Gold/Silver/ObsidianGlass/CrystalGem), Triplanar Terrain, Realistic Water, Foliage Wind, Skybox
+│   ├── Meshes/              # Smooth UV-mapped multi-submesh .asset meshes (83 items, 13 build pieces, 7 nodes, articulated creatures, 5-finger FP arms, character variants, 6-region terrain)
+│   ├── Textures/PBR/        # 24 seamless PBR triplets (512x512 Albedo + Normal + Metallic/Smoothness: 28 Albedo incl. 4 alpha foliage cards, 29 Normal incl. Water_Normal)
+│   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, and category/vital icons
 ├── Config/
 │   ├── Modes/               # SurvivalModeConfigSO (Survival, BloodMoonHardcore, CozySandbox w/ buildCostMultiplier & freeBuildCost)
-│   ├── Character/           # Default CharacterProfileSO asset
-│   ├── Items/               # 33 ItemDataSO assets (24 base + 9 Stage 3 farming/fishing/cooking)
-│   ├── Recipes/             # 22 CraftingRecipeSO assets
+│   ├── Character/           # Default CharacterProfileSO asset (4 bodies, 8 hairs, 8 hair/skin tones, 5 eyes, 4 beards, 4 accessories, 6 outfits)
+│   ├── Items/               # 83 ItemDataSO assets (33 base/Stage 3 + 50 Batch 1 tiered woods, ores, gems, ingots, tools/weapons)
+│   ├── Recipes/             # 54 CraftingRecipeSO assets (22 base/Stage 3 + 32 Batch 1 recipes)
 │   ├── BuildPieces/         # 13 BuildPieceDataSO assets
 │   ├── Events/              # Dedicated SO Event Channel assets (incl. Stage 3 UI/Craft/Toast/Badge/Character channels)
 │   └── GameFeelConfig.asset # GameFeelConfigSO
 ├── Narrative/
 │   └── emberisle_story.ink  # 3-Act branching Ink story (3 endings)
 ├── Prefabs/
-│   ├── Items_World/         # 33 physical 3D pickup prefabs
-│   ├── Items_Viewmodel/     # 33 first-person held 3D prefabs
+│   ├── Items_World/         # 83 physical 3D pickup prefabs
+│   ├── Items_Viewmodel/     # 83 first-person held 3D prefabs
 │   ├── BuildPieces/         # 13 snap-grid / station prefabs (incl. DeadfallTrap & BrazierPalisade)
-│   ├── Nodes/               # 5 resource node prefabs
+│   ├── Nodes/               # 7 resource node prefabs (incl. CopperVein & CoalVein; 185 placed across biomes)
 │   ├── Character/           # Sculpted rigged-style 3D PBR survivor studio character prefab
 │   └── Creatures/           # WildBoar & ShadowStalker prefabs
 ├── Scenes/
@@ -31,15 +32,15 @@ Assets/_Project/
 │   ├── Narrative/           # EmberIsle.Narrative.asmdef (InkStoryRunner, NarrativeManager)
 │   ├── Gameplay/            # EmberIsle.Gameplay.asmdef (Managers, SaveLoadManager, Farming/Fishing, Traps, BlueprintSiteInteractable, CharacterAppearanceSync, NightCreatureAI)
 │   ├── UI/                  # EmberIsle.UI.asmdef (Obsidian Slate & Warm Ember HUD, 3-Col Craft, BuildModeHud, ItemToast3DPanel, BloodMoonAlertBanner, DiegeticWorldBadgeController, CharacterCreationPanel)
-│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder, EmberIsleUiSceneBuilder, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralCharacterMeshBuilder)
+│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder, EmberIsleUiSceneBuilder, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ItemCatalogBatch1Definitions, ProceduralCharacterMeshBuilder)
 ├── Shaders/
 │   ├── EmberIsle_StylizedLit.shader
 │   ├── EmberIsle_Water.shader
 │   ├── EmberIsle_PBRTerrain.shader
 │   └── EmberIsle_FoliageWind.shader
 └── Tests/
-    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (8 suites: Crafting, DayNight, InkStoryRunner, Inventory, NutritionAndVitals, WorldExpansion, Stage3Expansion, UiAndCharacter)
-    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 5 visual + gameplay playtests)
+    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (9 suites incl. CatalogIntegrityTests)
+    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 6 visual + gameplay playtests)
 ```
 
 ## 2. Core Managers & Data Flow
@@ -57,5 +58,5 @@ Assets/_Project/
 | :--- | :--- | :--- |
 | **1. Greybox Prototype** | FPS locomotion, gather-thunk, inventory, campfire warmth | Complete (included in Vertical Slice architecture) |
 | **2. Vertical Slice** | 24 bespoke 3D items, URP PBR shaders, 3 modes, base building, Blood Moon AI, Ink story, HUD + 3D inspect preview | **Verified** |
-| **3. Content Production** | **Wave 1 + Wave 2 Complete:** Pacific Northwest PBR & Triplanar terrain, 33 items / 22 recipes / 13 build pieces (farming, fishing, traps, blueprint sites), Glassmorphic HUD & 3-col Craft UI & 3D toasts, 3D PBR Character Creator + FP sync | **Verified (`21/21` EditMode + `5/5` PlayMode Passed, 0 errors)** |
+| **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1 Complete:** Matte Pacific Northwest PBR & Triplanar terrain, F5 3-mode Minecraft camera (`F6` QuickSave), rich 3D PBR Character Creator + FP sync, Minecraft drag-drop/split/merge, 29 supersampled HUD icons, recipe search, **83 items / 54 recipes / 13 build pieces**, 185 island nodes (`CopperVein`/`CoalVein`). *(Đợt 2–6 catalog planned next)* | **Verified (`25/25` EditMode + `6/6` PlayMode Passed, `0` log issues; `760d808`, `ec64a1c`)** |
 | **4. Polish & Profiling** | Unity Profiler draw-call / GC pass, extended soak test, clean player build | Planned |

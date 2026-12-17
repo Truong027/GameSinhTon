@@ -14,7 +14,8 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Complete 33-Item 3D Catalog (`ItemMeshShape` 1:1)
+## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 83 Active Assets)
+### A. Core & Stage 3 Set (`#1–#33`)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|
 | 1 | `WoodLog` | Resource | Fuel (+35s campfire), build material | Bark-textured split log with rings |
@@ -51,11 +52,18 @@
 | 32 | `GrilledFish` | Food | +38 MaxHP, +30 MaxStam (210s) | Skewered golden-seared fish fillet |
 | 33 | `HeartyStew` | Food | +60 MaxHP, +50 MaxStam, +30 Thirst (300s) | Rich carved bowl stew w/ root & herb |
 
-## 4. Stage 3 Systems & UI Highlights
+### B. Gói 2 — Đợt 1 Expansion (`#34–#83`, `+50` Items & `+32` Recipes)
+- **Woods & Millwork (`#34–#41`):** `OakLog`, `BirchLog`, `CedarLog`, `Driftwood`, `Charcoal`, `TreeResin`, `WoodPlank`, `HardwoodPlank`.
+- **Minerals, Ores & Gems (`#42–#57`):** `Cobblestone`, `Limestone`, `Granite`, `Basalt`, `Obsidian`, `Clay`, `SandPile`, `Coal`, `CopperOre`, `SilverOre`, `GoldOre`, `Sulfur`, `SaltCrystal`, `Quartz`, `EmeraldGem`, `RubyGem` (`CopperVein` & `CoalVein` nodes spawn in highlands).
+- **Ingots & Fasteners (`#58–#63`):** `CopperIngot`, `BronzeIngot`, `SteelIngot`, `SilverIngot`, `GoldIngot`, `IronNails`.
+- **Tiered Tools, Weapons & Ammo (`#64–#83`):** `CopperAxe`, `IronAxe`, `SteelAxe`, `CopperPickaxe`, `IronPickaxe`, `SteelPickaxe`, `FlintKnife`, `CopperSword`, `IronSword`, `SteelMachete`, `WoodSpear`, `IronSpear`, `ObsidianSpear`, `CopperHoe`, `IronShovel`, `RepairHammer`, `CompositeBow`, `IronArrow`, `SteelArrow`, `FireArrow`.
+- **Roadmap Follow-up (Not Yet Generated):** Đợt 2–6 (expanded crops/flowers, marine seafood & cooking, tiered build pieces, heavy craft stations & furniture, armor & charms).
+
+## 4. Stage 3 & Polish Systems (`Gói 1` + `Gói 2 Đợt 1`)
 - **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports `BerrySeed`, `EmberHerbSeed`, and `SunRootSeed`, swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` enables shoreline casting with `FishingRod`.
 - **Perimeter Defense & Incremental Building (The Forest Branch):** `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (defensive wall + `IWarmthSource`), and `BlueprintSiteInteractable` incremental material delivery (`CozySandbox` `0.5x` or free toggle).
-- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`22` recipes w/ 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
-- **3D PBR Character Creation (`CharacterCreationPanel`):** Once-per-run studio with `Male/Female` body variants, `4` hair styles, `5` skin tones, `3` matte outfits, survivor naming, 360° turntable, first-person arm/sleeve synchronization (`CharacterAppearanceSync`), and `EmberIsleSaveData` persistence.
+- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + 29 supersampled UI frames/icons + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`54` recipes w/ live `SearchInput` filter, 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar, plus Minecraft-style inventory drag-drop/split/merge), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
+- **3D PBR Character Creation & `F5` Camera (`CharacterCreationPanel`):** Once-per-run studio with `4` body presets, `8` hair styles, `8` hair colors, `8` skin tones, `5` eye colors, `4` facial hair styles, `4` accessories, `6` matte outfits, `Randomize` button, survivor naming, 360° turntable, synced FP/3P limbs (`CharacterAppearanceSync`), `AnimationCurve` weapon/hand motion + 6-surface footsteps, `EmberIsleSaveData` persistence, and `F5` First-Person / Third-Person Back / Third-Person Front cycling.
 
 ## 5. Game Modes (`SurvivalModeConfigSO`)
 - **Survival (Default):** Hunger/Thirst/Warmth 1.0x drain, Blood Moon every 3 nights, Drop-and-Return death pouch at death site + Bed respawn.
@@ -67,4 +75,4 @@
 - `LMB` Use/Chop/Attack/Fish/Water/Place Build | `RMB` Alt Action / Cancel Build
 - `E` Interact / Pickup / Cook / Harvest / Rearm Trap / Feed Blueprint | `F` Quick-Eat / Drink
 - `1-8` or `Scroll` Hotbar | `Q` Drop Held 3D Item
-- `Tab` Inventory, 3-Col Crafting & 3D Item Inspector | `B` Build Mode | `R` Rotate Build 90° | `M` Map | `Esc` Mode/Pause Menu
+- `Tab` Inventory, Drag-Drop & 3-Col Crafting (`SearchInput`) | `B` Build Mode | `R` Rotate Build 90° | `F5` Camera View (1P/3P-Back/3P-Front) | `F6` Quick Save | `F9` Quick Load | `M` Map | `Esc` Menu
