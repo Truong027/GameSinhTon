@@ -14,7 +14,7 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 83 Active Assets)
+## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 133 Active Assets)
 ### A. Core & Stage 3 Set (`#1–#33`)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|
@@ -57,12 +57,19 @@
 - **Minerals, Ores & Gems (`#42–#57`):** `Cobblestone`, `Limestone`, `Granite`, `Basalt`, `Obsidian`, `Clay`, `SandPile`, `Coal`, `CopperOre`, `SilverOre`, `GoldOre`, `Sulfur`, `SaltCrystal`, `Quartz`, `EmeraldGem`, `RubyGem` (`CopperVein` & `CoalVein` nodes spawn in highlands).
 - **Ingots & Fasteners (`#58–#63`):** `CopperIngot`, `BronzeIngot`, `SteelIngot`, `SilverIngot`, `GoldIngot`, `IronNails`.
 - **Tiered Tools, Weapons & Ammo (`#64–#83`):** `CopperAxe`, `IronAxe`, `SteelAxe`, `CopperPickaxe`, `IronPickaxe`, `SteelPickaxe`, `FlintKnife`, `CopperSword`, `IronSword`, `SteelMachete`, `WoodSpear`, `IronSpear`, `ObsidianSpear`, `CopperHoe`, `IronShovel`, `RepairHammer`, `CompositeBow`, `IronArrow`, `SteelArrow`, `FireArrow`.
-- **Roadmap Follow-up (Not Yet Generated):** Đợt 2–6 (expanded crops/flowers, marine seafood & cooking, tiered build pieces, heavy craft stations & furniture, armor & charms).
+### C. Gói 2 — Đợt 2 Expansion (`#84–#133`, `+50` Items & `+34` Recipes)
+- **Seeds (`#84–#95`):** `TurnipSeed`, `CarrotSeed`, `PotatoSeed`, `TomatoSeed`, `CornSeed`, `WheatSeed`, `CabbageSeed`, `PumpkinSeed`, `StrawberrySeed`, `OnionSeed`, `GarlicSeed`, `ChiliPepperSeed`.
+- **Farmable Crops (`#96–#107`):** `Turnip`, `Carrot`, `Potato` (cookable -> `BakedPotato`), `Tomato`, `Corn` (cookable -> `RoastedCorn`), `Wheat`, `Cabbage`, `Pumpkin`, `Strawberry`, `Onion`, `Garlic`, `ChiliPepper` (all 12 plantable alongside the original 3 in `CropPlotStation`).
+- **Fruits & Nuts (`#108–#115`):** `RedApple`, `GreenPear`, `IslandPeach`, `GoldenLemon`, `WildOrange`, `Coconut`, `IslandBanana`, `WildAcorn`.
+- **Flowers (`#116–#121`):** `Sunflower`, `WildLavender`, `CrimsonRose`, `CoastalDaisy`, `GoldenMarigold`, `NightLotus` (`WildFlowerPatch` nodes).
+- **Herbs & Honeycomb (`#122–#127`):** `WildMint`, `Chamomile`, `AloeVera`, `SilverSage`, `GingerRoot`, `WildHoneycomb` (`WildHerbPatch` & `AloeCluster` nodes).
+- **Processed Produce, Tea & Salve (`#128–#133`):** `WheatFlour`, `BakedPotato`, `RoastedCorn`, `PumpkinSoup`, `ChamomileTea`, `AloeSalve`.
+- **Roadmap Follow-up (Not Yet Generated):** Đợt 3–6 (marine seafood & cooking, tiered build pieces, heavy craft stations & furniture, armor & charms).
 
-## 4. Stage 3 & Polish Systems (`Gói 1` + `Gói 2 Đợt 1`)
-- **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports `BerrySeed`, `EmberHerbSeed`, and `SunRootSeed`, swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` enables shoreline casting with `FishingRod`.
+## 4. Stage 3 & Polish Systems (`Gói 1` + `Gói 2 Đợt 1–2`)
+- **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports **15 crop species** (`BerrySeed`, `EmberHerbSeed`, `SunRootSeed`, plus 12 Batch 2 seeds), swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` enables shoreline casting with `FishingRod`.
 - **Perimeter Defense & Incremental Building (The Forest Branch):** `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (defensive wall + `IWarmthSource`), and `BlueprintSiteInteractable` incremental material delivery (`CozySandbox` `0.5x` or free toggle).
-- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + 29 supersampled UI frames/icons + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`54` recipes w/ live `SearchInput` filter, 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar, plus Minecraft-style inventory drag-drop/split/merge), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
+- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + 29 supersampled UI frames/icons + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`88` recipes w/ live `SearchInput` filter, 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar, plus Minecraft-style inventory drag-drop/split/merge), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
 - **3D PBR Character Creation & `F5` Camera (`CharacterCreationPanel`):** Once-per-run studio with `4` body presets, `8` hair styles, `8` hair colors, `8` skin tones, `5` eye colors, `4` facial hair styles, `4` accessories, `6` matte outfits, `Randomize` button, survivor naming, 360° turntable, synced FP/3P limbs (`CharacterAppearanceSync`), `AnimationCurve` weapon/hand motion + 6-surface footsteps, `EmberIsleSaveData` persistence, and `F5` First-Person / Third-Person Back / Third-Person Front cycling.
 
 ## 5. Game Modes (`SurvivalModeConfigSO`)
