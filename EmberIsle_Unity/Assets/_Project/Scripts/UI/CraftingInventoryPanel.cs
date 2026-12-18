@@ -385,9 +385,7 @@ namespace EmberIsle.UI
                 _lastGhostCount = held.count;
                 if (_dragGhostSwatch != null)
                 {
-                    ApplyCategoryIcon(_dragGhostSwatch, held.item);
-                    Color tc = held.item.useVisualTint ? held.item.visualTint : held.item.accentColor;
-                    _dragGhostSwatch.color = Color.Lerp(Color.white, tc, 0.55f);
+                    ApplyItemIcon(_dragGhostSwatch, held.item, 0.55f);
                 }
                 if (_dragGhostLabel != null)
                 {
@@ -515,9 +513,7 @@ namespace EmberIsle.UI
 
                 if (_recipeSwatches != null && i < _recipeSwatches.Length && _recipeSwatches[i] != null)
                 {
-                    ApplyCategoryIcon(_recipeSwatches[i], r.outputItem);
-                    Color c = r.outputItem.useVisualTint ? r.outputItem.visualTint : r.outputItem.accentColor;
-                    _recipeSwatches[i].color = Color.Lerp(Color.white, c, 0.6f);
+                    ApplyItemIcon(_recipeSwatches[i], r.outputItem, 0.6f);
                 }
 
                 if (_recipeNames != null && i < _recipeNames.Length && _recipeNames[i] != null)
@@ -579,15 +575,23 @@ namespace EmberIsle.UI
             return false;
         }
 
-        private void ApplyCategoryIcon(Image img, ItemDataSO item)
+        private void ApplyItemIcon(Image img, ItemDataSO item, float fallbackTintWeight = 0.6f)
         {
-            if (img == null || item == null || _categoryIcons == null || _categoryIcons.Length == 0) return;
-            int idx = Mathf.Clamp((int)item.category, 0, _categoryIcons.Length - 1);
-            if (_categoryIcons[idx] != null)
+            if (img == null || item == null) return;
+            img.preserveAspect = true;
+            if (item.icon != null)
             {
-                img.sprite = _categoryIcons[idx];
-                img.preserveAspect = true;
+                img.sprite = item.icon;
+                img.color = Color.white;
+                return;
             }
+            if (_categoryIcons != null && _categoryIcons.Length > 0)
+            {
+                int idx = Mathf.Clamp((int)item.category, 0, _categoryIcons.Length - 1);
+                if (_categoryIcons[idx] != null) img.sprite = _categoryIcons[idx];
+            }
+            Color c = item.useVisualTint ? item.visualTint : item.accentColor;
+            img.color = Color.Lerp(Color.white, c, fallbackTintWeight);
         }
 
         private void RefreshSelectedRecipeDetails()
@@ -642,9 +646,7 @@ namespace EmberIsle.UI
 
                     if (_ingredientSwatches != null && i < _ingredientSwatches.Length && _ingredientSwatches[i] != null)
                     {
-                        ApplyCategoryIcon(_ingredientSwatches[i], ing.item);
-                        Color ic = ing.item.useVisualTint ? ing.item.visualTint : ing.item.accentColor;
-                        _ingredientSwatches[i].color = Color.Lerp(Color.white, ic, 0.6f);
+                        ApplyItemIcon(_ingredientSwatches[i], ing.item, 0.6f);
                     }
 
                     if (_ingredientNames != null && i < _ingredientNames.Length && _ingredientNames[i] != null)
@@ -709,22 +711,21 @@ namespace EmberIsle.UI
                     _inventoryIcons[i].enabled = !s.IsEmpty;
                     if (!s.IsEmpty)
                     {
-                        ApplyCategoryIcon(_inventoryIcons[i], s.item);
-                        Color ic = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
-                        _inventoryIcons[i].color = Color.Lerp(Color.white, ic, 0.6f);
+                        ApplyItemIcon(_inventoryIcons[i], s.item, 0.6f);
                     }
                 }
 
                 if (_inventoryButtonTexts != null && i < _inventoryButtonTexts.Length && _inventoryButtonTexts[i] != null)
                 {
                     bool hasIcon = _inventoryIcons != null && i < _inventoryIcons.Length && _inventoryIcons[i] != null;
+                    string shortName = !s.IsEmpty ? ShortInvName(s.item.displayName) : string.Empty;
                     if (hasIcon)
                     {
                         _inventoryButtonTexts[i].text = s.IsEmpty
                             ? "<color=#475569>—</color>"
                             : (s.item.hasDurability
-                                ? $"{s.item.displayName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
-                                : $"{s.item.displayName}\n<color=#F59E0B>x{s.count}</color>");
+                                ? $"{shortName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
+                                : $"{shortName}\n<color=#F59E0B>x{s.count}</color>");
                     }
                     else
                     {
@@ -732,8 +733,8 @@ namespace EmberIsle.UI
                         _inventoryButtonTexts[i].text = s.IsEmpty
                             ? $"{prefix}\n<color=#475569>—</color>"
                             : (s.item.hasDurability
-                                ? $"{prefix}\n{s.item.displayName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
-                                : $"{prefix}\n{s.item.displayName}\n<color=#F59E0B>x{s.count}</color>");
+                                ? $"{prefix}\n{shortName}\n<color=#34D399>{Mathf.RoundToInt(s.durability)}</color>"
+                                : $"{prefix}\n{shortName}\n<color=#F59E0B>x{s.count}</color>");
                     }
                 }
             }
@@ -756,6 +757,12 @@ namespace EmberIsle.UI
                 if (_invUseButton != null) _invUseButton.interactable = false;
                 if (_invDropButton != null) _invDropButton.interactable = false;
             }
+        }
+
+        private static string ShortInvName(string full)
+        {
+            if (string.IsNullOrEmpty(full)) return string.Empty;
+            return full.Length <= 15 ? full : full.Substring(0, 14) + "…";
         }
 
         private string BuildItemStatsText(ItemDataSO item)

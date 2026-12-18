@@ -17,6 +17,7 @@ namespace EmberIsle.Core
         public Color accentColor = new Color(0.8f, 0.7f, 0.5f, 1f);
         public bool useVisualTint;
         public Color visualTint = Color.white;
+        public Sprite icon;
 
         [Header("Stack & Durability")]
         [Min(1)]

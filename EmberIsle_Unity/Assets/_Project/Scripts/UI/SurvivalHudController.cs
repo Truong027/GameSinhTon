@@ -48,21 +48,30 @@ namespace EmberIsle.UI
         [SerializeField] private Image[] _hotbarSelectOverlays;
         [SerializeField] private Text[] _hotbarLabels;
         [SerializeField] private Image[] _hotbarDurabilityBars;
+        [SerializeField] private UiMicroInteraction[] _hotbarMicroInteractions;
+        [SerializeField] private GameObject _heldItemBadgeRoot;
+        [SerializeField] private CanvasGroup _heldItemBadgeGroup;
         [SerializeField] private Text _heldItemBadgeText;
         [SerializeField] private Sprite[] _categoryIcons;
 
         private float _toastTimer;
+        private float _heldBadgeTimer;
+        private int _lastSelectedHotbarIndex = -1;
+        private ItemDataSO _lastHeldItem;
         private TimeSnapshot _lastTime = new TimeSnapshot { dayCount = 1, normalizedTime = 0.28f, ambientTempCelsius = 20f };
         private VitalsSnapshot _lastVitals;
         private InventorySnapshot _lastInventory;
         private bool _hasTime;
         private bool _hasVitals;
 
+        private const float HeldBadgeDuration = 1.5f;
+        private const float HeldBadgeFadeDuration = 0.45f;
+
+        private static readonly string[] CachedCountStrings = BuildCountCache(999);
         private static readonly Color EmptyRingColor = new Color(0.16f, 0.22f, 0.30f, 0.85f);
         private static readonly Color ActiveRingColor = new Color(0.20f, 0.83f, 0.60f, 0.96f);
         private static readonly Color LowRingColor = new Color(0.96f, 0.62f, 0.12f, 0.96f);
-        private static readonly Color EmptyFoodTextColor = new Color(0.42f, 0.50f, 0.60f, 1f);
-        private static readonly Color HotbarSelectedColor = new Color(0.96f, 0.62f, 0.14f, 0.42f);
+        private static readonly Color HotbarSelectedFrameColor = new Color(0.28f, 0.20f, 0.11f, 0.96f);
         private static readonly Color HotbarIdleColor = new Color(0.08f, 0.12f, 0.18f, 0.88f);
 
         public void Configure(
@@ -85,7 +94,10 @@ namespace EmberIsle.UI
             InventoryActionEventChannelSO invActEv = null,
             Image timePhaseIcon = null, Sprite sunSprite = null, Sprite moonSprite = null,
             Image[] foodSlotIcons = null, Image[] hotbarIcons = null, Image[] hotbarSelectOverlays = null,
-            Sprite[] categoryIcons = null)
+            Sprite[] categoryIcons = null,
+            UiMicroInteraction[] hotbarMicroInteractions = null,
+            GameObject heldItemBadgeRoot = null,
+            CanvasGroup heldItemBadgeGroup = null)
         {
             _vitalsEvent = vitalsEv;
             _timeEvent = timeEv;
@@ -100,6 +112,9 @@ namespace EmberIsle.UI
             _hotbarIcons = hotbarIcons;
             _hotbarSelectOverlays = hotbarSelectOverlays;
             _categoryIcons = categoryIcons;
+            _hotbarMicroInteractions = hotbarMicroInteractions;
+            _heldItemBadgeRoot = heldItemBadgeRoot;
+            _heldItemBadgeGroup = heldItemBadgeGroup;
             _hpFill = hpFill;
             _hpText = hpText;
             _staminaFill = staminaFill;
@@ -146,6 +161,8 @@ namespace EmberIsle.UI
         {
             if (_promptRoot != null) _promptRoot.SetActive(false);
             if (_toastRoot != null) _toastRoot.SetActive(false);
+            if (_heldItemBadgeGroup != null) _heldItemBadgeGroup.alpha = 0f;
+            if (_heldItemBadgeRoot != null) _heldItemBadgeRoot.SetActive(false);
             if (_hotbarFrames != null && _inventoryActionEvent != null)
             {
                 for (int i = 0; i < Mathf.Min(8, _hotbarFrames.Length); i++)
@@ -169,6 +186,23 @@ namespace EmberIsle.UI
             {
                 _toastTimer -= Time.unscaledDeltaTime;
                 if (_toastTimer <= 0f && _toastRoot != null) _toastRoot.SetActive(false);
+            }
+
+            if (_heldBadgeTimer > 0f)
+            {
+                _heldBadgeTimer -= Time.unscaledDeltaTime;
+                if (_heldBadgeTimer <= 0f)
+                {
+                    _heldBadgeTimer = 0f;
+                    if (_heldItemBadgeGroup != null) _heldItemBadgeGroup.alpha = 0f;
+                    if (_heldItemBadgeRoot != null && _heldItemBadgeRoot.activeSelf) _heldItemBadgeRoot.SetActive(false);
+                }
+                else if (_heldItemBadgeGroup != null)
+                {
+                    _heldItemBadgeGroup.alpha = _heldBadgeTimer >= HeldBadgeFadeDuration
+                        ? 1f
+                        : Mathf.Clamp01(_heldBadgeTimer / HeldBadgeFadeDuration);
+                }
             }
         }
 
@@ -216,9 +250,18 @@ namespace EmberIsle.UI
             if (_foodSlotIcons != null && idx < _foodSlotIcons.Length && _foodSlotIcons[idx] != null)
             {
                 Image ic = _foodSlotIcons[idx];
-                ic.color = filled
-                    ? Color.Lerp(Color.white, slot.food.accentColor, 0.55f)
-                    : new Color(0.55f, 0.64f, 0.76f, 0.48f);
+                ic.preserveAspect = true;
+                if (filled && slot.food.icon != null)
+                {
+                    ic.sprite = slot.food.icon;
+                    ic.color = Color.white;
+                }
+                else
+                {
+                    ic.color = filled
+                        ? Color.Lerp(Color.white, slot.food.accentColor, 0.55f)
+                        : new Color(0.55f, 0.64f, 0.76f, 0.48f);
+                }
             }
 
             if (_foodSlotTexts != null && idx < _foodSlotTexts.Length && _foodSlotTexts[idx] != null)
@@ -284,16 +327,29 @@ namespace EmberIsle.UI
             _lastInventory = snap;
             RefreshUnifiedTimeStatus();
 
-            if (_hotbarLabels == null || snap.slots == null) return;
-            int count = Mathf.Min(8, Mathf.Min(snap.slots.Length, _hotbarLabels.Length));
+            if (snap.slots == null) return;
+            bool selectionChanged = snap.selectedHotbarIndex != _lastSelectedHotbarIndex;
+            int count = Mathf.Min(8, snap.slots.Length);
+
             for (int i = 0; i < count; i++)
             {
                 ItemStack s = snap.slots[i];
                 bool selected = i == snap.selectedHotbarIndex;
+                Color frameCol = selected ? HotbarSelectedFrameColor : HotbarIdleColor;
 
-                if (_hotbarFrames != null && i < _hotbarFrames.Length && _hotbarFrames[i] != null)
+                if (_hotbarMicroInteractions != null && i < _hotbarMicroInteractions.Length && _hotbarMicroInteractions[i] != null)
                 {
-                    _hotbarFrames[i].color = selected ? new Color(0.24f, 0.19f, 0.12f, 0.94f) : HotbarIdleColor;
+                    UiMicroInteraction micro = _hotbarMicroInteractions[i];
+                    micro.SetBaseColor(frameCol);
+                    micro.SetSelected(selected);
+                    if (selected && selectionChanged)
+                    {
+                        micro.PulsePop(1.12f);
+                    }
+                }
+                else if (_hotbarFrames != null && i < _hotbarFrames.Length && _hotbarFrames[i] != null)
+                {
+                    _hotbarFrames[i].color = frameCol;
                 }
 
                 if (_hotbarSelectOverlays != null && i < _hotbarSelectOverlays.Length && _hotbarSelectOverlays[i] != null)
@@ -304,38 +360,34 @@ namespace EmberIsle.UI
                 if (_hotbarIcons != null && i < _hotbarIcons.Length && _hotbarIcons[i] != null)
                 {
                     bool hasItem = !s.IsEmpty;
-                    _hotbarIcons[i].enabled = hasItem;
+                    Image hIcon = _hotbarIcons[i];
+                    hIcon.enabled = hasItem;
                     if (hasItem)
                     {
-                        int catIdx = Mathf.Clamp((int)s.item.category, 0, _categoryIcons != null ? _categoryIcons.Length - 1 : 0);
-                        if (_categoryIcons != null && _categoryIcons.Length > 0 && _categoryIcons[catIdx] != null)
+                        hIcon.preserveAspect = true;
+                        if (s.item.icon != null)
                         {
-                            _hotbarIcons[i].sprite = _categoryIcons[catIdx];
+                            hIcon.sprite = s.item.icon;
+                            hIcon.color = Color.white;
                         }
-                        Color c = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
-                        _hotbarIcons[i].color = Color.Lerp(Color.white, c, 0.65f);
+                        else
+                        {
+                            int catIdx = Mathf.Clamp((int)s.item.category, 0, _categoryIcons != null ? _categoryIcons.Length - 1 : 0);
+                            if (_categoryIcons != null && _categoryIcons.Length > 0 && _categoryIcons[catIdx] != null)
+                            {
+                                hIcon.sprite = _categoryIcons[catIdx];
+                            }
+                            Color c = s.item.useVisualTint ? s.item.visualTint : s.item.accentColor;
+                            hIcon.color = Color.Lerp(Color.white, c, 0.65f);
+                        }
                     }
                 }
 
-                if (_hotbarLabels[i] != null)
+                if (_hotbarLabels != null && i < _hotbarLabels.Length && _hotbarLabels[i] != null)
                 {
-                    bool hasRichIcon = _hotbarIcons != null && i < _hotbarIcons.Length && _hotbarIcons[i] != null;
-                    if (hasRichIcon)
-                    {
-                        _hotbarLabels[i].text = s.IsEmpty
-                            ? string.Empty
-                            : (s.item.hasDurability
-                                ? ShortName(s.item.displayName)
-                                : $"{ShortName(s.item.displayName)} <color=#F59E0B>x{s.count}</color>");
-                    }
-                    else
-                    {
-                        _hotbarLabels[i].text = s.IsEmpty
-                            ? $"<color=#64748B>{i + 1}\n—</color>"
-                            : (s.item.hasDurability
-                                ? $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}"
-                                : $"<color=#F8FAFC>{i + 1}</color>\n{ShortName(s.item.displayName)}\n<color=#94A3B8>x{s.count}</color>");
-                    }
+                    _hotbarLabels[i].text = (!s.IsEmpty && !s.item.hasDurability && s.count > 1)
+                        ? FormatCount(s.count)
+                        : string.Empty;
                 }
 
                 if (_hotbarDurabilityBars != null && i < _hotbarDurabilityBars.Length && _hotbarDurabilityBars[i] != null)
@@ -351,16 +403,40 @@ namespace EmberIsle.UI
                 }
             }
 
-            if (_heldItemBadgeText != null)
+            int sel = snap.selectedHotbarIndex;
+            ItemStack held = (sel >= 0 && sel < snap.slots.Length) ? snap.slots[sel] : default;
+            if (selectionChanged || held.item != _lastHeldItem)
             {
-                int sel = snap.selectedHotbarIndex;
-                ItemStack held = (sel >= 0 && sel < snap.slots.Length) ? snap.slots[sel] : default;
-                _heldItemBadgeText.text = held.IsEmpty
-                    ? "UNARMED · [1-8] Select · [Tab] Craft · [B] Build"
-                    : (held.item.hasDurability
-                        ? $"{held.item.displayName.ToUpperInvariant()} ({Mathf.RoundToInt(held.durability)}/{Mathf.RoundToInt(held.item.maxDurability)}) · [LMB] Use · [Q] Drop"
-                        : $"{held.item.displayName.ToUpperInvariant()} x{held.count} · [E] Interact · [Q] Drop");
+                _lastSelectedHotbarIndex = sel;
+                _lastHeldItem = held.item;
+
+                if (!held.IsEmpty)
+                {
+                    if (_heldItemBadgeText != null) _heldItemBadgeText.text = held.item.displayName;
+                    if (_heldItemBadgeRoot != null) _heldItemBadgeRoot.SetActive(true);
+                    if (_heldItemBadgeGroup != null) _heldItemBadgeGroup.alpha = 1f;
+                    _heldBadgeTimer = HeldBadgeDuration;
+                }
+                else
+                {
+                    _heldBadgeTimer = 0f;
+                    if (_heldItemBadgeGroup != null) _heldItemBadgeGroup.alpha = 0f;
+                    if (_heldItemBadgeRoot != null) _heldItemBadgeRoot.SetActive(false);
+                }
             }
+        }
+
+        private static string[] BuildCountCache(int max)
+        {
+            var arr = new string[max + 1];
+            for (int i = 0; i <= max; i++) arr[i] = i.ToString();
+            return arr;
+        }
+
+        private static string FormatCount(int count)
+        {
+            if (count <= 0) return string.Empty;
+            return count < CachedCountStrings.Length ? CachedCountStrings[count] : count.ToString();
         }
 
         private static string ShortName(string full)

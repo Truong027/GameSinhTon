@@ -17,19 +17,23 @@ namespace EmberIsle.Gameplay
         [SerializeField] private GameObject[] _hairRoots;
         [SerializeField] private GameObject[] _facialHairRoots;
         [SerializeField] private GameObject[] _accessoryRoots;
+        [SerializeField] private GameObject[] _outfitDetailRoots;
+        [SerializeField] private Animator _thirdPersonAnimator;
         [SerializeField] private Transform _thirdPersonHandSocket;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
         private int _skinSubmeshIndex = -1;
         private int _sleeveSubmeshIndex = -1;
         private int _leatherSubmeshIndex = -1;
         private MaterialPropertyBlock _mpb;
 
-        private readonly List<Renderer> _thirdPersonRenderers = new List<Renderer>(16);
+        private readonly List<Renderer> _thirdPersonRenderers = new List<Renderer>(24);
         private readonly List<Renderer> _bodyRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _hairRenderers = new List<Renderer>(8);
         private readonly List<Renderer> _facialRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _accessoryRenderers = new List<Renderer>(4);
+        private readonly List<Renderer> _outfitDetailRenderers = new List<Renderer>(4);
 
         private CameraViewMode _currentMode = CameraViewMode.FirstPerson;
         private ItemDataSO _equippedItem;
@@ -49,7 +53,9 @@ namespace EmberIsle.Gameplay
             GameObject[] hairRoots,
             GameObject[] facialHairRoots,
             GameObject[] accessoryRoots,
-            Transform thirdPersonHandSocket)
+            Transform thirdPersonHandSocket,
+            GameObject[] outfitDetailRoots = null,
+            Animator thirdPersonAnimator = null)
         {
             _profile = profile;
             _profileEvent = profileEvent;
@@ -62,6 +68,8 @@ namespace EmberIsle.Gameplay
             _facialHairRoots = facialHairRoots;
             _accessoryRoots = accessoryRoots;
             _thirdPersonHandSocket = thirdPersonHandSocket;
+            _outfitDetailRoots = outfitDetailRoots;
+            _thirdPersonAnimator = thirdPersonAnimator;
             CacheAllRenderers();
         }
 
@@ -122,6 +130,7 @@ namespace EmberIsle.Gameplay
             CacheGroup(_hairRoots, _hairRenderers);
             CacheGroup(_facialHairRoots, _facialRenderers);
             CacheGroup(_accessoryRoots, _accessoryRenderers);
+            CacheGroup(_outfitDetailRoots, _outfitDetailRenderers);
         }
 
         private void CacheGroup(GameObject[] roots, List<Renderer> dest)
@@ -130,9 +139,14 @@ namespace EmberIsle.Gameplay
             if (roots == null) return;
             for (int i = 0; i < roots.Length; i++)
             {
-                Renderer r = roots[i] != null ? roots[i].GetComponentInChildren<Renderer>(true) : null;
-                dest.Add(r);
-                if (r != null) _thirdPersonRenderers.Add(r);
+                if (roots[i] == null) continue;
+                Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < rs.Length; r++)
+                {
+                    if (rs[r] == null) continue;
+                    dest.Add(rs[r]);
+                    _thirdPersonRenderers.Add(rs[r]);
+                }
             }
         }
 
@@ -187,7 +201,18 @@ namespace EmberIsle.Gameplay
 
         public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting)
         {
-            if (_thirdPersonAvatarRoot == null || _currentMode == CameraViewMode.FirstPerson) return;
+            if (_thirdPersonAvatarRoot == null) return;
+
+            if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
+            {
+                float clampedSpeed = isSprinting ? Mathf.Max(0.85f, moveSpeedRatio) : Mathf.Clamp(moveSpeedRatio * 0.6f, 0f, 0.65f);
+                _thirdPersonAnimator.SetFloat(MoveSpeedHash, clampedSpeed, 0.10f, dt);
+                _thirdPersonAvatarRoot.transform.localPosition = _baseAvatarLocalPos;
+                _thirdPersonAvatarRoot.transform.localRotation = Quaternion.identity;
+                return;
+            }
+
+            if (_currentMode == CameraViewMode.FirstPerson) return;
 
             if (moveSpeedRatio > 0.05f)
             {
@@ -238,11 +263,15 @@ namespace EmberIsle.Gameplay
             ToggleArray(_hairRoots, data.hairStyle);
             ToggleArray(_facialHairRoots, data.facialHairIndex - 1);
             ToggleArray(_accessoryRoots, data.accessoryIndex - 1);
+            int detailIdx = (data.outfitIndex == 0 || data.outfitIndex == 3) ? 0
+                : (data.outfitIndex == 1 || data.outfitIndex == 5) ? 1 : 2;
+            ToggleArray(_outfitDetailRoots, detailIdx);
 
             ApplyGroupTints(_bodyRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
             ApplyGroupTints(_hairRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
             ApplyGroupTints(_facialRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
             ApplyGroupTints(_accessoryRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+            ApplyGroupTints(_outfitDetailRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
         }
 
         private void ApplyGroupTints(List<Renderer> renderers, Color skin, Color tunic, Color trousers, Color leather, Color hairCol, Color eyeCol)

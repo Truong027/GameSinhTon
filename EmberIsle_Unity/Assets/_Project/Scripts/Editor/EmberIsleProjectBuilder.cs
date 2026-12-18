@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_Batch2_v12";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_RealisticCharAndTools_v15";
 
         static EmberIsleProjectBuilder()
         {
@@ -58,6 +58,9 @@ namespace EmberIsle.Editor
 
             // 1. Import PBR & VFX textures cleanly and build Material Library
             Dictionary<PbrMatId, Material> pbrMats = BuildPbrMaterialLibrary();
+            EmberIsleAssetImporter.ConfigureCharacterImporters(pbrMats, out GameObject masterCharFbx, out GameObject fpArmsFbx);
+            EmberIsleAssetImporter.BuildOrUpdateAnimatorControllers(masterCharFbx, fpArmsFbx, out RuntimeAnimatorController survivor3PCtrl, out RuntimeAnimatorController fpArmsCtrl);
+            Cubemap studioCubemap = LoadOrCreateStudioCubemap();
             Material terrainMat = BuildTerrainPbrMaterial();
             Material waterMat = BuildWaterMaterial();
             Material skyboxMat = CreateOrUpdateShaderMaterial(Root + "/Art/Materials/Mat_EmberIsle_Sky.mat", "Skybox/Procedural");
@@ -101,8 +104,10 @@ namespace EmberIsle.Editor
 
             SurvivalModeConfigSO[] modes = BuildModes();
 
-            // 3. All 33 Bespoke Realistic 3D Items
+            // 3. All 133 Bespoke Realistic 3D Items & Baked 3D PBR Sprite Icons
             Dictionary<string, ItemDataSO> items = BuildAll33Items(pbrMats, fxFlameMat, fxSparkMat);
+            AssetDatabase.SaveAssets();
+            ItemIconBaker.BakeIcons(items.Values);
 
             // 4. All 22 Crafting Recipes
             CraftingRecipeSO[] recipes = BuildAll22Recipes(items);
@@ -171,7 +176,8 @@ namespace EmberIsle.Editor
                 nodePrefabs, boarPrefab, stalkerPrefab, arrowPrefab, deathPouchPrefab,
                 fpArmsMesh, fpArmMats,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
-                volumeProfile, previewRt, toastPreviewRt, charPreviewRt, uiSprites);
+                volumeProfile, previewRt, toastPreviewRt, charPreviewRt, uiSprites,
+                masterCharFbx, fpArmsFbx, survivor3PCtrl, fpArmsCtrl, studioCubemap);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -249,8 +255,11 @@ namespace EmberIsle.Editor
                 Root + "/Art",
                 Root + "/Art/Materials",
                 Root + "/Art/Meshes",
+                Root + "/Art/Meshes/Character",
+                Root + "/Art/Meshes/Items",
                 Root + "/Art/Textures",
                 Root + "/Art/UI",
+                Root + "/Art/UI/ItemIcons",
                 TexRoot,
                 Root + "/Config",
                 Root + "/Config/Events",
@@ -259,6 +268,7 @@ namespace EmberIsle.Editor
                 Root + "/Config/Recipes",
                 Root + "/Config/BuildPieces",
                 Root + "/Prefabs",
+                Root + "/Prefabs/Character",
                 Root + "/Prefabs/Items_World",
                 Root + "/Prefabs/Items_Viewmodel",
                 Root + "/Prefabs/BuildPieces",
@@ -341,24 +351,28 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.IronForged, "Iron_Forged", Color.white, 0.95f, 0.92f);
             MakePbr(PbrMatId.IronOre, "Iron_Ore", Color.white, 1.35f, 0.88f);
             MakePbr(PbrMatId.FoliagePine, "Foliage_Pine", Color.white, 1.15f, 0.32f);
-            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", Color.white, 1.12f, 0.38f);
+            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", new Color(0.46f, 0.30f, 0.19f, 1f), 0.90f, 1.0f);
             MakePbr(PbrMatId.MeatRaw, "Meat_Raw", Color.white, 1.0f, 0.72f);
             MakePbr(PbrMatId.MeatCooked, "Meat_Cooked", Color.white, 1.05f, 0.62f);
             MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.25f, 0.25f);
             MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.28f, 0.32f);
             MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.3f, 0.85f);
-            MakePbr(PbrMatId.SkinHuman, "Skin_Human", Color.white, 0.85f, 0.34f);
+            Material skinHumanMat = MakePbr(PbrMatId.SkinHuman, "Skin_Human", new Color(0.87f, 0.68f, 0.54f, 1f), 0.10f, 0.90f);
+            skinHumanMat.mainTextureScale = new Vector2(3f, 3f);
+            skinHumanMat.SetFloat("_OcclusionStrength", 0.35f);
             MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 0.95f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
             MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 0.65f);
             MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.15f, 0.28f);
             MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.20f, 0.30f);
             MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.15f, 0.80f);
             MakePbr(PbrMatId.FishScale, "Fish_Scale", Color.white, 1.0f, 0.88f);
-            MakePbr(PbrMatId.ClothTunic, "Leather_Fabric", new Color(1.65f, 1.65f, 1.65f, 1f), 0.90f, 0.36f);
-            MakePbr(PbrMatId.ClothTrousers, "Leather_Fabric", new Color(1.40f, 1.40f, 1.40f, 1f), 0.95f, 0.34f);
-            MakePbr(PbrMatId.HairMat, "Bark_Pine", new Color(1.45f, 1.45f, 1.45f, 1f), 1.05f, 0.26f);
-            MakePbr(PbrMatId.EyeSclera, "Skin_Human", new Color(1.08f, 1.06f, 1.04f, 1f), 0.15f, 0.65f);
-            MakePbr(PbrMatId.EyeIris, "Skin_Human", new Color(1.15f, 1.15f, 1.15f, 1f), 0.20f, 0.72f);
+            Material tunicMat = MakePbr(PbrMatId.ClothTunic, "Cloth_Woven", Color.white, 0.48f, 1.0f);
+            tunicMat.mainTextureScale = new Vector2(2f, 2f);
+            Material trousersMat = MakePbr(PbrMatId.ClothTrousers, "Cloth_Woven", Color.white, 0.52f, 1.0f);
+            trousersMat.mainTextureScale = new Vector2(2f, 2f);
+            MakePbr(PbrMatId.HairMat, "Hair_Strand", new Color(0.24f, 0.16f, 0.11f, 1f), 0.85f, 1.0f);
+            MakePbr(PbrMatId.EyeSclera, "Eye_Sclera", Color.white, 0.10f, 1.0f);
+            MakePbr(PbrMatId.EyeIris, "Eye_Iris", Color.white, 0.18f, 1.0f);
             MakePbr(PbrMatId.MetalCopper, "Metal_Copper", new Color(1.08f, 0.96f, 0.88f, 1f), 0.90f, 0.82f);
             MakePbr(PbrMatId.MetalGold, "Metal_Gold", new Color(1.08f, 1.02f, 0.86f, 1f), 0.75f, 0.88f);
             MakePbr(PbrMatId.CrystalGem, "Crystal_Gem", new Color(1.38f, 1.38f, 1.38f, 1f), 1.10f, 0.92f);
@@ -396,13 +410,10 @@ namespace EmberIsle.Editor
                     EditorUtility.SetDirty(m);
                 }
             }
-            OverrideNeutralAlbedo(PbrMatId.ClothTunic, "Iron_Forged");
-            OverrideNeutralAlbedo(PbrMatId.ClothTrousers, "Iron_Forged");
-            OverrideNeutralAlbedo(PbrMatId.HairMat, "Stone_Flint");
             OverrideNeutralAlbedo(PbrMatId.WoodNeutral, "Iron_Forged");
             OverrideNeutralAlbedo(PbrMatId.StoneNeutral, "Iron_Forged");
             MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.45f, 0.10f), 1.0f, 0.35f, new Color(1.0f, 0.42f, 0.08f) * 2.8f);
-            MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(1.9f, 1.75f, 1.48f), 0.45f, 0.5f);
+            MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(0.92f, 0.84f, 0.68f, 1f), 0.45f, 0.85f);
             MakePbr(PbrMatId.StalkerEyeGlow, "Crystal_Conduit", new Color(1.0f, 0.16f, 0.18f), 0.3f, 0.9f, new Color(1.0f, 0.14f, 0.16f) * 3.2f);
 
             // Alpha-cutout Wind-Sway Foliage, Ferns, Bush Leaves & Meadow Grass Materials
@@ -610,9 +621,21 @@ namespace EmberIsle.Editor
             return new[] { survival, hardcore, cozy };
         }
 
+        private static Cubemap LoadOrCreateStudioCubemap()
+        {
+            string cubemapPath = $"{TexRoot}/StudioSoftbox.cubemap";
+            Cubemap existing = AssetDatabase.LoadAssetAtPath<Cubemap>(cubemapPath);
+            if (existing != null) return existing;
+
+            Cubemap cube = ItemIconBaker.BuildStudioSoftboxCubemap();
+            AssetDatabase.CreateAsset(cube, cubemapPath);
+            return AssetDatabase.LoadAssetAtPath<Cubemap>(cubemapPath);
+        }
+
         private static Dictionary<string, ItemDataSO> BuildAll33Items(Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSparkMat)
         {
-            var dict = new Dictionary<string, ItemDataSO>(36);
+            var dict = new Dictionary<string, ItemDataSO>(140);
+            int fbxPropCount = 0;
 
             ItemDataSO Def(string id, string name, string desc, ItemCategory cat, ItemMeshShape shape, Color accent, int stack = 20)
             {
@@ -646,9 +669,20 @@ namespace EmberIsle.Editor
                 so.cookedOutput = null;
                 so.burntOutput = null;
 
-                Mesh rawMesh = ProceduralItemMeshGenerator.BuildItemMesh(shape, out PbrMatId[] slots);
-                Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Item_{id}.asset");
-                Material[] mats = ResolveMaterialArray(slots, pbrMats);
+                Mesh mesh;
+                Material[] mats;
+                if (EmberIsleAssetImporter.TryLoadPropFbx(id, pbrMats, out Mesh fbxMesh, out Material[] fbxMats))
+                {
+                    mesh = fbxMesh;
+                    mats = fbxMats;
+                    fbxPropCount++;
+                }
+                else
+                {
+                    Mesh rawMesh = ProceduralItemMeshGenerator.BuildItemMesh(shape, out PbrMatId[] slots);
+                    mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Item_{id}.asset");
+                    mats = ResolveMaterialArray(slots, pbrMats);
+                }
 
                 so.itemMesh = mesh;
                 so.worldPrefab = SaveWorldItemPrefab(id, so, mesh, mats);
@@ -816,6 +850,7 @@ namespace EmberIsle.Editor
 
             ItemCatalogBatch1Definitions.BuildBatch1Items(dict, Def);
             ItemCatalogBatch2Definitions.BuildBatch2Items(dict, Def);
+            Debug.Log($"[EmberIsleProjectBuilder] Loaded {fbxPropCount} imported Blender FBX prop meshes.");
 
             foreach (ItemDataSO item in dict.Values) EditorUtility.SetDirty(item);
             return dict;
@@ -1436,7 +1471,10 @@ namespace EmberIsle.Editor
             Mesh[] hairMeshes, Material[][] hairMatsPerStyle,
             Mesh[] facialHairMeshes, Material[][] facialHairMatsPerStyle,
             Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle,
-            VolumeProfile volumeProfile, RenderTexture previewRt, RenderTexture toastPreviewRt, RenderTexture charPreviewRt, UiSpriteSet uiSprites)
+            VolumeProfile volumeProfile, RenderTexture previewRt, RenderTexture toastPreviewRt, RenderTexture charPreviewRt, UiSpriteSet uiSprites,
+            GameObject masterCharFbx = null, GameObject fpArmsFbx = null,
+            RuntimeAnimatorController survivor3PCtrl = null, RuntimeAnimatorController fpArmsCtrl = null,
+            Cubemap studioCubemap = null)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.skybox = skyboxMat;
@@ -1538,22 +1576,62 @@ namespace EmberIsle.Editor
             impulse.ImpulseDefinition.ImpulseDuration = 0.20f;
             impulse.DefaultVelocity = new Vector3(0.08f, -0.14f, 0.06f);
 
-            var armsPivot = new GameObject("FirstPersonArmsRoot");
-            armsPivot.transform.SetParent(camGo.transform, false);
-            armsPivot.transform.localPosition = new Vector3(0.30f, -0.25f, 0.50f);
+            GameObject armsPivot;
+            Transform armsMeshTransform;
+            Renderer armsRend;
+            GameObject handSocket;
+            Animator fpAnimator = null;
 
-            var armsMeshGo = new GameObject("ArmsMesh");
-            armsMeshGo.transform.SetParent(armsPivot.transform, false);
-            armsMeshGo.AddComponent<MeshFilter>().sharedMesh = fpArmsMesh;
-            MeshRenderer armsRend = armsMeshGo.AddComponent<MeshRenderer>();
-            armsRend.sharedMaterials = fpArmMats;
+            if (fpArmsFbx != null)
+            {
+                armsPivot = (GameObject)PrefabUtility.InstantiatePrefab(fpArmsFbx, camGo.transform);
+                armsPivot.name = "FirstPersonArmsRoot";
+                armsPivot.transform.localPosition = new Vector3(0.02f, -0.055f, 0.04f);
+                armsPivot.transform.localRotation = Quaternion.identity;
 
-            var handSocket = new GameObject("ViewmodelHandSocket");
-            handSocket.transform.SetParent(armsPivot.transform, false);
+                fpAnimator = armsPivot.GetComponent<Animator>();
+                if (fpAnimator == null) fpAnimator = armsPivot.AddComponent<Animator>();
+                if (fpArmsCtrl != null) fpAnimator.runtimeAnimatorController = fpArmsCtrl;
+                fpAnimator.applyRootMotion = false;
+                fpAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                fpAnimator.keepAnimatorStateOnDisable = true;
+
+                armsMeshTransform = armsPivot.transform.Find("ArmsMesh") ?? EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ArmsMesh");
+                foreach (SkinnedMeshRenderer smr in armsPivot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    smr.updateWhenOffscreen = true;
+                    smr.shadowCastingMode = ShadowCastingMode.Off;
+                }
+                armsRend = armsMeshTransform != null
+                    ? armsMeshTransform.GetComponentInChildren<Renderer>(true)
+                    : armsPivot.GetComponentInChildren<Renderer>(true);
+
+                Transform fpSocketBone = EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ViewmodelHandSocket");
+                handSocket = new GameObject("ViewmodelItemAnchor");
+                handSocket.transform.SetParent(fpSocketBone != null ? fpSocketBone : armsPivot.transform, false);
+                handSocket.transform.localPosition = Vector3.zero;
+                handSocket.transform.localRotation = Quaternion.Euler(14f, -10f, 6f);
+            }
+            else
+            {
+                armsPivot = new GameObject("FirstPersonArmsRoot");
+                armsPivot.transform.SetParent(camGo.transform, false);
+                armsPivot.transform.localPosition = new Vector3(0.30f, -0.25f, 0.50f);
+
+                var armsMeshGo = new GameObject("ArmsMesh");
+                armsMeshGo.transform.SetParent(armsPivot.transform, false);
+                armsMeshGo.AddComponent<MeshFilter>().sharedMesh = fpArmsMesh;
+                armsRend = armsMeshGo.AddComponent<MeshRenderer>();
+                armsRend.sharedMaterials = fpArmMats;
+                armsMeshTransform = armsMeshGo.transform;
+
+                handSocket = new GameObject("ViewmodelHandSocket");
+                handSocket.transform.SetParent(armsPivot.transform, false);
+            }
 
             var torchLightGo = new GameObject("HeldTorchLight");
             torchLightGo.transform.SetParent(handSocket.transform, false);
-            torchLightGo.transform.localPosition = new Vector3(0f, 0.28f, 0.1f);
+            torchLightGo.transform.localPosition = fpArmsFbx != null ? new Vector3(0f, 0.44f, 0.08f) : new Vector3(0f, 0.28f, 0.1f);
             Light torchLight = torchLightGo.AddComponent<Light>();
             torchLight.type = LightType.Point;
             torchLight.color = new Color(1.0f, 0.56f, 0.18f);
@@ -1562,50 +1640,91 @@ namespace EmberIsle.Editor
             torchLight.enabled = false;
 
             // Third-person Avatar rig (ShadowsOnly in 1P, Visible in F5 3P Back/Front; no colliders)
-            var tpAvatarGo = new GameObject("ThirdPersonAvatar");
-            tpAvatarGo.transform.SetParent(playerGo.transform, false);
+            GameObject tpAvatarGo;
+            GameObject[] tpBodies;
+            GameObject[] tpHairs;
+            GameObject[] tpFacials;
+            GameObject[] tpAccs;
+            GameObject[] tpOutfitDetails = null;
+            Animator tpAnimator = null;
+            GameObject tpHandSocket;
 
-            GameObject[] BuildPlayerAvatarGroup(string prefix, Mesh[] meshes, Material[][] matsPerMesh, bool firstActive)
+            if (masterCharFbx != null)
             {
-                int n = meshes != null ? meshes.Length : 0;
-                var arr = new GameObject[n];
-                for (int i = 0; i < n; i++)
+                tpAvatarGo = (GameObject)PrefabUtility.InstantiatePrefab(masterCharFbx, playerGo.transform);
+                tpAvatarGo.name = "ThirdPersonAvatar";
+                tpAvatarGo.transform.localPosition = Vector3.zero;
+                tpAvatarGo.transform.localRotation = Quaternion.identity;
+
+                tpAnimator = tpAvatarGo.GetComponent<Animator>();
+                if (tpAnimator == null) tpAnimator = tpAvatarGo.AddComponent<Animator>();
+                if (survivor3PCtrl != null) tpAnimator.runtimeAnimatorController = survivor3PCtrl;
+                tpAnimator.applyRootMotion = false;
+                tpAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+                foreach (SkinnedMeshRenderer smr in tpAvatarGo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    var go = new GameObject($"{prefix}_{i}");
-                    go.transform.SetParent(tpAvatarGo.transform, false);
-                    if (meshes[i] != null)
-                    {
-                        go.AddComponent<MeshFilter>().sharedMesh = meshes[i];
-                        Material[] mats = (matsPerMesh != null && i < matsPerMesh.Length) ? matsPerMesh[i] : null;
-                        go.AddComponent<MeshRenderer>().sharedMaterials = mats;
-                    }
-                    go.SetActive(firstActive && i == 0);
-                    arr[i] = go;
+                    smr.updateWhenOffscreen = true;
                 }
-                return arr;
+
+                EmberIsleAssetImporter.CollectCharacterVariantGroups(
+                    tpAvatarGo.transform, out tpBodies, out tpHairs, out tpFacials, out tpAccs, out tpOutfitDetails);
+
+                Transform tpSocketBone = EmberIsleAssetImporter.FindDeepChild(tpAvatarGo.transform, "RightHand_GripSocket");
+                tpHandSocket = new GameObject("ThirdPersonHandSocket");
+                tpHandSocket.transform.SetParent(tpSocketBone != null ? tpSocketBone : tpAvatarGo.transform, false);
+                tpHandSocket.transform.localPosition = Vector3.zero;
+                tpHandSocket.transform.localRotation = Quaternion.identity;
+
+                PrefabUtility.SaveAsPrefabAsset(tpAvatarGo, Root + "/Prefabs/Character/Prefab_Survivor_3P.prefab");
             }
+            else
+            {
+                tpAvatarGo = new GameObject("ThirdPersonAvatar");
+                tpAvatarGo.transform.SetParent(playerGo.transform, false);
 
-            GameObject[] tpBodies = BuildPlayerAvatarGroup("TP_Body", bodyMeshes, bodyMatsPerPreset, true);
-            GameObject[] tpHairs = BuildPlayerAvatarGroup("TP_Hair", hairMeshes, hairMatsPerStyle, true);
-            GameObject[] tpFacials = BuildPlayerAvatarGroup("TP_Facial", facialHairMeshes, facialHairMatsPerStyle, false);
-            GameObject[] tpAccs = BuildPlayerAvatarGroup("TP_Accessory", accessoryMeshes, accessoryMatsPerStyle, false);
+                GameObject[] BuildPlayerAvatarGroup(string prefix, Mesh[] meshes, Material[][] matsPerMesh, bool firstActive)
+                {
+                    int n = meshes != null ? meshes.Length : 0;
+                    var arr = new GameObject[n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        var go = new GameObject($"{prefix}_{i}");
+                        go.transform.SetParent(tpAvatarGo.transform, false);
+                        if (meshes[i] != null)
+                        {
+                            go.AddComponent<MeshFilter>().sharedMesh = meshes[i];
+                            Material[] mats = (matsPerMesh != null && i < matsPerMesh.Length) ? matsPerMesh[i] : null;
+                            go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                        }
+                        go.SetActive(firstActive && i == 0);
+                        arr[i] = go;
+                    }
+                    return arr;
+                }
 
-            var tpHandSocket = new GameObject("ThirdPersonHandSocket");
-            tpHandSocket.transform.SetParent(tpAvatarGo.transform, false);
-            tpHandSocket.transform.localPosition = new Vector3(0.30f, 1.05f, 0.34f);
-            tpHandSocket.transform.localRotation = Quaternion.Euler(14f, 0f, -6f);
+                tpBodies = BuildPlayerAvatarGroup("TP_Body", bodyMeshes, bodyMatsPerPreset, true);
+                tpHairs = BuildPlayerAvatarGroup("TP_Hair", hairMeshes, hairMatsPerStyle, true);
+                tpFacials = BuildPlayerAvatarGroup("TP_Facial", facialHairMeshes, facialHairMatsPerStyle, false);
+                tpAccs = BuildPlayerAvatarGroup("TP_Accessory", accessoryMeshes, accessoryMatsPerStyle, false);
+
+                tpHandSocket = new GameObject("ThirdPersonHandSocket");
+                tpHandSocket.transform.SetParent(tpAvatarGo.transform, false);
+                tpHandSocket.transform.localPosition = new Vector3(0.30f, 1.05f, 0.34f);
+                tpHandSocket.transform.localRotation = Quaternion.Euler(14f, 0f, -6f);
+            }
 
             playerGo.AddComponent<PlayerInputReader>();
             playerGo.AddComponent<FirstPersonController>().Configure(camPivot.transform, feelConfig, impulse);
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
-            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig);
+            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator);
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
             playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
             playerGo.AddComponent<CoastalFishingController>().Configure(camPivot.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv);
             playerGo.AddComponent<CharacterAppearanceSync>().Configure(
-                charProfile, charProfileEv, armsPivot, armsMeshGo.transform, armsRend,
-                tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform);
+                charProfile, charProfileEv, armsPivot, armsMeshTransform, armsRend,
+                tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform, tpOutfitDetails, tpAnimator);
 
             // Ambient drifting sunlit dust motes / forest pollen attached subtly near player
             var atmoGo = new GameObject("IslandAtmosphereParticles");
@@ -1881,7 +2000,7 @@ namespace EmberIsle.Editor
                 charProfile, charProfileEv, confirmCharEv, creatorStateEv,
                 charPreviewRt,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
-                uiSprites);
+                uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

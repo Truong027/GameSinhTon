@@ -22,6 +22,7 @@ MonoBehaviour:
   accentColor: {r: 0.92, g: 0.94, b: 0.98, a: 1}
   useVisualTint: 1
   visualTint: {r: 0.95, g: 0.97, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 740f9444aee66b3489b242d745ff7fcb, type: 3}
   maxStack: 30
   hasDurability: 0
   maxDurability: 100

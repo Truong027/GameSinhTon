@@ -22,6 +22,7 @@ MonoBehaviour:
   accentColor: {r: 1, g: 0.55, b: 0.16, a: 1}
   useVisualTint: 0
   visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: fbba2a656850d0849bf3abd30c652c02, type: 3}
   maxStack: 1
   hasDurability: 1
   maxDurability: 120
@@ -52,6 +53,6 @@ MonoBehaviour:
   burntOutput: {fileID: 0}
   inkKnotOnRead: 
   deployBuildType: 0
-  itemMesh: {fileID: 4300000, guid: 2e583f97e154e8d4ca48c444dd87499f, type: 2}
+  itemMesh: {fileID: 5731198153311793384, guid: 0e42f1ead8123604d909af168e3851d5, type: 3}
   worldPrefab: {fileID: 3248283757691753860, guid: d05c08e85f249ac4da97e6a72182b63b, type: 3}
   viewmodelPrefab: {fileID: 4131548436047808823, guid: 5964ae527d5cdbc4d9dc85f31d0e98ff, type: 3}

@@ -5,9 +5,9 @@
 Assets/_Project/
 ├── Art/
 │   ├── Materials/           # URP Lit PBR multi-material sets (calibrated roughness/AO, MetalCopper/Bronze/Steel/Gold/Silver/ObsidianGlass/CrystalGem, Produce*/Leaf*/Petal*), Triplanar Terrain, Realistic Water, Foliage Wind, Skybox
-│   ├── Meshes/              # Smooth UV-mapped multi-submesh .asset meshes (133 items, 13 build pieces, 10 nodes, articulated creatures, 5-finger FP arms, character variants, 6-region terrain)
-│   ├── Textures/PBR/        # 27 seamless PBR triplets (512x512 Albedo + Normal + Metallic/Smoothness incl. Plant_Organic/Fruit_Skin/Petal_Floral: 31 Albedo incl. 4 alpha foliage cards, 32 Normal incl. Water_Normal)
-│   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, and category/vital icons
+│   ├── Meshes/              # Character/ (CHAR_Survivor_Master.fbx 54-bone Humanoid, CHAR_Survivor_FPArms.fbx 44-bone 5-finger FP rig, EmberIsle_Survivor3P/FPArms AnimatorControllers), Items/ (26 Lô 1 Blender FBX tools/weapons), plus .asset meshes (107 remaining items, 13 build pieces, 10 nodes, creatures, 6-region terrain)
+│   ├── Textures/PBR/        # 29+ seamless PBR triplets: 1024x1024 character/fabric triplets (Skin_Human, Hair_Strand, Cloth_Woven, Leather_Fabric, Eye_Sclera, Eye_Iris) + StudioSoftbox.cubemap + 512x512 world/nature triplets
+│   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, category/vital icons + ItemIcons/ (133 baked 256x256 transparent 3D PBR item sprite icons)
 ├── Config/
 │   ├── Modes/               # SurvivalModeConfigSO (Survival, BloodMoonHardcore, CozySandbox w/ buildCostMultiplier & freeBuildCost)
 │   ├── Character/           # Default CharacterProfileSO asset (4 bodies, 8 hairs, 8 hair/skin tones, 5 eyes, 4 beards, 4 accessories, 6 outfits)
@@ -23,7 +23,7 @@ Assets/_Project/
 │   ├── Items_Viewmodel/     # 133 first-person held 3D prefabs
 │   ├── BuildPieces/         # 13 snap-grid / station prefabs (incl. 15-crop CropPlot, DeadfallTrap & BrazierPalisade)
 │   ├── Nodes/               # 10 resource node prefabs (incl. CopperVein, CoalVein, WildHerbPatch, WildFlowerPatch, AloeCluster; 215 placed across biomes)
-│   ├── Character/           # Sculpted rigged-style 3D PBR survivor studio character prefab
+│   ├── Character/           # Prefab_Survivor_3P.prefab (Blender 5.3 + MPFB2 CC0 Humanoid 3P survivor w/ 4 bodies, 8 hairs, 3 facial hairs, 3 accessories, 3 outfit details)
 │   └── Creatures/           # WildBoar & ShadowStalker prefabs
 ├── Scenes/
 │   └── EmberIsle_Main.unity # 6-region survival island scene
@@ -32,15 +32,15 @@ Assets/_Project/
 │   ├── Narrative/           # EmberIsle.Narrative.asmdef (InkStoryRunner, NarrativeManager)
 │   ├── Gameplay/            # EmberIsle.Gameplay.asmdef (Managers, SaveLoadManager, Farming/Fishing, Traps, BlueprintSiteInteractable, CharacterAppearanceSync, NightCreatureAI)
 │   ├── UI/                  # EmberIsle.UI.asmdef (Obsidian Slate & Warm Ember HUD, 3-Col Craft, BuildModeHud, ItemToast3DPanel, BloodMoonAlertBanner, DiegeticWorldBadgeController, CharacterCreationPanel)
-│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder, EmberIsleUiSceneBuilder, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ProceduralCharacterMeshBuilder)
+│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder v15, EmberIsleAssetImporter, EmberIsleUiSceneBuilder, ItemIconBaker, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ProceduralCharacterMeshBuilder)
 ├── Shaders/
 │   ├── EmberIsle_StylizedLit.shader
 │   ├── EmberIsle_Water.shader
 │   ├── EmberIsle_PBRTerrain.shader
 │   └── EmberIsle_FoliageWind.shader
 └── Tests/
-    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (10 *Tests.cs files incl. CatalogIntegrityTests)
-    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 7 visual + gameplay playtests)
+    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (10 *Tests.cs files incl. CatalogIntegrityTests & UiAndCharacterTests — 30 tests)
+    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 9 visual + gameplay playtests)
 ```
 
 ## 2. Core Managers & Data Flow
@@ -58,5 +58,5 @@ Assets/_Project/
 | :--- | :--- | :--- |
 | **1. Greybox Prototype** | FPS locomotion, gather-thunk, inventory, campfire warmth | Complete (included in Vertical Slice architecture) |
 | **2. Vertical Slice** | 24 bespoke 3D items, URP PBR shaders, 3 modes, base building, Blood Moon AI, Ink story, HUD + 3D inspect preview | **Verified** |
-| **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1 & 2 Complete:** Matte Pacific Northwest PBR & Triplanar terrain, F5 3-mode Minecraft camera (`F6` QuickSave), rich 3D PBR Character Creator + FP sync, Minecraft drag-drop/split/merge, 29 supersampled HUD icons, recipe search, **133 items / 88 recipes / 13 build pieces / 15 farmable crops**, 215 island nodes (10 prefabs). *(Đợt 3–6 catalog planned next)* | **Verified (`26/26` EditMode + `7/7` PlayMode Passed, `0` log issues; `760d808`, `ec64a1c`, `3fa4631`)** |
+| **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1 & 2 + 3D Hotbar Icons + Blender Realistic Character & Lô 1 Tools (`v15`) Complete:** Matte Pacific Northwest PBR & Triplanar terrain, F5 3-mode camera (`F6` QuickSave), **Blender 5.3 + MPFB2 CC0 Humanoid 3P character + 5-finger FP arms** (`EmberIsleAssetImporter`), **26 Lô 1 Blender FBX core tools/weapons**, **6× 1024x1024 character/fabric PBR triplets**, **133 rebaked 256x256 3D PBR item icons (`ItemIconBaker`)** across Hotbar/Drag-Drop/Search, **133 items / 88 recipes / 13 build pieces / 15 farmable crops**, 215 island nodes. *(Lô 2 & Đợt 3–6 queued)* | **Verified (`30/30` EditMode + `9/9` PlayMode Passed, `0` log issues)** |
 | **4. Polish & Profiling** | Unity Profiler draw-call / GC pass, extended soak test, clean player build | Planned |

@@ -64,7 +64,10 @@ namespace EmberIsle.Editor
             Material[][] facialHairMatsPerStyle,
             Mesh[] accessoryMeshes,
             Material[][] accessoryMatsPerStyle,
-            UiSpriteSet sprites)
+            UiSpriteSet sprites,
+            GameObject masterCharFbx = null,
+            RuntimeAnimatorController survivor3PCtrl = null,
+            Cubemap studioCubemap = null)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -79,7 +82,8 @@ namespace EmberIsle.Editor
                 bodyMeshes, bodyMatsPerPreset,
                 hairMeshes, hairMatsPerStyle,
                 facialHairMeshes, facialHairMatsPerStyle,
-                accessoryMeshes, accessoryMatsPerStyle);
+                accessoryMeshes, accessoryMatsPerStyle,
+                masterCharFbx, survivor3PCtrl, studioCubemap);
 
             // 2. EventSystem (New Input System)
             var esGo = new GameObject("EventSystem");
@@ -178,41 +182,55 @@ namespace EmberIsle.Editor
                 foodTexts[i] = ft;
             }
 
-            // Bottom-Center 8-Slot Hotbar & Held Item Pill (pivot 0.5, 0)
-            Image heldBadgeBg = CreateGlassPanel(canvasGo.transform, "HeldItemBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(520f, 26f), glassDark, sprites);
-            Text heldItemBadgeText = CreateText(heldBadgeBg.transform, "Text", "UNARMED · [1-8] Select · [Tab] Craft · [B] Build", 11, TextAnchor.MiddleCenter, new Color(0.86f, 0.92f, 0.98f), font);
+            // Bottom-Center 8-Slot Hotbar & Floating Held Item Pill (pivot 0.5, 0)
+            Image heldBadgeBg = CreateGlassPanel(canvasGo.transform, "HeldItemBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(280f, 26f), glassDark, sprites);
+            heldBadgeBg.raycastTarget = false;
+            CanvasGroup heldBadgeCg = heldBadgeBg.gameObject.AddComponent<CanvasGroup>();
+            heldBadgeCg.alpha = 0f;
+            heldBadgeCg.blocksRaycasts = false;
+            heldBadgeCg.interactable = false;
+            Text heldItemBadgeText = CreateText(heldBadgeBg.transform, "Text", string.Empty, 13, TextAnchor.MiddleCenter, new Color(0.98f, 0.96f, 0.90f), font);
+            heldItemBadgeText.fontStyle = FontStyle.Bold;
+            heldBadgeBg.gameObject.SetActive(false);
 
-            Image hotbarRoot = CreateGlassPanel(canvasGo.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(748f, 86f), glassDark, sprites);
+            Image hotbarRoot = CreateGlassPanel(canvasGo.transform, "Hotbar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(748f, 92f), glassDark, sprites);
             Image[] hotbarFrames = new Image[8];
             Image[] hotbarIcons = new Image[8];
             Image[] hotbarSelOverlays = new Image[8];
             Text[] hotbarLabels = new Text[8];
             Image[] hotbarDurBars = new Image[8];
+            UiMicroInteraction[] hotbarMicros = new UiMicroInteraction[8];
             for (int i = 0; i < 8; i++)
             {
                 float x = -311.5f + i * 89f;
-                Image frame = CreateSlotPanel(hotbarRoot.transform, $"Slot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(82f, 70f), glassSub, sprites);
+                Image frame = CreateSlotPanel(hotbarRoot.transform, $"Slot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(82f, 76f), glassSub, sprites);
+                UiMicroInteraction micro = frame.gameObject.AddComponent<UiMicroInteraction>();
 
-                Text numKey = CreateText(frame.transform, "KeyNum", $"{i + 1}", 10, TextAnchor.UpperLeft, new Color(0.68f, 0.78f, 0.88f, 0.92f), font);
-                numKey.rectTransform.offsetMin = new Vector2(6f, 44f);
-                numKey.rectTransform.offsetMax = new Vector2(-50f, -4f);
-
-                Image hIcon = CreatePanel(frame.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 6f), new Vector2(28f, 28f), Color.white, sprites.whiteFill);
+                Image hIcon = CreatePanel(frame.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(62f, 62f), Color.white, sprites.whiteFill);
                 hIcon.preserveAspect = true;
                 hIcon.raycastTarget = false;
                 hIcon.enabled = false;
 
-                Text lbl = CreateText(frame.transform, "Label", "", 10, TextAnchor.LowerCenter, Color.white, font);
-                lbl.rectTransform.offsetMin = new Vector2(3f, 8f);
-                lbl.rectTransform.offsetMax = new Vector2(-3f, -38f);
+                Text numKey = CreateText(frame.transform, "KeyNum", $"{i + 1}", 11, TextAnchor.UpperLeft, new Color(0.84f, 0.90f, 0.96f, 0.95f), font);
+                numKey.fontStyle = FontStyle.Bold;
+                numKey.rectTransform.offsetMin = new Vector2(6f, 48f);
+                numKey.rectTransform.offsetMax = new Vector2(-50f, -4f);
 
-                Image dur = CreatePanel(frame.transform, "Durability", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(66f, 4f), new Color(0.20f, 0.83f, 0.60f), sprites.barFill != null ? sprites.barFill : sprites.whiteFill);
+                Text lbl = CreateText(frame.transform, "Label", "", 14, TextAnchor.LowerRight, Color.white, font);
+                lbl.fontStyle = FontStyle.Bold;
+                lbl.rectTransform.offsetMin = new Vector2(22f, 7f);
+                lbl.rectTransform.offsetMax = new Vector2(-6f, -46f);
+                Outline lblOl = lbl.gameObject.AddComponent<Outline>();
+                lblOl.effectColor = new Color(0f, 0f, 0f, 0.92f);
+                lblOl.effectDistance = new Vector2(1f, -1f);
+
+                Image dur = CreatePanel(frame.transform, "Durability", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 3f), new Vector2(66f, 4f), new Color(0.20f, 0.83f, 0.60f), sprites.barFill != null ? sprites.barFill : sprites.whiteFill);
                 dur.type = Image.Type.Filled;
                 dur.fillMethod = Image.FillMethod.Horizontal;
                 dur.raycastTarget = false;
                 dur.enabled = false;
 
-                Image selOv = CreatePanel(frame.transform, "SelectGlow", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.98f, 0.68f, 0.16f, 1f), sprites.slotSelected);
+                Image selOv = CreatePanel(frame.transform, "SelectGlow", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(1.0f, 0.68f, 0.16f, 1f), sprites.slotSelected);
                 if (sprites.slotSelected != null) selOv.type = Image.Type.Sliced;
                 selOv.raycastTarget = false;
                 selOv.enabled = (i == 0);
@@ -222,6 +240,7 @@ namespace EmberIsle.Editor
                 hotbarSelOverlays[i] = selOv;
                 hotbarLabels[i] = lbl;
                 hotbarDurBars[i] = dur;
+                hotbarMicros[i] = micro;
             }
 
             // Bottom-Right Quick Controls Pill
@@ -253,7 +272,8 @@ namespace EmberIsle.Editor
                 toastCard.gameObject, toastText,
                 hotbarFrames, hotbarLabels, hotbarDurBars, heldItemBadgeText, invActEv,
                 timePhaseIcon, sprites.iconSun, sprites.iconMoon,
-                foodIcons, hotbarIcons, hotbarSelOverlays, sprites.categoryIcons);
+                foodIcons, hotbarIcons, hotbarSelOverlays, sprites.categoryIcons,
+                hotbarMicros, heldBadgeBg.gameObject, heldBadgeCg);
 
             // 4. Redesigned 3-Column Crafting + Spacious Inventory Panel (Tab)
             Image invPanelImg = CreateGlassPanel(canvasGo.transform, "InventoryCraftingPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280f, 720f), modalBg, sprites);
@@ -339,11 +359,11 @@ namespace EmberIsle.Editor
                 Button btn = rowBg.gameObject.AddComponent<Button>();
                 rowBg.gameObject.AddComponent<UiMicroInteraction>();
 
-                Image sw = CreatePanel(rowBg.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(22f, 22f), Color.white, sprites.whiteFill);
+                Image sw = CreatePanel(rowBg.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(32f, 32f), Color.white, sprites.whiteFill);
                 sw.preserveAspect = true;
                 sw.raycastTarget = false;
                 Text rName = CreateText(rowBg.transform, "Name", "Recipe", 13, TextAnchor.MiddleLeft, Color.white, font);
-                rName.rectTransform.offsetMin = new Vector2(38f, 2f);
+                rName.rectTransform.offsetMin = new Vector2(44f, 2f);
                 rName.rectTransform.offsetMax = new Vector2(-34f, -2f);
                 Text rMark = CreateText(rowBg.transform, "Status", "✓", 15, TextAnchor.MiddleRight, Color.white, font);
                 rMark.rectTransform.offsetMax = new Vector2(-10f, 0f);
@@ -402,11 +422,11 @@ namespace EmberIsle.Editor
             {
                 float iy = -24f - k * 46f;
                 Image iRow = CreateGlassPanel(rightCol.transform, $"IngRow_{k}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, iy), new Vector2(384f, 40f), glassSub, sprites);
-                Image iSw = CreatePanel(iRow.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(20f, 20f), Color.white, sprites.whiteFill);
+                Image iSw = CreatePanel(iRow.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(28f, 28f), Color.white, sprites.whiteFill);
                 iSw.preserveAspect = true;
                 iSw.raycastTarget = false;
                 Text iNm = CreateText(iRow.transform, "Name", "Wood Log", 14, TextAnchor.MiddleLeft, Color.white, font);
-                iNm.rectTransform.offsetMin = new Vector2(40f, 0f);
+                iNm.rectTransform.offsetMin = new Vector2(44f, 0f);
                 iNm.rectTransform.offsetMax = new Vector2(-110f, 0f);
                 Text iCnt = CreateText(iRow.transform, "Count", "[4 / 2]", 14, TextAnchor.MiddleRight, new Color(0.20f, 0.83f, 0.60f), font);
                 iCnt.rectTransform.offsetMax = new Vector2(-14f, 0f);
@@ -455,28 +475,30 @@ namespace EmberIsle.Editor
                 sw.enabled = false;
                 invSwatches[i] = sw;
 
-                Image icon = CreatePanel(slotImg.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(30f, 30f), Color.white, sprites.whiteFill);
+                Image icon = CreatePanel(slotImg.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 12f), new Vector2(64f, 64f), Color.white, sprites.whiteFill);
                 icon.preserveAspect = true;
                 icon.raycastTarget = false;
                 icon.enabled = false;
                 invIcons[i] = icon;
 
-                invTxts[i] = CreateText(slotImg.transform, "Text", "—", 11, TextAnchor.LowerCenter, Color.white, font);
-                invTxts[i].rectTransform.offsetMin = new Vector2(4f, 5f);
-                invTxts[i].rectTransform.offsetMax = new Vector2(-4f, -46f);
+                invTxts[i] = CreateText(slotImg.transform, "Text", "—", 10, TextAnchor.LowerCenter, Color.white, font);
+                invTxts[i].rectTransform.offsetMin = new Vector2(4f, 4f);
+                invTxts[i].rectTransform.offsetMax = new Vector2(-4f, -74f);
 
                 Text cornerNum = CreateText(slotImg.transform, "SlotNum", i < 8 ? $"H{i + 1}" : $"{i + 1}", 10, TextAnchor.UpperLeft, i < 8 ? new Color(0.22f, 0.74f, 0.97f) : new Color(0.55f, 0.64f, 0.76f), font);
+                cornerNum.fontStyle = FontStyle.Bold;
                 cornerNum.rectTransform.offsetMin = new Vector2(6f, 74f);
                 cornerNum.rectTransform.offsetMax = new Vector2(-60f, -8f);
             }
 
-            Image dragGhostRoot = CreateGlassPanel(canvasGo.transform, "DragCursorGhost", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), Vector2.zero, new Vector2(184f, 46f), modalBg, sprites);
+            Image dragGhostRoot = CreateGlassPanel(canvasGo.transform, "DragCursorGhost", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), Vector2.zero, new Vector2(210f, 52f), modalBg, sprites);
             dragGhostRoot.raycastTarget = false;
-            Image dragGhostSwatch = CreatePanel(dragGhostRoot.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(18f, 0f), new Vector2(24f, 24f), Color.white, sprites.whiteFill);
+            Image dragGhostSwatch = CreatePanel(dragGhostRoot.transform, "Swatch", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(40f, 40f), Color.white, sprites.whiteFill);
             dragGhostSwatch.preserveAspect = true;
             dragGhostSwatch.raycastTarget = false;
             Text dragGhostLabel = CreateText(dragGhostRoot.transform, "Label", "Item x1", 12, TextAnchor.MiddleLeft, Color.white, font);
-            dragGhostLabel.rectTransform.offsetMin = new Vector2(36f, 2f);
+            dragGhostLabel.rectTransform.offsetMin = new Vector2(52f, 2f);
+            dragGhostLabel.rectTransform.offsetMax = new Vector2(-8f, -2f);
             dragGhostRoot.gameObject.SetActive(false);
 
             Image invDetailCard = CreateGlassPanel(invRootGo.transform, "InventoryDetailCard", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(430f, 616f), glassDark, sprites);
@@ -893,7 +915,10 @@ namespace EmberIsle.Editor
             Mesh[] bodyMeshes, Material[][] bodyMatsPerPreset,
             Mesh[] hairMeshes, Material[][] hairMatsPerStyle,
             Mesh[] facialHairMeshes, Material[][] facialHairMatsPerStyle,
-            Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle)
+            Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle,
+            GameObject masterCharFbx = null,
+            RuntimeAnimatorController survivor3PCtrl = null,
+            Cubemap studioCubemap = null)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);
@@ -923,15 +948,46 @@ namespace EmberIsle.Editor
                 return roots;
             }
 
-            GameObject[] bodyRoots = BuildGroup("Body", bodyMeshes, bodyMatsPerPreset, firstActiveOnly: true);
-            GameObject[] hairRoots = BuildGroup("Hair", hairMeshes, hairMatsPerStyle, firstActiveOnly: true);
-            GameObject[] facialRoots = BuildGroup("FacialHair", facialHairMeshes, facialHairMatsPerStyle, firstActiveOnly: false);
-            GameObject[] accRoots = BuildGroup("Accessory", accessoryMeshes, accessoryMatsPerStyle, firstActiveOnly: false);
+            GameObject[] bodyRoots;
+            GameObject[] hairRoots;
+            GameObject[] facialRoots;
+            GameObject[] accRoots;
+            GameObject[] outfitDetailRoots = null;
+
+            if (masterCharFbx != null)
+            {
+                var charGo = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(masterCharFbx, pivotGo.transform);
+                charGo.name = "CharacterPreviewModel";
+                charGo.transform.localPosition = Vector3.zero;
+                charGo.transform.localRotation = Quaternion.identity;
+
+                Animator previewAnim = charGo.GetComponent<Animator>();
+                if (previewAnim == null) previewAnim = charGo.AddComponent<Animator>();
+                if (survivor3PCtrl != null) previewAnim.runtimeAnimatorController = survivor3PCtrl;
+                previewAnim.applyRootMotion = false;
+                previewAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                previewAnim.updateMode = AnimatorUpdateMode.Normal;
+
+                foreach (SkinnedMeshRenderer smr in charGo.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                {
+                    smr.updateWhenOffscreen = true;
+                }
+
+                EmberIsleAssetImporter.CollectCharacterVariantGroups(
+                    charGo.transform, out bodyRoots, out hairRoots, out facialRoots, out accRoots, out outfitDetailRoots);
+            }
+            else
+            {
+                bodyRoots = BuildGroup("Body", bodyMeshes, bodyMatsPerPreset, firstActiveOnly: true);
+                hairRoots = BuildGroup("Hair", hairMeshes, hairMatsPerStyle, firstActiveOnly: true);
+                facialRoots = BuildGroup("FacialHair", facialHairMeshes, facialHairMatsPerStyle, firstActiveOnly: false);
+                accRoots = BuildGroup("Accessory", accessoryMeshes, accessoryMatsPerStyle, firstActiveOnly: false);
+            }
 
             var camGo = new GameObject("CharacterPreviewCamera");
             camGo.transform.SetParent(studioGo.transform, false);
-            camGo.transform.localPosition = new Vector3(0f, 1.06f, 2.52f);
-            camGo.transform.LookAt(studioGo.transform.position + new Vector3(0f, 0.96f, 0f));
+            camGo.transform.localPosition = new Vector3(0f, 0.96f, 2.90f);
+            camGo.transform.LookAt(studioGo.transform.position + new Vector3(0f, 0.90f, 0f));
             Camera cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.045f, 0.068f, 0.105f, 1f);
@@ -969,8 +1025,22 @@ namespace EmberIsle.Editor
             rim.range = 8f;
             rim.intensity = 3.8f;
 
+            if (studioCubemap != null)
+            {
+                var probeGo = new GameObject("CharStudioReflectionProbe");
+                probeGo.transform.SetParent(studioGo.transform, false);
+                probeGo.transform.localPosition = new Vector3(0f, 1.0f, 0f);
+                ReflectionProbe probe = probeGo.AddComponent<ReflectionProbe>();
+                probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom;
+                probe.customBakedTexture = studioCubemap;
+                probe.boxProjection = false;
+                probe.size = new Vector3(12f, 12f, 12f);
+                probe.intensity = 0.90f;
+                probe.importance = 10;
+            }
+
             CharacterPreviewStageController ctrl = studioGo.AddComponent<CharacterPreviewStageController>();
-            ctrl.Configure(profile, pivotGo.transform, cam, bodyRoots, hairRoots, facialRoots, accRoots);
+            ctrl.Configure(profile, pivotGo.transform, cam, bodyRoots, hairRoots, facialRoots, accRoots, outfitDetailRoots);
             return ctrl;
         }
 

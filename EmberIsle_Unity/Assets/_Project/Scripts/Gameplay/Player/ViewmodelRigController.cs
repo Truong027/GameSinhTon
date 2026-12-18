@@ -9,11 +9,14 @@ namespace EmberIsle.Gameplay
         [SerializeField] private Transform _armsRoot;
         [SerializeField] private Light _torchLight;
         [SerializeField] private GameFeelConfigSO _feelConfig;
+        [SerializeField] private Animator _armsAnimator;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int GripPoseHash = Animator.StringToHash("GripPose");
 
         private GameObject _currentVisual;
         private ItemDataSO _currentItem;
+        private int _currentGripPose;
         private Vector3 _baseSocketPos;
         private Quaternion _baseSocketRot;
         private Vector3 _baseArmsPos;
@@ -24,17 +27,20 @@ namespace EmberIsle.Gameplay
         private float _equipRaiseTimer;
         private float _swayTime;
 
-        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig)
+        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null)
         {
             _handSocket = handSocket;
             _armsRoot = armsRoot;
             _torchLight = torchLight;
             _feelConfig = feelConfig;
+            _armsAnimator = armsAnimator;
+            if (_armsAnimator != null) _armsAnimator.keepAnimatorStateOnDisable = true;
             CacheBasePoses();
         }
 
         private void Awake()
         {
+            if (_armsAnimator != null) _armsAnimator.keepAnimatorStateOnDisable = true;
             CacheBasePoses();
         }
 
@@ -58,6 +64,9 @@ namespace EmberIsle.Gameplay
 
         public void SetEquippedItem(ItemDataSO item, float durabilityRatio = 1f)
         {
+            _currentGripPose = item == null ? 0 : (item.isRangedWeapon ? 2 : 1);
+            ApplyGripPoseToAnimator();
+
             if (_currentItem == item)
             {
                 UpdateTorchLight(item);
@@ -161,6 +170,10 @@ namespace EmberIsle.Gameplay
             float damp = 1f - Mathf.Exp(-20f * deltaTime);
             motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos, damp);
             motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * swingRot, damp);
+            if (_armsAnimator != null && _armsAnimator.isActiveAndEnabled && _armsAnimator.runtimeAnimatorController != null && _armsAnimator.GetInteger(GripPoseHash) != _currentGripPose)
+            {
+                _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);
+            }
 
             if (_torchLight != null && _torchLight.enabled)
             {
@@ -171,6 +184,14 @@ namespace EmberIsle.Gameplay
                 _torchLight.intensity = 3.1f + flicker * 1.45f;
                 _torchLight.color = Color.Lerp(new Color(1.0f, 0.46f, 0.14f), new Color(1.0f, 0.68f, 0.28f), flicker);
                 _torchLight.transform.localPosition = _baseTorchLightLocalPos + new Vector3((n1 - 0.5f) * 0.04f, (n2 - 0.5f) * 0.03f, 0f);
+            }
+        }
+
+        private void ApplyGripPoseToAnimator()
+        {
+            if (_armsAnimator != null && _armsAnimator.isActiveAndEnabled && _armsAnimator.runtimeAnimatorController != null)
+            {
+                _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);
             }
         }
 

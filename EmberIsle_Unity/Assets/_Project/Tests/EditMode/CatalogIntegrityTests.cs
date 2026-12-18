@@ -178,5 +178,110 @@ namespace EmberIsle.Tests.EditMode
                 Assert.GreaterOrEqual(yieldCount, 1, $"harvestYield < 1 at _crops[{i}]");
             }
         }
+
+        [Test]
+        public void CatalogItems_AllHaveBaked3DSpriteIcons_WithValidTransparencyAndBrightness()
+        {
+            string[] itemGuids = AssetDatabase.FindAssets("t:ItemDataSO", new[] { ItemsFolder });
+            Assert.GreaterOrEqual(itemGuids.Length, 133, "Expected >= 133 ItemDataSO assets.");
+
+            var probeTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                for (int i = 0; i < itemGuids.Length; i++)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(itemGuids[i]);
+                    var item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(path);
+                    Assert.IsNotNull(item, $"Failed to load ItemDataSO at {path}");
+                    Assert.IsNotNull(item.icon, $"Missing baked 3D icon sprite on '{item.itemId}'");
+
+                    string iconAssetPath = AssetDatabase.GetAssetPath(item.icon);
+                    Assert.IsTrue(iconAssetPath.StartsWith("Assets/_Project/Art/UI/ItemIcons/Icon_"),
+                        $"Unexpected icon path '{iconAssetPath}' on '{item.itemId}'");
+                    Assert.AreEqual(256, item.icon.texture.width, $"Expected 256px width on '{item.itemId}' icon.");
+                    Assert.AreEqual(256, item.icon.texture.height, $"Expected 256px height on '{item.itemId}' icon.");
+
+                    byte[] pngBytes = System.IO.File.ReadAllBytes(System.IO.Path.GetFullPath(iconAssetPath));
+                    Assert.IsTrue(probeTex.LoadImage(pngBytes), $"Failed to decode PNG bytes at {iconAssetPath}");
+                    Color32[] px = probeTex.GetPixels32();
+                    Assert.AreEqual(256 * 256, px.Length);
+
+                    Assert.Less(px[0].a, 12, $"Bottom-left corner not transparent on '{item.itemId}'");
+                    Assert.Less(px[255].a, 12, $"Bottom-right corner not transparent on '{item.itemId}'");
+                    Assert.Less(px[255 * 256].a, 12, $"Top-left corner not transparent on '{item.itemId}'");
+                    Assert.Less(px[256 * 256 - 1].a, 12, $"Top-right corner not transparent on '{item.itemId}'");
+
+                    int visibleCount = 0;
+                    double lumaSum = 0d;
+                    for (int p = 0; p < px.Length; p++)
+                    {
+                        if (px[p].a < 25) continue;
+                        visibleCount++;
+                        lumaSum += (0.2126 * px[p].r + 0.7152 * px[p].g + 0.0722 * px[p].b) / 255.0;
+                    }
+
+                    float coverage = visibleCount / (float)px.Length;
+                    Assert.GreaterOrEqual(coverage, 0.02f, $"Icon silhouette too tiny/blank ({coverage:P1}) on '{item.itemId}'");
+                    Assert.LessOrEqual(coverage, 0.90f, $"Icon silhouette overfills canvas ({coverage:P1}) on '{item.itemId}'");
+
+                    double meanLuma = lumaSum / System.Math.Max(1, visibleCount);
+                    Assert.GreaterOrEqual(meanLuma, 0.07d, $"Icon too dark/black (mean luma={meanLuma:F3}) on '{item.itemId}'");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(probeTex);
+            }
+        }
+
+        [Test]
+        public void Batch1CoreTools_All26UseImportedBlenderFbxMeshes()
+        {
+            string[] ids =
+            {
+                "StoneAxe", "StonePickaxe", "Torch", "HuntingBow", "WoodArrow", "FishingRod",
+                "CopperAxe", "IronAxe", "SteelAxe", "CopperPickaxe", "IronPickaxe", "SteelPickaxe",
+                "FlintKnife", "CopperSword", "IronSword", "SteelMachete",
+                "WoodSpear", "IronSpear", "ObsidianSpear",
+                "CopperHoe", "IronShovel", "RepairHammer",
+                "CompositeBow", "IronArrow", "SteelArrow", "FireArrow"
+            };
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                string itemPath = $"{ItemsFolder}/Item_{id}.asset";
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(itemPath);
+                Assert.IsNotNull(item, $"Missing ItemDataSO at {itemPath}");
+                Assert.IsNotNull(item.itemMesh, $"Missing itemMesh on '{id}'");
+
+                string expectedFbxPath = $"Assets/_Project/Art/Meshes/Items/PROP_{id}.fbx";
+                Assert.AreEqual(expectedFbxPath, AssetDatabase.GetAssetPath(item.itemMesh),
+                    $"'{id}' should use imported Blender FBX mesh at {expectedFbxPath}");
+
+                Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on '{id}'");
+                Assert.IsNotNull(item.viewmodelPrefab, $"Missing viewmodelPrefab on '{id}'");
+                MeshFilter worldMf = item.worldPrefab.GetComponentInChildren<MeshFilter>(true);
+                MeshFilter vmMf = item.viewmodelPrefab.GetComponentInChildren<MeshFilter>(true);
+                Assert.IsNotNull(worldMf);
+                Assert.IsNotNull(vmMf);
+                Assert.AreEqual(item.itemMesh, worldMf.sharedMesh, $"World prefab mesh mismatch on '{id}'");
+                Assert.AreEqual(item.itemMesh, vmMf.sharedMesh, $"Viewmodel prefab mesh mismatch on '{id}'");
+
+                MeshRenderer worldMr = item.worldPrefab.GetComponentInChildren<MeshRenderer>(true);
+                Assert.IsNotNull(worldMr);
+                Material[] mats = worldMr.sharedMaterials;
+                Assert.Greater(mats.Length, 0, $"No materials on '{id}'");
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material mat = mats[m];
+                    Assert.IsNotNull(mat, $"Null material slot {m} on '{id}'");
+                    Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader != null ? mat.shader.name : string.Empty,
+                        $"Prop '{id}' material '{mat.name}' should use URP/Lit.");
+                    Assert.IsNotNull(mat.GetTexture("_BumpMap"), $"Missing _BumpMap on '{mat.name}' for '{id}'");
+                    Assert.IsNotNull(mat.GetTexture("_MetallicGlossMap"), $"Missing _MetallicGlossMap on '{mat.name}' for '{id}'");
+                }
+            }
+        }
     }
 }

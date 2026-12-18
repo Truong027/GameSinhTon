@@ -12,6 +12,7 @@ namespace EmberIsle.UI
         [SerializeField] private Graphic _targetGraphic;
         [SerializeField] private float _hoverScale = 1.045f;
         [SerializeField] private float _pressScale = 0.96f;
+        [SerializeField] private float _selectedScale = 1.07f;
 
         private Vector3 _baseScale = Vector3.one;
         private Color _baseColor = Color.white;
@@ -19,6 +20,7 @@ namespace EmberIsle.UI
         private Color _targetColor = Color.white;
         private bool _hovered;
         private bool _pressed;
+        private bool _selected;
 
         private void Awake()
         {
@@ -35,17 +37,36 @@ namespace EmberIsle.UI
         public void SetBaseColor(Color c)
         {
             _baseColor = c;
-            _targetColor = c;
             if (_targetGraphic == null) _targetGraphic = GetComponent<Graphic>();
+            if (_hovered || _pressed)
+            {
+                RefreshTargets();
+                return;
+            }
+            _targetColor = c;
             if (_targetGraphic != null) _targetGraphic.color = c;
+        }
+
+        public void SetSelected(bool selected)
+        {
+            if (_selected == selected) return;
+            _selected = selected;
+            RefreshTargets();
+        }
+
+        public void PulsePop(float peakScale = 1.13f)
+        {
+            if (_baseScale.sqrMagnitude < 0.0001f) _baseScale = Vector3.one;
+            transform.localScale = _baseScale * peakScale;
         }
 
         private void OnDisable()
         {
             _hovered = false;
             _pressed = false;
-            transform.localScale = _baseScale;
-            if (_targetGraphic != null) _targetGraphic.color = _baseColor;
+            RefreshTargets();
+            transform.localScale = _targetScale;
+            if (_targetGraphic != null) _targetGraphic.color = _targetColor;
         }
 
         private void Update()
@@ -66,7 +87,7 @@ namespace EmberIsle.UI
 
         private void RefreshTargets()
         {
-            float scaleMult = _pressed ? _pressScale : (_hovered ? _hoverScale : 1f);
+            float scaleMult = _pressed ? _pressScale : (_selected ? _selectedScale : (_hovered ? _hoverScale : 1f));
             _targetScale = _baseScale * scaleMult;
             float tintBoost = _pressed ? 0.88f : (_hovered ? 1.18f : 1f);
             _targetColor = new Color(

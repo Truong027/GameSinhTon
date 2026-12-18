@@ -665,7 +665,8 @@ namespace EmberIsle.Tests.PlayMode
                     Assert.AreEqual(charProfile.GetFpArmsScale(2), armsMeshTr.localScale, "FP Arms scale must match Female bodyPreset=2.");
 
                     // Verify Sleeve & Skin MPB tints match CharacterProfileSO unified helpers
-                    Renderer armsRend = armsMeshTr.GetComponent<Renderer>();
+                    Renderer armsRend = armsMeshTr.GetComponentInChildren<Renderer>(true);
+                    Assert.IsNotNull(armsRend, "FP Arms Renderer missing.");
                     var mpb = new MaterialPropertyBlock();
                     Material[] armMats = armsRend.sharedMaterials;
                     int clothIdx = System.Array.FindIndex(armMats, m => m != null && m.name.Contains("ClothTunic"));
@@ -982,6 +983,265 @@ namespace EmberIsle.Tests.PlayMode
 
             Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 2 showcase PlayMode playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 2 showcase PlayMode playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_Hotbar3DIcons_FadeBadge_AndDragGhost()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            CraftingInventoryPanel craftPanel = Object.FindAnyObjectByType<CraftingInventoryPanel>();
+            SurvivalHudController hudCtrl = Object.FindAnyObjectByType<SurvivalHudController>();
+            InventoryActionEventChannelSO invActEv = FindLoadedAsset<InventoryActionEventChannelSO>("Ev_InventoryAction");
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(craftPanel);
+            Assert.IsNotNull(hudCtrl);
+            Assert.IsNotNull(invActEv);
+
+            string[] ids = { "StoneAxe", "CopperPickaxe", "IronAxe", "SteelAxe", "Torch", "HuntingBow", "FishingRod", "WildBerry" };
+            var hotbarItems = new ItemDataSO[8];
+            for (int i = 0; i < 8; i++)
+            {
+                hotbarItems[i] = FindLoadedAsset<ItemDataSO>($"Item_{ids[i]}");
+                Assert.IsNotNull(hotbarItems[i], $"Missing Item_{ids[i]} in loaded assets.");
+                Assert.IsNotNull(hotbarItems[i].icon, $"Missing baked 3D icon sprite on Item_{ids[i]}.");
+                int cnt = i == 7 ? 12 : 1;
+                float dur = hotbarItems[i].hasDurability ? hotbarItems[i].maxDurability : 0f;
+                player.Inventory.SetSlotDirect(i, hotbarItems[i], cnt, dur);
+            }
+
+            Camera cam = Camera.main;
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+
+            try
+            {
+                if (cam != null && hudCanvas != null)
+                {
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = cam;
+                    hudCanvas.planeDistance = 0.35f;
+                }
+
+                // Trigger slot change to Torch (slot 4) so Hotbar icons & 1.5s HeldItemBadge appear
+                invActEv.Raise(new InventorySlotAction { slotIndex = 4, kind = SlotActionKind.SelectHotbar });
+                yield return new WaitForSecondsRealtime(0.20f);
+
+                Transform hotbarTf = hudCanvas.transform.Find("Hotbar");
+                Assert.IsNotNull(hotbarTf, "Hotbar root missing on Canvas.");
+
+                for (int i = 0; i < 8; i++)
+                {
+                    Transform slotTf = hotbarTf.Find($"Slot_{i}");
+                    Assert.IsNotNull(slotTf, $"Slot_{i} missing.");
+                    UnityEngine.UI.Image iconImg = slotTf.Find("Icon")?.GetComponent<UnityEngine.UI.Image>();
+                    UnityEngine.UI.Text lblTxt = slotTf.Find("Label")?.GetComponent<UnityEngine.UI.Text>();
+                    Assert.IsNotNull(iconImg);
+                    Assert.IsNotNull(lblTxt);
+
+                    Assert.IsTrue(iconImg.enabled, $"Slot_{i} icon should be enabled.");
+                    Assert.AreEqual(hotbarItems[i].icon, iconImg.sprite, $"Slot_{i} must display baked 3D sprite.");
+                    Assert.AreEqual(Color.white, iconImg.color, $"Slot_{i} baked 3D icon must not be tinted.");
+
+                    if (i == 7)
+                    {
+                        Assert.AreEqual("12", lblTxt.text, "Stackable slot should show count only.");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(string.Empty, lblTxt.text, $"Slot_{i} must not render item name text inside slot.");
+                    }
+                }
+
+                Transform badgeTf = hudCanvas.transform.Find("HeldItemBadge");
+                Assert.IsNotNull(badgeTf, "HeldItemBadge missing.");
+                CanvasGroup badgeCg = badgeTf.GetComponent<CanvasGroup>();
+                UnityEngine.UI.Text badgeTxt = badgeTf.Find("Text")?.GetComponent<UnityEngine.UI.Text>();
+                Assert.IsNotNull(badgeCg);
+                Assert.IsNotNull(badgeTxt);
+                Assert.IsTrue(badgeTf.gameObject.activeInHierarchy, "HeldItemBadge should be visible right after switching hotbar.");
+                Assert.Greater(badgeCg.alpha, 0.70f, "HeldItemBadge alpha should remain bright during initial display.");
+                Assert.AreEqual(hotbarItems[4].displayName, badgeTxt.text);
+
+                CaptureCameraPng(cam, "playtest_hud_hotbar_icons.png");
+
+                // Wait past 1.5s fade-out window and confirm floating label hides cleanly
+                yield return new WaitForSecondsRealtime(1.60f);
+                Assert.IsTrue(!badgeTf.gameObject.activeInHierarchy || badgeCg.alpha <= 0.02f,
+                    $"HeldItemBadge should fade out after ~1.5s (active={badgeTf.gameObject.activeSelf}, alpha={badgeCg.alpha:F2}).");
+                CaptureCameraPng(cam, "playtest_hud_hotbar_faded.png");
+
+                // Open Inventory tab & pick up SteelAxe (slot 3) to verify 3D DragCursorGhost sync
+                session.SetInventoryOpen(true);
+                craftPanel.SetActiveTab(false);
+                yield return null;
+
+                invActEv.Raise(new InventorySlotAction { slotIndex = 3, kind = SlotActionKind.LeftClickSlot });
+                yield return null;
+
+                Transform ghostTf = hudCanvas.transform.Find("DragCursorGhost");
+                Assert.IsNotNull(ghostTf, "DragCursorGhost missing.");
+                Assert.IsTrue(ghostTf.gameObject.activeInHierarchy, "DragCursorGhost should show while holding SteelAxe in cursor.");
+                UnityEngine.UI.Image ghostImg = ghostTf.Find("Swatch")?.GetComponent<UnityEngine.UI.Image>();
+                Assert.IsNotNull(ghostImg);
+                Assert.AreEqual(hotbarItems[3].icon, ghostImg.sprite, "DragCursorGhost must show baked 3D icon.");
+                Assert.AreEqual(Color.white, ghostImg.color);
+
+                CaptureCameraPng(cam, "playtest_inventory_drag_ghost.png");
+
+                // Return SteelAxe back to slot 3
+                invActEv.Raise(new InventorySlotAction { slotIndex = 3, kind = SlotActionKind.LeftClickSlot });
+                yield return null;
+            }
+            finally
+            {
+                session.SetInventoryOpen(false);
+                if (hudCanvas != null) hudCanvas.renderMode = origMode;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Hotbar 3D icon PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Hotbar 3D icon PlayMode playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_RealisticCharacter_AndFPToolGrip_VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            CharacterPreviewStageController charStage = Object.FindAnyObjectByType<CharacterPreviewStageController>();
+            Camera previewCam = GameObject.Find("CharacterPreviewCamera")?.GetComponent<Camera>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(charStage);
+            Assert.IsNotNull(previewCam, "CharacterPreviewCamera missing.");
+            Assert.IsNotNull(mainCam, "Main Camera missing.");
+
+            CharacterAppearanceData origAppearance = session.ActiveAppearance;
+            bool prevPreviewCamEnabled = previewCam.enabled;
+
+            try
+            {
+                // 1. Studio Portraits (Male Front, Male Side, Female Long Hair + Scarf)
+                charStage.SetCameraEnabled(true);
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "MaleCritique",
+                    bodyPreset = 0,
+                    hairStyle = 0,
+                    facialHairIndex = 1,
+                    accessoryIndex = 0,
+                    outfitIndex = 1,
+                    skinToneIndex = 2,
+                    hairColorIndex = 1,
+                    eyeColorIndex = 3,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "playtest_char_male_front.png");
+
+                charStage.RotateBy(75f);
+                yield return null;
+                CaptureCameraPng(previewCam, "playtest_char_male_side.png");
+
+                charStage.RotateBy(-75f);
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "FemaleCritique",
+                    bodyPreset = 2,
+                    hairStyle = 4,
+                    facialHairIndex = 0,
+                    accessoryIndex = 3,
+                    outfitIndex = 0,
+                    skinToneIndex = 1,
+                    hairColorIndex = 2,
+                    eyeColorIndex = 2,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "playtest_char_female_front.png");
+                charStage.SetCameraEnabled(false);
+
+                // Apply Castaway Male appearance to live player for FP Grip & F5 critique
+                session.RestoreCharacterAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "LiveSurvivor",
+                    bodyPreset = 0,
+                    hairStyle = 0,
+                    facialHairIndex = 1,
+                    accessoryIndex = 0,
+                    outfitIndex = 1,
+                    skinToneIndex = 2,
+                    hairColorIndex = 1,
+                    eyeColorIndex = 3,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+
+                // 2. First-Person 5-Finger Grip Critique across 6 core tools/weapons
+                (string itemId, string fileName)[] fpShots =
+                {
+                    ("StoneAxe", "playtest_fp_grip_stoneaxe.png"),
+                    ("IronSword", "playtest_fp_grip_ironsword.png"),
+                    ("SteelAxe", "playtest_fp_grip_steelaxe.png"),
+                    ("Torch", "playtest_fp_grip_torch.png"),
+                    ("HuntingBow", "playtest_fp_grip_bow.png"),
+                    ("FishingRod", "playtest_fp_grip_fishingrod.png")
+                };
+
+                for (int i = 0; i < fpShots.Length; i++)
+                {
+                    ItemDataSO item = FindLoadedAsset<ItemDataSO>($"Item_{fpShots[i].itemId}");
+                    Assert.IsNotNull(item, $"Missing Item_{fpShots[i].itemId}");
+                    vmRig.SetEquippedItem(item, 1f);
+                    charSync.SetThirdPersonEquippedItem(item);
+                    yield return new WaitForSeconds(0.32f);
+                    CaptureCameraPng(mainCam, fpShots[i].fileName);
+                }
+
+                // 3. Third-Person Back & Front F5 holding IronSword
+                ItemDataSO sword = FindLoadedAsset<ItemDataSO>("Item_IronSword");
+                Assert.IsNotNull(sword);
+                vmRig.SetEquippedItem(sword, 1f);
+                charSync.SetThirdPersonEquippedItem(sword);
+
+                CameraViewMode backMode = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(backMode);
+                Assert.AreEqual(CameraViewMode.ThirdPersonBack, backMode);
+                yield return new WaitForSeconds(0.30f);
+                CaptureCameraPng(mainCam, "playtest_f5_back_sword.png");
+
+                CameraViewMode frontMode = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(frontMode);
+                Assert.AreEqual(CameraViewMode.ThirdPersonFront, frontMode);
+                yield return new WaitForSeconds(0.30f);
+                CaptureCameraPng(mainCam, "playtest_f5_front_sword.png");
+
+                CameraViewMode fpReturn = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(fpReturn);
+                Assert.AreEqual(CameraViewMode.FirstPerson, fpReturn);
+            }
+            finally
+            {
+                if (previewCam != null) previewCam.enabled = prevPreviewCamEnabled;
+                session.RestoreCharacterAppearance(origAppearance);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Realistic Character & FP Grip PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Realistic Character & FP Grip PlayMode playtest.");
         }
     }
 }

@@ -13,12 +13,14 @@ namespace EmberIsle.UI
         [SerializeField] private GameObject[] _hairRoots;
         [SerializeField] private GameObject[] _facialHairRoots;
         [SerializeField] private GameObject[] _accessoryRoots;
+        [SerializeField] private GameObject[] _outfitDetailRoots;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private readonly List<Renderer> _bodyRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _hairRenderers = new List<Renderer>(8);
         private readonly List<Renderer> _facialRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _accessoryRenderers = new List<Renderer>(4);
+        private readonly List<Renderer> _outfitDetailRenderers = new List<Renderer>(4);
         private MaterialPropertyBlock _mpb;
 
         public void Configure(
@@ -28,7 +30,8 @@ namespace EmberIsle.UI
             GameObject[] bodyRoots,
             GameObject[] hairRoots,
             GameObject[] facialHairRoots,
-            GameObject[] accessoryRoots)
+            GameObject[] accessoryRoots,
+            GameObject[] outfitDetailRoots = null)
         {
             _profile = profile;
             _turntablePivot = turntablePivot;
@@ -37,6 +40,7 @@ namespace EmberIsle.UI
             _hairRoots = hairRoots;
             _facialHairRoots = facialHairRoots;
             _accessoryRoots = accessoryRoots;
+            _outfitDetailRoots = outfitDetailRoots;
             CacheRenderers();
             if (_previewCamera != null) _previewCamera.enabled = false;
         }
@@ -53,6 +57,7 @@ namespace EmberIsle.UI
             CacheGroup(_hairRoots, _hairRenderers);
             CacheGroup(_facialHairRoots, _facialRenderers);
             CacheGroup(_accessoryRoots, _accessoryRenderers);
+            CacheGroup(_outfitDetailRoots, _outfitDetailRenderers);
         }
 
         private static void CacheGroup(GameObject[] roots, List<Renderer> dest)
@@ -61,7 +66,12 @@ namespace EmberIsle.UI
             if (roots == null) return;
             for (int i = 0; i < roots.Length; i++)
             {
-                dest.Add(roots[i] != null ? roots[i].GetComponentInChildren<Renderer>(true) : null);
+                if (roots[i] == null) continue;
+                Renderer[] rs = roots[i].GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < rs.Length; r++)
+                {
+                    if (rs[r] != null) dest.Add(rs[r]);
+                }
             }
         }
 
@@ -93,6 +103,9 @@ namespace EmberIsle.UI
             ToggleArray(_hairRoots, data.hairStyle);
             ToggleArray(_facialHairRoots, data.facialHairIndex - 1);
             ToggleArray(_accessoryRoots, data.accessoryIndex - 1);
+            int detailIdx = (data.outfitIndex == 0 || data.outfitIndex == 3) ? 0
+                : (data.outfitIndex == 1 || data.outfitIndex == 5) ? 1 : 2;
+            ToggleArray(_outfitDetailRoots, detailIdx);
 
             Color skin = _profile.GetTintedSkin(data.skinToneIndex);
             Color tunic = _profile.GetTintedTunic(data.outfitIndex);
@@ -105,6 +118,7 @@ namespace EmberIsle.UI
             ApplyGroupTints(_hairRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
             ApplyGroupTints(_facialRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
             ApplyGroupTints(_accessoryRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
+            ApplyGroupTints(_outfitDetailRenderers, skin, tunic, trousers, leather, hairCol, eyeCol);
         }
 
         private void ApplyGroupTints(List<Renderer> renderers, Color skin, Color tunic, Color trousers, Color leather, Color hairCol, Color eyeCol)

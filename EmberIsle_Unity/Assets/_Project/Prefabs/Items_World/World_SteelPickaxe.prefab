@@ -54,8 +54,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.18, y: 0.62, z: 0.44238183}
-  m_Center: {x: 0, y: 0.06999999, z: 0}
+  m_Size: {x: 0.18, y: 0.6253438, z: 0.458196}
+  m_Center: {x: 0, y: 0.12815031, z: -0.009362623}
 --- !u!54 &9123474300236568649
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -138,7 +138,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6638313658982080260}
-  m_Mesh: {fileID: 4300000, guid: 39f5d8e97b3fa9947bdef08d6c7c66e5, type: 2}
+  m_Mesh: {fileID: 7324082965898873596, guid: 28133a6441e474e4cb5893baa2beb467, type: 3}
 --- !u!23 &8754668069833467234
 MeshRenderer:
   m_ObjectHideFlags: 0
