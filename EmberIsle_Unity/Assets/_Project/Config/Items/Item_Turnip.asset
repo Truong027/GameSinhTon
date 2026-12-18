@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_Turnip
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: Turnip
+  displayName: White-Top Turnip
+  description: Mild earthy root (+16 MaxHP, +22 MaxStam, +6 Thirst).
+  category: 4
+  meshShape: 84
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.76, g: 0.54, b: 0.84, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 16
+  nutritionBonusStamina: 22
+  nutritionDurationSeconds: 150
+  instantHpRestore: 0
+  instantThirstRestore: 6
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 4fa0181ce3d5256468c3eb48e192d288, type: 2}
+  worldPrefab: {fileID: 7136080294873186792, guid: c693dce0ebe5a224ca0786c7813b0619, type: 3}
+  viewmodelPrefab: {fileID: 1121879737015029467, guid: 1f933138d3b12894fb6122c95cb6b2d8, type: 3}

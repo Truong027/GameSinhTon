@@ -613,7 +613,7 @@ namespace EmberIsle.Tests.PlayMode
                     searchInput.text = string.Empty;
                     yield return null;
                     int allRecipesCount = CountActiveRows();
-                    Assert.GreaterOrEqual(allRecipesCount, 54, "All Recipes tab with empty search must show >= 54 recipes.");
+                    Assert.GreaterOrEqual(allRecipesCount, 88, "All Recipes tab with empty search must show >= 88 recipes.");
 
                     searchInput.text = "Copper";
                     yield return null;
@@ -622,6 +622,25 @@ namespace EmberIsle.Tests.PlayMode
                     Assert.Less(copperRecipesCount, 20, "Search 'Copper' must filter down from full catalog.");
                     CaptureCameraPng(cam, "playtest_craft_search.png");
 
+                    // Batch 2 search check: Food tab + 'Chamomile' + select first active match
+                    craftPanel.SetFilter(CraftingInventoryPanel.RecipeFilterTab.Food);
+                    searchInput.text = "Chamomile";
+                    yield return null;
+                    int chamomileCount = CountActiveRows();
+                    Assert.GreaterOrEqual(chamomileCount, 2, "Food search 'Chamomile' must return at least 2 recipes.");
+                    Assert.Less(chamomileCount, 10, "Food search 'Chamomile' must filter down cleanly.");
+                    for (int i = 0; i < recipeScroll.content.childCount; i++)
+                    {
+                        if (recipeScroll.content.GetChild(i).gameObject.activeSelf)
+                        {
+                            craftPanel.SelectRecipeIndex(i);
+                            break;
+                        }
+                    }
+                    yield return null;
+                    CaptureCameraPng(cam, "playtest_craft_search_batch2.png");
+
+                    craftPanel.SetFilter(CraftingInventoryPanel.RecipeFilterTab.All);
                     searchInput.text = string.Empty;
                     yield return null;
 
@@ -842,6 +861,127 @@ namespace EmberIsle.Tests.PlayMode
 
             Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 1 showcase PlayMode playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 1 showcase PlayMode playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_Batch2Catalog_ShowcaseCapture()
+        {
+            SceneManager.LoadScene("EmberIsle_Main", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            Assert.IsNotNull(session, "GameSessionManager missing in EmberIsle_Main.");
+            CharacterAppearanceData origAppearance = session.ActiveAppearance;
+            session.ResumeGame();
+            yield return null;
+
+            CropPlotStation cropPlot = Object.FindAnyObjectByType<CropPlotStation>();
+            Assert.IsNotNull(cropPlot, "Starter CropPlotStation missing in EmberIsle_Main.");
+            Assert.GreaterOrEqual(cropPlot.SupportedCropCount, 15, "CropPlotStation must support >= 15 crops.");
+
+            Camera cam = Camera.main;
+            Assert.IsNotNull(cam, "Main Camera missing.");
+
+            Vector3 prevCamPos = cam.transform.position;
+            Quaternion prevCamRot = cam.transform.rotation;
+            Transform prevCamParent = cam.transform.parent;
+
+            GameObject fpArmsRoot = GameObject.Find("FirstPersonArmsRoot");
+            bool prevFpArms = fpArmsRoot != null && fpArmsRoot.activeSelf;
+            if (fpArmsRoot != null) fpArmsRoot.SetActive(false);
+
+            Component cinBrain = cam.GetComponent("CinemachineBrain");
+            bool prevBrain = false;
+            if (cinBrain is Behaviour brainInit)
+            {
+                prevBrain = brainInit.enabled;
+                brainInit.enabled = false;
+            }
+
+            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            var prevCanvasStates = new bool[allCanvases.Length];
+            for (int i = 0; i < allCanvases.Length; i++)
+            {
+                prevCanvasStates[i] = allCanvases[i].enabled;
+                allCanvases[i].enabled = false;
+            }
+
+            string[] showcaseIds = new[]
+            {
+                "CarrotSeed", "Carrot", "Turnip", "Tomato", "Corn", "Pumpkin", "Strawberry", "RedApple",
+                "IslandBanana", "Coconut", "Sunflower", "WildLavender", "CrimsonRose", "NightLotus", "PumpkinSoup", "ChamomileTea"
+            };
+
+            var spawned = new List<GameObject>();
+            try
+            {
+                Terrain ter = Terrain.activeTerrain;
+                Vector3 anchor = new Vector3(0f, 0f, -90f);
+                float baseGround = ter != null ? ter.SampleHeight(anchor) + ter.transform.position.y : 2f;
+
+                for (int i = 0; i < showcaseIds.Length; i++)
+                {
+                    string id = showcaseIds[i];
+                    ItemDataSO item = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                    if (item == null)
+                    {
+                        item = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+                    }
+#endif
+                    Assert.IsNotNull(item, $"Missing Batch 2 ItemDataSO: Item_{id}");
+                    Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on Item_{id}");
+
+                    int row = i / 8;
+                    int col = i % 8;
+                    float x = (col - 3.5f) * 0.62f;
+                    float z = anchor.z + row * 1.15f;
+                    float y = (ter != null ? ter.SampleHeight(new Vector3(x, 0f, z)) + ter.transform.position.y : baseGround) + 0.34f + row * 0.24f;
+
+                    GameObject go = Object.Instantiate(item.worldPrefab, new Vector3(x, y, z), Quaternion.Euler(18f, 22f, -10f));
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true))
+                    {
+                        rb.isKinematic = true;
+                        rb.useGravity = false;
+                    }
+                    foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+                    go.transform.localScale = Vector3.one * 1.80f;
+                    spawned.Add(go);
+                }
+
+                cam.transform.SetParent(null, true);
+                Vector3 lookTarget = new Vector3(0f, baseGround + 0.42f, anchor.z + 0.55f);
+                cam.transform.position = new Vector3(0f, baseGround + 1.95f, anchor.z - 3.40f);
+                cam.transform.LookAt(lookTarget);
+
+                yield return null;
+                yield return null;
+                CaptureCameraPng(cam, "playtest_batch2_showcase.png");
+            }
+            finally
+            {
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(prevFpArms);
+                session.RestoreCharacterAppearance(origAppearance);
+                if (cinBrain is Behaviour brainRestore)
+                {
+                    brainRestore.enabled = prevBrain;
+                }
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    if (spawned[i] != null) Object.Destroy(spawned[i]);
+                }
+                cam.transform.SetParent(prevCamParent, true);
+                cam.transform.position = prevCamPos;
+                cam.transform.rotation = prevCamRot;
+                for (int i = 0; i < allCanvases.Length; i++)
+                {
+                    if (allCanvases[i] != null) allCanvases[i].enabled = prevCanvasStates[i];
+                }
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 2 showcase PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 2 showcase PlayMode playtest.");
         }
     }
 }

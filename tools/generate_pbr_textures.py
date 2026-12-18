@@ -600,10 +600,31 @@ def build_all():
     met_cr = np.full((S, S), 0.18, dtype=np.float32)
     save_triplet("Crystal_Gem", alb_cr, cr_h, met_cr, 0.78 + cr_h * 0.18, 7.2, 1.3)
 
-    # 26-29. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
+    # 26. Plant_Organic (512 - neutral botanical foliage veins ready for tinting)
+    vein = np.abs(np.sin((xx * 6.0 + fbm(6, 42, 4, 2501, S) * 0.55) * np.pi))
+    cell = fbm(36, 36, 3, 2502, S)
+    pl_h = np.clip(vein * 0.52 + cell * 0.48, 0.0, 1.0)
+    alb_pl = blend_color(pl_h, (0.74, 0.74, 0.74), (0.94, 0.94, 0.94))
+    save_triplet("Plant_Organic", alb_pl, pl_h, zero, 0.10 + pl_h * 0.14, 6.8, 2.2)
+
+    # 27. Fruit_Skin (512 - neutral organic fruit & vegetable peel with soft dimples)
+    pores = fbm(24, 24, 4, 2601, S)
+    micro_p = fbm(56, 56, 3, 2602, S)
+    fr_h = np.clip(pores * 0.62 + micro_p * 0.38, 0.0, 1.0)
+    alb_fr = blend_color(fr_h, (0.78, 0.78, 0.78), (0.96, 0.96, 0.96))
+    save_triplet("Fruit_Skin", alb_fr, fr_h, zero, 0.22 + fr_h * 0.16, 4.6, 1.5)
+
+    # 28. Petal_Floral (512 - velvety fine-striated flower petals ready for tinting)
+    ridge = fbm(8, 34, 4, 2701, S)
+    velvet = fbm(28, 28, 3, 2702, S)
+    pe_h = np.clip(ridge * 0.58 + velvet * 0.42, 0.0, 1.0)
+    alb_pe = blend_color(pe_h, (0.80, 0.80, 0.80), (0.98, 0.98, 0.98))
+    save_triplet("Petal_Floral", alb_pe, pe_h, zero, 0.08 + pe_h * 0.12, 4.0, 1.4)
+
+    # 29. Alpha-cutout Botanical Cards (1024px) & Soft VFX Textures (256px)
     build_alpha_foliage_cards()
     build_soft_vfx_textures()
-    print(f"Generated 24 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
+    print(f"Generated 27 PBR triplets + Water_Normal + 4 alpha foliage cards + 3 VFX maps in {OUT_DIR}")
 
 
 if __name__ == "__main__":

@@ -28,11 +28,14 @@ namespace EmberIsle.Gameplay
         private WeatherController _weather;
         private ISfxService _sfx;
         private int _activeCropIndex = -1;
+        private MaterialPropertyBlock _mpb;
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
         public bool IsPlanted => _growth.IsPlanted;
         public bool IsWatered => _growth.IsWatered;
         public bool IsMature => _growth.IsMature;
         public float GrowthProgress => _growth.Progress;
+        public int SupportedCropCount => _crops != null ? _crops.Length : 0;
 
         public void Configure(
             CropRecipeEntry[] crops,
@@ -108,7 +111,7 @@ namespace EmberIsle.Gameplay
         {
             if (IsMature) return "Crop Plot · Ready!";
             if (_growth.IsPlanted) return _growth.IsWatered ? "Soil Moist (2x Speed)" : "Hold Water Flask & [E] to Water";
-            return "Hold Berry, Ember Herb, or Sun Root Seed";
+            return "Hold Any Crop Seed & Press [E]";
         }
 
         public bool CanInteract(IItemCollector collector)
@@ -240,7 +243,28 @@ namespace EmberIsle.Gameplay
                 if (_plantRenderer != null && harvestItem.worldPrefab != null)
                 {
                     MeshRenderer src = harvestItem.worldPrefab.GetComponentInChildren<MeshRenderer>();
-                    if (src != null) _plantRenderer.sharedMaterials = src.sharedMaterials;
+                    if (src != null)
+                    {
+                        _plantRenderer.sharedMaterials = src.sharedMaterials;
+                        int subCount = src.sharedMaterials != null ? src.sharedMaterials.Length : 1;
+                        if (harvestItem.useVisualTint)
+                        {
+                            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+                            for (int m = 0; m < subCount; m++)
+                            {
+                                _plantRenderer.GetPropertyBlock(_mpb, m);
+                                _mpb.SetColor(BaseColorId, harvestItem.visualTint);
+                                _plantRenderer.SetPropertyBlock(_mpb, m);
+                            }
+                        }
+                        else
+                        {
+                            for (int m = 0; m < subCount; m++)
+                            {
+                                _plantRenderer.SetPropertyBlock(null, m);
+                            }
+                        }
+                    }
                 }
             }
         }

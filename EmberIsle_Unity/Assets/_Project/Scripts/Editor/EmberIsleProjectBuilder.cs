@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_Batch1_v11";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_Batch2_v12";
 
         static EmberIsleProjectBuilder()
         {
@@ -368,6 +368,24 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.ObsidianGlass, "Crystal_Gem", new Color(0.14f, 0.10f, 0.22f, 1f), 1.15f, 0.88f);
             MakePbr(PbrMatId.WoodNeutral, "Wood_Timber", new Color(1.25f, 1.25f, 1.25f, 1f), 1.00f, 0.34f);
             MakePbr(PbrMatId.StoneNeutral, "Stone_Flint", new Color(1.28f, 1.28f, 1.28f, 1f), 1.05f, 0.34f);
+            MakePbr(PbrMatId.ProduceRed, "Fruit_Skin", new Color(0.84f, 0.16f, 0.16f, 1f), 0.85f, 0.58f);
+            MakePbr(PbrMatId.ProduceOrange, "Fruit_Skin", new Color(0.92f, 0.44f, 0.10f, 1f), 0.95f, 0.48f);
+            MakePbr(PbrMatId.ProduceYellow, "Fruit_Skin", new Color(0.95f, 0.78f, 0.16f, 1f), 0.88f, 0.52f);
+            MakePbr(PbrMatId.ProduceGreen, "Fruit_Skin", new Color(0.46f, 0.74f, 0.24f, 1f), 0.92f, 0.48f);
+            MakePbr(PbrMatId.ProducePurple, "Fruit_Skin", new Color(0.56f, 0.24f, 0.62f, 1f), 0.88f, 0.48f);
+            MakePbr(PbrMatId.ProduceCream, "Fruit_Skin", new Color(0.94f, 0.90f, 0.78f, 1f), 0.85f, 0.36f);
+            MakePbr(PbrMatId.ProducePeach, "Fruit_Skin", new Color(0.96f, 0.56f, 0.42f, 1f), 0.95f, 0.34f);
+            MakePbr(PbrMatId.ProduceBrown, "Fruit_Skin", new Color(0.56f, 0.38f, 0.22f, 1f), 1.20f, 0.30f);
+            MakePbr(PbrMatId.ProduceCopper, "Fruit_Skin", new Color(0.76f, 0.44f, 0.22f, 1f), 1.00f, 0.40f);
+            MakePbr(PbrMatId.LeafFresh, "Plant_Organic", new Color(0.26f, 0.58f, 0.20f, 1f), 1.05f, 0.38f);
+            MakePbr(PbrMatId.LeafDeep, "Plant_Organic", new Color(0.16f, 0.40f, 0.16f, 1f), 1.10f, 0.36f);
+            MakePbr(PbrMatId.LeafSage, "Plant_Organic", new Color(0.54f, 0.68f, 0.56f, 1f), 1.00f, 0.30f);
+            MakePbr(PbrMatId.LeafWheat, "Plant_Organic", new Color(0.86f, 0.70f, 0.30f, 1f), 1.10f, 0.30f);
+            MakePbr(PbrMatId.PetalRed, "Petal_Floral", new Color(0.86f, 0.14f, 0.24f, 1f), 0.85f, 0.32f);
+            MakePbr(PbrMatId.PetalGold, "Petal_Floral", new Color(0.98f, 0.76f, 0.14f, 1f), 0.85f, 0.32f);
+            MakePbr(PbrMatId.PetalViolet, "Petal_Floral", new Color(0.58f, 0.36f, 0.84f, 1f), 0.85f, 0.32f);
+            MakePbr(PbrMatId.PetalWhite, "Petal_Floral", new Color(0.96f, 0.95f, 0.90f, 1f), 0.80f, 0.30f);
+            MakePbr(PbrMatId.PetalPink, "Petal_Floral", new Color(0.95f, 0.58f, 0.72f, 1f), 0.85f, 0.32f);
 
             // Neutral-albedo woven fabric & hair materials so MaterialPropertyBlock tints outfits & hair accurately without brown mud
             void OverrideNeutralAlbedo(PbrMatId id, string neutralAlbedoPrefix)
@@ -622,6 +640,11 @@ namespace EmberIsle.Editor
                 so.instantHpRestore = 0f;
                 so.instantThirstRestore = 0f;
                 so.instantWarmthRestore = 0f;
+                so.nutritionBonusHp = 0f;
+                so.nutritionBonusStamina = 0f;
+                so.nutritionDurationSeconds = 150f;
+                so.cookedOutput = null;
+                so.burntOutput = null;
 
                 Mesh rawMesh = ProceduralItemMeshGenerator.BuildItemMesh(shape, out PbrMatId[] slots);
                 Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Item_{id}.asset");
@@ -792,6 +815,7 @@ namespace EmberIsle.Editor
             stew.instantWarmthRestore = 20f;
 
             ItemCatalogBatch1Definitions.BuildBatch1Items(dict, Def);
+            ItemCatalogBatch2Definitions.BuildBatch2Items(dict, Def);
 
             foreach (ItemDataSO item in dict.Values) EditorUtility.SetDirty(item);
             return dict;
@@ -841,6 +865,7 @@ namespace EmberIsle.Editor
             Rec("22_HeartyStew", "HeartyStew", 1, CraftingStationType.Campfire, ("SunRoot", 1), ("EmberHerb", 1), ("CoastalTrout", 1));
 
             ItemCatalogBatch1Definitions.BuildBatch1Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
+            ItemCatalogBatch2Definitions.BuildBatch2Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
 
             return list.ToArray();
         }
@@ -930,7 +955,10 @@ namespace EmberIsle.Editor
                 MakeNode("BerryBush", ResourceNodeKind.BerryBush, 20f, items["WildBerry"], 2, items["PlantFiber"], 2, true, new Vector3(0, 0.5f, 0), new Vector3(1.4f, 1.1f, 1.4f), true),
                 MakeNode("MushroomCluster", ResourceNodeKind.MushroomCluster, 15f, items["GlowMushroom"], 2, null, 0, true, new Vector3(0, 0.35f, 0), new Vector3(0.9f, 0.7f, 0.9f), false),
                 MakeNode("CopperVein", ResourceNodeKind.IronVein, 55f, items["CopperOre"], 3, items["Cobblestone"], 1, false, new Vector3(0, 0.60f, 0), new Vector3(2.1f, 1.45f, 1.9f), false),
-                MakeNode("CoalVein", ResourceNodeKind.FlintBoulder, 48f, items["Coal"], 3, items["Sulfur"], 1, false, new Vector3(0, 0.55f, 0), new Vector3(2.0f, 1.4f, 1.8f), false)
+                MakeNode("CoalVein", ResourceNodeKind.FlintBoulder, 48f, items["Coal"], 3, items["Sulfur"], 1, false, new Vector3(0, 0.55f, 0), new Vector3(2.0f, 1.4f, 1.8f), false),
+                MakeNode("WildHerbPatch", ResourceNodeKind.BerryBush, 12f, items["Chamomile"], 2, items["WildMint"], 2, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
+                MakeNode("WildFlowerPatch", ResourceNodeKind.BerryBush, 12f, items["WildLavender"], 2, items["GoldenMarigold"], 1, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
+                MakeNode("AloeCluster", ResourceNodeKind.MushroomCluster, 16f, items["AloeVera"], 2, items["GingerRoot"], 1, true, new Vector3(0, 0.4f, 0), new Vector3(1.0f, 0.8f, 1.0f), false)
             };
         }
 
@@ -1293,12 +1321,7 @@ namespace EmberIsle.Editor
                 plantGo.AddComponent<MeshFilter>().sharedMesh = items["WildBerry"].itemMesh;
                 plantGo.AddComponent<MeshRenderer>().sharedMaterials = items["WildBerry"].worldPrefab.GetComponentInChildren<MeshRenderer>().sharedMaterials;
 
-                CropPlotStation.CropRecipeEntry[] cropEntries =
-                {
-                    new CropPlotStation.CropRecipeEntry { seedItem = items["BerrySeed"], harvestItem = items["WildBerry"], growSeconds = 40f, harvestYield = 3 },
-                    new CropPlotStation.CropRecipeEntry { seedItem = items["EmberHerbSeed"], harvestItem = items["EmberHerb"], growSeconds = 40f, harvestYield = 2 },
-                    new CropPlotStation.CropRecipeEntry { seedItem = items["SunRootSeed"], harvestItem = items["SunRoot"], growSeconds = 50f, harvestYield = 2 }
-                };
+                CropPlotStation.CropRecipeEntry[] cropEntries = ItemCatalogBatch2Definitions.BuildAllCropPlotEntries(items);
                 root.AddComponent<CropPlotStation>().Configure(cropEntries, plantGo.transform, soilRend, pbrMats[PbrMatId.ForestFloor], pbrMats[PbrMatId.SoilWet], itemToastEv);
             }
             else if (type == BuildPieceType.StoneSmelter)
@@ -1701,11 +1724,20 @@ namespace EmberIsle.Editor
             SpawnWorldPickup(scene, terrainCol, "PlantFiber", items["PlantFiber"], new Vector3(1.5f, 0f, -90f));
             SpawnWorldPickup(scene, terrainCol, "EmberHerbSeed", items["EmberHerbSeed"], new Vector3(5.6f, 0f, -93.2f));
             SpawnWorldPickup(scene, terrainCol, "SunRootSeed", items["SunRootSeed"], new Vector3(6.8f, 0f, -93.0f));
+            SpawnWorldPickup(scene, terrainCol, "CarrotSeed", items["CarrotSeed"], new Vector3(7.6f, 0f, -92.6f));
+            SpawnWorldPickup(scene, terrainCol, "TomatoSeed", items["TomatoSeed"], new Vector3(8.2f, 0f, -91.8f));
+            SpawnWorldPickup(scene, terrainCol, "WheatSeed", items["WheatSeed"], new Vector3(7.4f, 0f, -89.2f));
+            SpawnWorldPickup(scene, terrainCol, "PotatoSeed", items["PotatoSeed"], new Vector3(5.4f, 0f, -88.8f));
+            SpawnWorldPickup(scene, terrainCol, "PumpkinSeed", items["PumpkinSeed"], new Vector3(6.4f, 0f, -88.4f));
+            SpawnWorldPickup(scene, terrainCol, "RedApple", items["RedApple"], new Vector3(4.6f, 0f, -91.2f));
             SpawnWorldPickup(scene, terrainCol, "FishingRod", items["FishingRod"], new Vector3(14.5f, 0f, -104f));
 
             // 2. WHISPERING PINES (-5, -10): Hunter's Watchtower, Supply Crate, Ancient Brazier
             PlaceStaticMesh(terrainCol, "Landmark_Watchtower", ProceduralItemMeshGenerator.BuildWatchtowerMesh(out PbrMatId[] wtSlots), wtSlots, pbrMats, new Vector3(-12f, 0f, -16f), 25f);
             PlaceLootCrate(terrainCol, "Ranger's Supply Crate", new Vector3(-8.5f, 0f, -15f), 40f, pbrMats, new[] { items["WoodArrow"], items["HerbBandage"], items["CookedMeat"] }, new[] { 10, 2, 2 });
+            PlaceLootCrate(terrainCol, "Orchard Supply Crate", new Vector3(-6.2f, 0f, -18.5f), -15f, pbrMats,
+                new[] { items["RedApple"], items["GreenPear"], items["IslandPeach"], items["GoldenLemon"], items["WildOrange"], items["WildAcorn"], items["WildHoneycomb"] },
+                new[] { 3, 3, 3, 2, 2, 6, 2 });
             PlaceAncientBrazier(terrainCol, "Brazier_WhisperingPines", new Vector3(-15f, 0f, -20f), pbrMats, fxFlameMat, startLit: false);
 
             // 3. SHIPWRECK REEF (105, -62): Beached Shipwreck Hull, Captain's Log, 2 Salvage Crates
@@ -1713,11 +1745,17 @@ namespace EmberIsle.Editor
             PlaceNarrativeMarker(terrainCol, "ShipwreckLog_Relic", items["CastawayJournal"].worldPrefab, new Vector3(102f, 0f, -61f), "shipwreck_captains_log", "Read Captain's Waterlogged Log", "Shipwreck Reef Lore");
             PlaceLootCrate(terrainCol, "Shipwreck Armory Crate", new Vector3(108f, 0f, -59f), 110f, pbrMats, new[] { items["IronIngot"], items["WoodArrow"], items["HerbBandage"] }, new[] { 3, 12, 2 });
             PlaceLootCrate(terrainCol, "Shipwreck Quartermaster Crate", new Vector3(99f, 0f, -66f), -25f, pbrMats, new[] { items["RadioBattery"], items["WaterFlask"], items["CookedMeat"] }, new[] { 1, 1, 2 });
+            PlaceLootCrate(terrainCol, "Tropical Cargo Crate", new Vector3(103.5f, 0f, -68.0f), 45f, pbrMats,
+                new[] { items["Coconut"], items["IslandBanana"], items["TurnipSeed"], items["CornSeed"], items["CabbageSeed"], items["StrawberrySeed"] },
+                new[] { 3, 4, 4, 4, 4, 4 });
 
             // 4. EMERALD LAGOON (-102, -8): Stone Bridge Arch, Freshwater Spring, Supply Crate
             PlaceStaticMesh(terrainCol, "Landmark_StoneBridge", ProceduralItemMeshGenerator.BuildStoneBridgeArchMesh(out PbrMatId[] sbSlots), sbSlots, pbrMats, new Vector3(-92f, 0f, -16f), -42f);
             PlaceFreshwaterSpring(terrainCol, new Vector3(-102f, 0.1f, -8f), pbrMats);
             PlaceLootCrate(terrainCol, "Lagoon Explorer Crate", new Vector3(-96f, 0f, -21f), 65f, pbrMats, new[] { items["BerrySeed"], items["MushroomSoup"], items["HerbBandage"] }, new[] { 5, 1, 2 });
+            PlaceLootCrate(terrainCol, "Botanist Satchel Crate", new Vector3(-99.5f, 0f, -19.0f), -30f, pbrMats,
+                new[] { items["OnionSeed"], items["GarlicSeed"], items["ChiliPepperSeed"], items["Sunflower"], items["CrimsonRose"], items["CoastalDaisy"], items["NightLotus"], items["SilverSage"] },
+                new[] { 4, 4, 4, 3, 3, 3, 2, 4 });
 
             // 5. SIGNAL CLIFFS (92, 82): Coastal Radio Relay Tower & Bunker, Beacon Light, Radio Log, Crate
             PlaceStaticMesh(terrainCol, "Landmark_RadioTower", ProceduralItemMeshGenerator.BuildRadioTowerMesh(out PbrMatId[] rtSlots), rtSlots, pbrMats, new Vector3(92f, 0f, 82f), 20f);
@@ -1757,10 +1795,10 @@ namespace EmberIsle.Editor
             magmaLight.intensity = 3.2f;
             magmaLight.shadows = LightShadows.None;
 
-            // Biome Resource Clusters across 370m Mega-Island (185 natural nodes)
+            // Biome Resource Clusters across 370m Mega-Island (215 natural nodes)
             var rng = new System.Random(2026);
             int spawnedNodes = 0;
-            for (int i = 0; i < 650 && spawnedNodes < 185; i++)
+            for (int i = 0; i < 800 && spawnedNodes < 215; i++)
             {
                 float x = Mathf.Lerp(-148f, 148f, (float)rng.NextDouble());
                 float z = Mathf.Lerp(-122f, 138f, (float)rng.NextDouble());
@@ -1782,15 +1820,17 @@ namespace EmberIsle.Editor
                 }
                 else if (reg == RegionId.EmeraldLagoon)
                 {
-                    idx = (i % 3 == 0) ? 4 : ((i % 2 == 0) ? 3 : 0); // Mushrooms, BerryBushes, Pines
+                    int lagPick = i % 6;
+                    idx = lagPick == 0 ? 4 : (lagPick == 1 ? 3 : (lagPick == 2 ? 7 : (lagPick == 3 ? 8 : (lagPick == 4 ? 9 : 0)))); // Mushrooms, Berries, Herbs, Flowers, Aloe, Pines
                 }
                 else if (reg == RegionId.ShipwreckReef)
                 {
-                    idx = (i % 2 == 0) ? 1 : 3; // Flint & BerryBushes
+                    int reefPick = i % 3;
+                    idx = reefPick == 0 ? 1 : (reefPick == 1 ? 3 : 9); // Flint, Berries, Aloe
                 }
                 else
                 {
-                    idx = (i % 6 == 0) ? 3 : ((i % 9 == 0) ? 4 : ((i % 11 == 0) ? 1 : 0)); // Dense Pines + occasional bushes/boulders
+                    idx = (i % 8 == 0) ? 7 : ((i % 10 == 0) ? 8 : ((i % 6 == 0) ? 3 : ((i % 9 == 0) ? 4 : ((i % 11 == 0) ? 1 : 0)))); // Dense Pines + herbs/flowers/bushes/boulders
                 }
 
                 float scale = Mathf.Lerp(0.84f, 1.38f, (float)rng.NextDouble());

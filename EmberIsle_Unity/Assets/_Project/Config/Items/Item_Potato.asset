@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_Potato
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: Potato
+  displayName: Russet Potato
+  description: Earthy tuber. Bake over a Campfire for extra nutrition (+22 MaxHP, +24 MaxStam).
+  category: 4
+  meshShape: 88
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.64, g: 0.46, b: 0.28, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 22
+  nutritionBonusStamina: 24
+  nutritionDurationSeconds: 170
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 1
+  cookSeconds: 11
+  cookedOutput: {fileID: 11400000, guid: ab71cf6a658e286429945ab9a78e82bd, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: e4940a00b7953a042bdca82fcd410f8b, type: 2}
+  worldPrefab: {fileID: 2272703570348350327, guid: ba8c0379f362df44786a5c84aa4ae99e, type: 3}
+  viewmodelPrefab: {fileID: 9160943195107638201, guid: 5c0460421fbe4644a89dbd605ecd9427, type: 3}

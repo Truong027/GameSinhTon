@@ -44,7 +44,25 @@ namespace EmberIsle.Editor
         CrystalGem = 36,
         ObsidianGlass = 37,
         WoodNeutral = 38,
-        StoneNeutral = 39
+        StoneNeutral = 39,
+        ProduceRed = 40,
+        ProduceOrange = 41,
+        ProduceYellow = 42,
+        ProduceGreen = 43,
+        ProducePurple = 44,
+        ProduceCream = 45,
+        ProducePeach = 46,
+        ProduceBrown = 47,
+        ProduceCopper = 48,
+        LeafFresh = 49,
+        LeafDeep = 50,
+        LeafSage = 51,
+        LeafWheat = 52,
+        PetalRed = 53,
+        PetalGold = 54,
+        PetalViolet = 55,
+        PetalWhite = 56,
+        PetalPink = 57
     }
 
     public sealed class PbrMeshBuilder

@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_Strawberry
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: Strawberry
+  displayName: Wild Strawberries
+  description: Sweet ruby berries (+18 MaxHP, +34 MaxStam, +16 Thirst).
+  category: 4
+  meshShape: 100
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.92, g: 0.22, b: 0.34, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 18
+  nutritionBonusStamina: 34
+  nutritionDurationSeconds: 175
+  instantHpRestore: 0
+  instantThirstRestore: 16
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 4f9c95567d70a634092b5085b99405f3, type: 2}
+  worldPrefab: {fileID: 242121988069412527, guid: 2eaeff4bed812a548b3b8e7bc3d234ee, type: 3}
+  viewmodelPrefab: {fileID: 2770896361693158116, guid: c8c97e752b911e348bfc9179a158f8a1, type: 3}

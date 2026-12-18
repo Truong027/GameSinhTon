@@ -8,6 +8,10 @@ namespace EmberIsle.Editor
     {
         public static Mesh BuildItemMesh(ItemMeshShape shape, out PbrMatId[] mats)
         {
+            if ((int)shape >= 83 && (int)shape <= 132)
+            {
+                return ProceduralArchetypeMeshBuilderBatch2.BuildBatch2Mesh(shape, out mats);
+            }
             if ((int)shape >= 33)
             {
                 return ProceduralArchetypeMeshBuilder.BuildBatch1Mesh(shape, out mats);

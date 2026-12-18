@@ -323,6 +323,54 @@ MonoBehaviour:
     harvestItem: {fileID: 11400000, guid: 4402600f731e9734eb150f33371748c9, type: 2}
     growSeconds: 50
     harvestYield: 2
+  - seedItem: {fileID: 11400000, guid: 1a6f8ddd93d1d224b9b0cf9017826c38, type: 2}
+    harvestItem: {fileID: 11400000, guid: ecc9430cbd7bb544cb573bb74c7f4a98, type: 2}
+    growSeconds: 35
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: 75cd5408511907947b46f08be334ffb9, type: 2}
+    harvestItem: {fileID: 11400000, guid: 1b1ab440e95b99840b43bf5d78beb378, type: 2}
+    growSeconds: 40
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: a1272158a97509d41b30ff1cc78b9c89, type: 2}
+    harvestItem: {fileID: 11400000, guid: 3c712301115721349919c6317554f43d, type: 2}
+    growSeconds: 45
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: 92a929f86428b544088ffd19fba35f52, type: 2}
+    harvestItem: {fileID: 11400000, guid: 44d11dfdaaed78d478cfb877983224d0, type: 2}
+    growSeconds: 50
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: bf81afe903bfe2748a7197ff922c0cd5, type: 2}
+    harvestItem: {fileID: 11400000, guid: 5c69d89c512463f45afffc9dfd33d040, type: 2}
+    growSeconds: 55
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: fc4b53c29d1d74446b0b46957fde29dc, type: 2}
+    harvestItem: {fileID: 11400000, guid: d130608163856b64d86d24ecef4dcd8e, type: 2}
+    growSeconds: 45
+    harvestYield: 4
+  - seedItem: {fileID: 11400000, guid: e5df089b20e18774badb28702e4fc251, type: 2}
+    harvestItem: {fileID: 11400000, guid: d3cb508ff0d67ef44bbddc30f7aaaf60, type: 2}
+    growSeconds: 55
+    harvestYield: 2
+  - seedItem: {fileID: 11400000, guid: 4c30fc35d0652da499341677eb06f87d, type: 2}
+    harvestItem: {fileID: 11400000, guid: c2b43481d5f9c23439aa6d86ed68ffd3, type: 2}
+    growSeconds: 85
+    harvestYield: 2
+  - seedItem: {fileID: 11400000, guid: 52404889340526f4d8b0a3c5730c1c56, type: 2}
+    harvestItem: {fileID: 11400000, guid: c856ade5ada4e6643aecc93eb1ed2aa8, type: 2}
+    growSeconds: 60
+    harvestYield: 4
+  - seedItem: {fileID: 11400000, guid: 6bc5cb028dbee9448b1855a6b2c91d35, type: 2}
+    harvestItem: {fileID: 11400000, guid: b54df4986a7e9b74b8b1c9d99842d2c8, type: 2}
+    growSeconds: 45
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: 4c661426bebfa634cbaebb29623e3761, type: 2}
+    harvestItem: {fileID: 11400000, guid: 53c0655ae83efac4894f08da29c6ac4c, type: 2}
+    growSeconds: 50
+    harvestYield: 3
+  - seedItem: {fileID: 11400000, guid: da63a42ec08c8fd45b9a0485f07bccf9, type: 2}
+    harvestItem: {fileID: 11400000, guid: 758348be45369244bb7facce68cdfef7, type: 2}
+    growSeconds: 65
+    harvestYield: 3
   _plantVisual: {fileID: 1887770095447306907}
   _plantFilter: {fileID: 4848082094974928635}
   _plantRenderer: {fileID: 2878788093158196683}

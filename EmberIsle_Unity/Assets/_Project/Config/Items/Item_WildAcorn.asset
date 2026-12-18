@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_WildAcorn
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: WildAcorn
+  displayName: Roasted Wild Acorns
+  description: Foraged pine-oak nuts; can also burn as tinder (+14 MaxHP, +18 MaxStam).
+  category: 4
+  meshShape: 114
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.6, g: 0.4, b: 0.24, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 30
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 14
+  nutritionBonusStamina: 18
+  nutritionDurationSeconds: 140
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 1
+  fuelBurnSeconds: 15
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: f5d644e52ac97974e8432e2797dc3028, type: 2}
+  worldPrefab: {fileID: 4421774630052214523, guid: f6687d28576f6d9418aefd00efe6c630, type: 3}
+  viewmodelPrefab: {fileID: 4521174447978477104, guid: 05acc2f81442abf4aab39fa87f20911f, type: 3}

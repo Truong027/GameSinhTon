@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_88_RoseHoney_Tonic
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 88_RoseHoney_Tonic
+  outputItem: {fileID: 11400000, guid: 06af58a790a99d447a430683e1219dfe, type: 2}
+  outputCount: 2
+  requiredStation: 1
+  ingredients:
+  - item: {fileID: 11400000, guid: 49d9ccb3d8d2b7c4b94bde7ab87d2d9f, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: fa6e8e9f4227617439cd4b67785ddea0, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 99ad958fd2defbd4d86f0c7f5c1569ab, type: 2}
+    count: 1

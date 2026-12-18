@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_RedApple
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: RedApple
+  displayName: Orchard Red Apple
+  description: Crisp forest-edge apple (+20 MaxHP, +26 MaxStam, +14 Thirst).
+  category: 4
+  meshShape: 107
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.88, g: 0.18, b: 0.18, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 20
+  nutritionBonusStamina: 26
+  nutritionDurationSeconds: 170
+  instantHpRestore: 0
+  instantThirstRestore: 14
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: e0faee6efb7bd3449a1e7dcf9874ce21, type: 2}
+  worldPrefab: {fileID: 7253217699443954703, guid: 4b36072d5cb3b0d45866c841079ff47e, type: 3}
+  viewmodelPrefab: {fileID: 8974490180335417349, guid: 3315c3b195e370f4da9b75c2222c5306, type: 3}

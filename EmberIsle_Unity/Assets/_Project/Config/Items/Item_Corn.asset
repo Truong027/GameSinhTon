@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_Corn
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: Corn
+  displayName: Sweet Corn Cob
+  description: Fresh golden maize cob; roast on Campfire for higher warmth.
+  category: 4
+  meshShape: 92
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.96, g: 0.82, b: 0.22, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  maxStack: 20
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 24
+  nutritionBonusStamina: 28
+  nutritionDurationSeconds: 180
+  instantHpRestore: 0
+  instantThirstRestore: 6
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookable: 1
+  cookSeconds: 10
+  cookedOutput: {fileID: 11400000, guid: 103dbc7e19dba6f45b32695508cdf2d7, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 4300000, guid: 7f34746d3ad76824aa8786dcde08db79, type: 2}
+  worldPrefab: {fileID: 301873124271873931, guid: c95f685107d1d4447a0a86c04f87081b, type: 3}
+  viewmodelPrefab: {fileID: 7930344124103326832, guid: f296f672195e7214eba9b531e23b1353, type: 3}
