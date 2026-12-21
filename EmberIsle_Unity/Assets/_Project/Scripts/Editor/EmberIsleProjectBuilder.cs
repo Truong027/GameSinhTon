@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_SurvivalAnimSuite_v28b";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_RealisticSeafood52_v28c";
 
         static EmberIsleProjectBuilder()
         {
@@ -360,6 +360,12 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.24f, 0.24f);
             MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.18f, 0.66f);
             MakePbr(PbrMatId.FishScale, "Fish_Scale", Color.white, 1.10f, 0.62f);
+            MakePbr(PbrMatId.FishSilverScale, "Fish_SilverScale", Color.white, 1.15f, 0.72f);
+            MakePbr(PbrMatId.FishReefStripe, "Fish_ReefStripe", Color.white, 1.05f, 0.62f);
+            MakePbr(PbrMatId.FishSpottedSkin, "Fish_SpottedSkin", Color.white, 1.08f, 0.58f);
+            MakePbr(PbrMatId.CrustaceanShell, "Crustacean_Shell", Color.white, 1.24f, 0.54f);
+            MakePbr(PbrMatId.CephalopodWetSkin, "Cephalopod_WetSkin", Color.white, 1.12f, 0.78f);
+            MakePbr(PbrMatId.FishEyeGloss, "Fish_EyeGloss", Color.white, 0.35f, 0.94f);
             Material tunicMat = MakePbr(PbrMatId.ClothTunic, "Cloth_Woven", Color.white, 0.52f, 0.34f);
             tunicMat.mainTextureScale = new Vector2(2f, 2f);
             Material trousersMat = MakePbr(PbrMatId.ClothTrousers, "Cloth_Woven", Color.white, 0.55f, 0.32f);

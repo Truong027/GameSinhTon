@@ -3056,5 +3056,114 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v28b Survival Action Animations playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v28b Survival Action Animations playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_V28c_RealisticSeafood52_VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            Terrain ter = Object.FindAnyObjectByType<Terrain>();
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(mainCam);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevFps = fps.enabled;
+            Vector3 origPos = mainCam.transform.position;
+            Quaternion origRot = mainCam.transform.rotation;
+            Transform origParent = mainCam.transform.parent;
+            var spawned = new List<GameObject>();
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                fps.enabled = false;
+
+                Vector3 anchor = player.transform.position + player.transform.forward * 4.5f;
+                string[] showcase =
+                {
+                    "CoastalTrout", "BluefinTuna", "SilverSwordfish", "SunsetAngelfish",
+                    "Lionfish", "SandFlounder", "AbyssalAngler", "MorayEel",
+                    "KingCrab", "SpinyLobster", "ReefOctopus", "CoastalScallop"
+                };
+
+                for (int i = 0; i < showcase.Length; i++)
+                {
+                    ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + showcase[i]);
+                    Assert.IsNotNull(it, $"Missing Item_{showcase[i]}");
+                    int r = i / 4;
+                    int c = i % 4;
+                    Vector3 p = anchor + new Vector3((c - 1.5f) * 0.72f, 0f, (r - 1.0f) * 0.65f);
+                    float gy = ter != null ? ter.SampleHeight(p) + ter.transform.position.y : anchor.y;
+                    GameObject go = Object.Instantiate(it.worldPrefab, new Vector3(p.x, gy + 0.16f, p.z), Quaternion.Euler(0f, 18f, 0f));
+                    go.transform.localScale = Vector3.one * 1.45f;
+                    foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true)) rb.isKinematic = true;
+                    spawned.Add(go);
+                }
+
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = anchor + new Vector3(0.0f, 1.85f, -2.65f);
+                mainCam.transform.LookAt(anchor + new Vector3(0.0f, 0.12f, 0.0f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v28c_seafood_ground_showcase.png");
+
+                // 1P PalmCarry close-ups
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                fps.enabled = true;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+
+                string[] hotbarIds = { "CoastalTrout", "SpinyLobster", "Lionfish", "SilverSwordfish", "KingCrab", "ReefOctopus", "AbyssalAngler", "CoastalScallop" };
+                for (int i = 0; i < hotbarIds.Length; i++)
+                {
+                    ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + hotbarIds[i]);
+                    if (it != null) player.Inventory.SetSlotDirect(i, it, 1, 0f);
+                }
+                player.SelectHotbar(0);
+                player.Inventory.NotifyChanged();
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.14f);
+                CaptureCameraPng(mainCam, "v28c_seafood_1p_held_trout.png");
+
+                player.SelectHotbar(1);
+                player.Inventory.NotifyChanged();
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.14f);
+                CaptureCameraPng(mainCam, "v28c_seafood_1p_held_lobster.png");
+
+                if (hudCanvas != null) hudCanvas.enabled = true;
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.16f);
+                CaptureCameraPng(mainCam, "v28c_seafood_hotbar_icons.png");
+            }
+            finally
+            {
+                for (int i = 0; i < spawned.Count; i++) if (spawned[i] != null) Object.Destroy(spawned[i]);
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                fps.enabled = prevFps;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v28c Realistic Seafood playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v28c Realistic Seafood playtest.");
+        }
     }
 }

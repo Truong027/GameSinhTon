@@ -54,8 +54,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.2585645, y: 0.14, z: 0.18}
-  m_Center: {x: 0, y: 0.025932178, z: 0}
+  m_Size: {x: 0.26622754, y: 0.14, z: 0.18}
+  m_Center: {x: 0, y: 0.0092234835, z: 0}
 --- !u!54 &6998413402316529534
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -164,9 +164,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5bf4f9bc6e067554cb65a4871640eac7, type: 2}
+  - {fileID: 2100000, guid: d12bd42f84a7cba478b3399408f4902f, type: 2}
   - {fileID: 2100000, guid: 8da4006ca848cde48af6a22375fc21cc, type: 2}
-  - {fileID: 2100000, guid: 3a34998a06813604cb8ee2a4885d4b74, type: 2}
+  - {fileID: 2100000, guid: 5bf4f9bc6e067554cb65a4871640eac7, type: 2}
+  - {fileID: 2100000, guid: 98f33437ffac4454db7d2743612ed45a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

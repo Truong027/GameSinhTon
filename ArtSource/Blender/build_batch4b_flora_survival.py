@@ -739,8 +739,8 @@ BUILDERS = {
     "RawMeat": lambda o, bm: build_bone_in_steak(o, bm, "Mat_PBR_MeatRaw", burnt=False),
     "CookedMeat": lambda o, bm: build_bone_in_steak(o, bm, "Mat_PBR_MeatCooked", burnt=False),
     "BurntMeat": lambda o, bm: build_bone_in_steak(o, bm, "Mat_PBR_MeatBurnt", burnt=True),
-    "CoastalTrout": lambda o, bm: build_fish_x(o, bm, "Mat_PBR_FishScale", "Mat_PBR_ProduceCream", "Mat_PBR_ProduceCopper", 1.0),
-    "LagoonPerch": lambda o, bm: build_fish_x(o, bm, "Mat_PBR_LeafFresh", "Mat_PBR_LeafDeep", "Mat_PBR_ProduceYellow", 1.25),
+    "CoastalTrout": lambda o, bm: __import__("build_batch3a_seafood").build_anatomical_fish(o, bm, "Mat_PBR_FishSpottedSkin", "Mat_PBR_FishSilverScale", "Mat_PBR_ProducePeach", 0.28, 0.088, 0.042, 0.058, tail_fork=0.58),
+    "LagoonPerch": lambda o, bm: __import__("build_batch3a_seafood").build_anatomical_fish(o, bm, "Mat_PBR_FishReefStripe", "Mat_PBR_FishSilverScale", "Mat_PBR_LeafFresh", 0.27, 0.106, 0.046, 0.056, tail_fork=0.46, dorsal_height=0.50),
     "GrilledFish": build_grilled_fish,
     "MushroomSoup": lambda o, bm: build_soup_bowl(o, bm, "Mat_PBR_WoodTimber", "Mat_PBR_ProduceCream", "Mat_PBR_CrystalConduit", "Mat_PBR_LeafFresh"),
     "HeartyStew": lambda o, bm: build_soup_bowl(o, bm, "Mat_PBR_StoneFlint", "Mat_PBR_MeatCooked", "Mat_PBR_ProduceOrange", "Mat_PBR_LeafFresh"),
@@ -769,7 +769,7 @@ def main() -> int:
         bpy.context.collection.objects.link(obj)
         bm = bmesh.new()
         fn(obj, bm)
-        tris, mats, dims = finalize_and_export(obj, bm, item_id)
+        tris, mats, dims = finalize_and_export(obj, bm, item_id, preserve_existing_uvs=(item_id in ("CoastalTrout", "LagoonPerch")))
         print(f"[Batch4B] {item_id:18s} | tris={tris:4d} | mats={mats} | dims=({dims[0]:.2f},{dims[1]:.2f},{dims[2]:.2f})")
         objs.append((item_id, obj))
 

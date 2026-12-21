@@ -607,5 +607,53 @@ namespace EmberIsle.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void Seafood52_AllHaveDedicatedPbrTriplets_AndAnatomicalTriBudgets()
+        {
+            string[] seafoodMats =
+            {
+                "Mat_PBR_FishSilverScale", "Mat_PBR_FishReefStripe", "Mat_PBR_FishSpottedSkin",
+                "Mat_PBR_CrustaceanShell", "Mat_PBR_CephalopodWetSkin", "Mat_PBR_FishEyeGloss"
+            };
+            for (int i = 0; i < seafoodMats.Length; i++)
+            {
+                string path = $"Assets/_Project/Art/Materials/{seafoodMats[i]}.mat";
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+                Assert.IsNotNull(mat, $"Missing dedicated seafood PBR material {path}");
+                Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name);
+                Assert.IsTrue(mat.enableInstancing, $"GPU Instancing must remain enabled on {seafoodMats[i]}.");
+                Assert.IsNotNull(mat.GetTexture("_BumpMap"), $"Missing _BumpMap on {seafoodMats[i]}.");
+                Assert.IsNotNull(mat.GetTexture("_MetallicGlossMap"), $"Missing _MetallicGlossMap on {seafoodMats[i]}.");
+            }
+
+            string[] species =
+            {
+                "CoastalTrout", "LagoonPerch",
+                "SilverSardine", "CoastalMackerel", "SandFlounder", "LagoonBream", "SpottedMullet",
+                "GoldenSnapper", "SeaBass", "RedGrouper", "EmeraldCatfish", "TidepoolGoby",
+                "ReefParrotfish", "BlueTang", "ClownWrasse", "Lionfish", "MorayEel",
+                "StripedTriggerfish", "CoralGrouper", "SpottedPuffer", "BarredBarracuda", "SunsetAngelfish",
+                "BluefinTuna", "IslandSalmon", "SilverSwordfish", "MahiMahi", "DeepCod",
+                "MoonlightLanternfish", "ObsidianSquid", "KingHalibut", "AbyssalAngler", "CrimsonOarfish",
+                "TigerPrawn", "KingCrab", "SpinyLobster", "RockOyster", "BlueMussel",
+                "GiantClam", "CoastalScallop", "ReefOctopus", "SeaUrchin", "SpottedAbalone",
+                "GreenKelp", "NoriSheet", "RedDulse", "SeaGrapes", "WakameFrond",
+                "SeaCucumber", "SandDollarClam", "RazorClam", "MantisShrimp", "GoldenCaviar"
+            };
+            Assert.AreEqual(52, species.Length, "Expected exactly 52 seafood species.");
+            for (int i = 0; i < species.Length; i++)
+            {
+                string id = species[i];
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>($"{ItemsFolder}/Item_{id}.asset");
+                Assert.IsNotNull(item, $"Missing Item_{id}.asset");
+                Assert.IsNotNull(item.itemMesh, $"Missing itemMesh on {id}");
+                Assert.IsNotNull(item.icon, $"Missing baked 256x256 icon on {id}");
+                Assert.AreEqual($"Assets/_Project/Art/Meshes/Items/PROP_{id}.fbx", AssetDatabase.GetAssetPath(item.itemMesh));
+                int tris = item.itemMesh.triangles.Length / 3;
+                Assert.GreaterOrEqual(tris, 220, $"Seafood FBX '{id}' triCount too low ({tris}).");
+                Assert.LessOrEqual(tris, 1400, $"Seafood FBX '{id}' triCount exceeds budget ({tris}).");
+            }
+        }
     }
 }

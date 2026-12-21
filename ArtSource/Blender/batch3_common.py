@@ -37,6 +37,12 @@ MAT_SPECS: dict[str, tuple[str, tuple[float, float, float, float], float, float]
     "Mat_PBR_BerryOrganic": ("Berry_Organic", (0.82, 0.18, 0.26, 1.0), 0.60, 0.0),
     "Mat_PBR_SoilWet": ("Soil_Wet", (0.36, 0.26, 0.20, 1.0), 0.34, 0.0),
     "Mat_PBR_FishScale": ("Fish_Scale", (0.46, 0.74, 0.86, 1.0), 0.38, 0.32),
+    "Mat_PBR_FishSilverScale": ("Fish_SilverScale", (0.94, 0.97, 1.00, 1.0), 0.28, 0.32),
+    "Mat_PBR_FishReefStripe": ("Fish_ReefStripe", (0.98, 0.96, 0.92, 1.0), 0.38, 0.12),
+    "Mat_PBR_FishSpottedSkin": ("Fish_SpottedSkin", (0.96, 0.95, 0.92, 1.0), 0.42, 0.08),
+    "Mat_PBR_CrustaceanShell": ("Crustacean_Shell", (0.98, 0.94, 0.90, 1.0), 0.46, 0.0),
+    "Mat_PBR_CephalopodWetSkin": ("Cephalopod_WetSkin", (0.94, 0.92, 0.96, 1.0), 0.24, 0.0),
+    "Mat_PBR_FishEyeGloss": ("Fish_EyeGloss", (1.00, 1.00, 1.00, 1.0), 0.06, 0.25),
     "Mat_PBR_MetalCopper": ("Metal_Copper", (0.90, 0.50, 0.30, 1.0), 0.38, 0.94),
     "Mat_PBR_MetalBronze": ("Metal_Gold", (0.78, 0.56, 0.26, 1.0), 0.42, 0.94),
     "Mat_PBR_MetalSteel": ("Iron_Forged", (0.80, 0.84, 0.90, 1.0), 0.32, 0.96),
@@ -582,7 +588,7 @@ def add_gathered_pouch(
         )
 
 
-def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: str, center_origin: bool = True, ground_base_zero: bool = False) -> tuple[int, int, tuple[float, float, float]]:
+def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: str, center_origin: bool = True, ground_base_zero: bool = False, preserve_existing_uvs: bool = False) -> tuple[int, int, tuple[float, float, float]]:
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
 
@@ -603,12 +609,14 @@ def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: s
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
 
+    has_populated_uv = preserve_existing_uvs and len(obj.data.uv_layers) > 0
     if not obj.data.uv_layers:
         obj.data.uv_layers.new(name="UVMap")
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60.0), island_margin=0.02, scale_to_bounds=False)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    if not has_populated_uv:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60.0), island_margin=0.02, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
 
     obj.data.calc_loop_triangles()
     tris = len(obj.data.loop_triangles)

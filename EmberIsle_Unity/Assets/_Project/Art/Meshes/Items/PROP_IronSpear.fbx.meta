@@ -22,6 +22,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_PBR_CephalopodWetSkin
+    second: {fileID: 2100000, guid: a5c266028e5c9384cae70fa2752affeb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_PBR_ClothTrousers
     second: {fileID: 2100000, guid: 102ff8ce36592db468639038aa2ecddf, type: 2}
   - first:
@@ -29,6 +34,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mat_PBR_ClothTunic
     second: {fileID: 2100000, guid: 2ce436c37f7cf864493cccb49e7777ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_CrustaceanShell
+    second: {fileID: 2100000, guid: f71d37fbcfa1ce94b99e0f6dcfadea97, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -62,8 +72,28 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FishEyeGloss
+    second: {fileID: 2100000, guid: 98f33437ffac4454db7d2743612ed45a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FishReefStripe
+    second: {fileID: 2100000, guid: 6d707f312f319b94e999144530bc98ab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_PBR_FishScale
     second: {fileID: 2100000, guid: ddcc6abb058103a4db202e709ee90492, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FishSilverScale
+    second: {fileID: 2100000, guid: f822cd8b21a1eff40913b6cf8aa9ac19, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FishSpottedSkin
+    second: {fileID: 2100000, guid: d12bd42f84a7cba478b3399408f4902f, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

@@ -62,7 +62,13 @@ namespace EmberIsle.Editor
         PetalGold = 54,
         PetalViolet = 55,
         PetalWhite = 56,
-        PetalPink = 57
+        PetalPink = 57,
+        FishSilverScale = 58,
+        FishReefStripe = 59,
+        FishSpottedSkin = 60,
+        CrustaceanShell = 61,
+        CephalopodWetSkin = 62,
+        FishEyeGloss = 63
     }
 
     public sealed class PbrMeshBuilder
