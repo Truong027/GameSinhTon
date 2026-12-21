@@ -2578,5 +2578,171 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v24 UI/UX Glassmorphism playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v24 UI/UX Glassmorphism playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_RealWorldPbr263_ArtDirectorCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            CampfireStation campfire = Object.FindAnyObjectByType<CampfireStation>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(mainCam);
+
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origPos = mainCam.transform.position;
+            Quaternion origRot = mainCam.transform.rotation;
+            Behaviour cinBrain = mainCam.GetComponent("CinemachineBrain") as Behaviour;
+            bool prevBrain = cinBrain != null && cinBrain.enabled;
+            bool prevFps = fps.enabled;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            GameObject fpArmsRoot = GameObject.Find("FirstPersonArmsRoot");
+            bool prevFpArms = fpArmsRoot != null && fpArmsRoot.activeSelf;
+
+            var spawned = new List<GameObject>();
+            try
+            {
+                Terrain ter = Terrain.activeTerrain;
+                Vector3 anchor = new Vector3(0f, 0f, -92f);
+                float baseGround = ter != null ? ter.SampleHeight(anchor) + ter.transform.position.y : 2f;
+
+                void ClearSpawned()
+                {
+                    for (int i = 0; i < spawned.Count; i++)
+                    {
+                        if (spawned[i] != null) Object.Destroy(spawned[i]);
+                    }
+                    spawned.Clear();
+                }
+
+                GameObject SpawnShowcaseItem(string itemId, Vector3 pos, Quaternion rot, float scale)
+                {
+                    ItemDataSO item = FindLoadedAsset<ItemDataSO>("Item_" + itemId);
+#if UNITY_EDITOR
+                    if (item == null)
+                    {
+                        item = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{itemId}.asset");
+                    }
+#endif
+                    Assert.IsNotNull(item, $"Missing ItemDataSO Item_{itemId}");
+                    Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on Item_{itemId}");
+                    GameObject go = Object.Instantiate(item.worldPrefab, pos, rot);
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true))
+                    {
+                        rb.isKinematic = true;
+                        rb.useGravity = false;
+                    }
+                    foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                    go.transform.localScale = Vector3.one * scale;
+                    spawned.Add(go);
+                    return go;
+                }
+
+                // 1. Daylight ground showcase of 18 varied sculpted PBR props
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(false);
+                fps.enabled = false;
+                if (cinBrain != null) cinBrain.enabled = false;
+
+                string[] daylightIds =
+                {
+                    "Pumpkin", "Cabbage", "Turnip", "RedApple", "Coconut", "IslandBanana",
+                    "Sunflower", "CrimsonRose", "NightLotus", "GlowMushroom", "RawMeat", "CookedMeat",
+                    "HeartyStew", "WaterFlask", "CastawayJournal", "AncientShard", "RadioBattery", "CarrotSeed"
+                };
+                for (int i = 0; i < daylightIds.Length; i++)
+                {
+                    int row = i / 6;
+                    int col = i % 6;
+                    float x = (col - 2.5f) * 0.48f;
+                    float z = anchor.z + row * 0.56f;
+                    float gy = ter != null ? ter.SampleHeight(new Vector3(x, 0f, z)) + ter.transform.position.y : baseGround;
+                    SpawnShowcaseItem(daylightIds[i], new Vector3(x, gy + 0.14f, z), Quaternion.Euler(10f, 24f + col * 8f, -4f), 1.35f);
+                }
+
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = new Vector3(0.15f, baseGround + 1.15f, anchor.z - 2.15f);
+                mainCam.transform.LookAt(new Vector3(0f, baseGround + 0.16f, anchor.z + 0.55f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v26_ground_daylight_showcase.png");
+
+                // 2. Daylight First-Person PalmCarry held item shot
+                ClearSpawned();
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(true);
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                if (cinBrain != null) cinBrain.enabled = prevBrain;
+                fps.enabled = prevFps;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+
+                ItemDataSO heldItem = FindLoadedAsset<ItemDataSO>("Item_CastawayJournal");
+                Assert.IsNotNull(heldItem, "Missing Item_CastawayJournal for 1P shot.");
+                player.Inventory.SetSlotDirect(0, heldItem, 1, 0f);
+                player.SelectHotbar(0);
+                player.Inventory.NotifyChanged();
+                yield return null;
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.12f);
+                CaptureCameraPng(mainCam, "v26_firstperson_daylight_held.png");
+
+                // 3. Nighttime warm campfire / torchlight showcase
+                if (dayNight != null) dayNight.RestoreTime(1, 0.94f);
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(false);
+                fps.enabled = false;
+                if (cinBrain != null) cinBrain.enabled = false;
+
+                Vector3 firePos = campfire != null ? campfire.transform.position : anchor;
+                ItemDataSO rawMeatNight = FindLoadedAsset<ItemDataSO>("Item_RawMeat");
+                if (campfire != null && rawMeatNight != null)
+                {
+                    campfire.ForcePlaceGrillItemForTest(0, rawMeatNight, rawMeatNight.cookSeconds * 0.45f);
+                }
+                string[] nightIds = { "CookedMeat", "HeartyStew", "WaterFlask", "CastawayJournal", "CuminSeed", "WoodLog", "AncientShard" };
+                for (int i = 0; i < nightIds.Length; i++)
+                {
+                    float ang = Mathf.Lerp(-1.15f, 1.15f, i / (float)(nightIds.Length - 1));
+                    Vector3 p = firePos + new Vector3(Mathf.Sin(ang) * 0.92f, 0f, -Mathf.Cos(ang) * 0.92f);
+                    float gy = ter != null ? ter.SampleHeight(p) + ter.transform.position.y : firePos.y;
+                    SpawnShowcaseItem(nightIds[i], new Vector3(p.x, gy + 0.14f, p.z), Quaternion.Euler(8f, -ang * Mathf.Rad2Deg + 18f, 0f), 1.35f);
+                }
+
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = firePos + new Vector3(0.0f, 1.10f, -2.25f);
+                mainCam.transform.LookAt(firePos + new Vector3(0f, 0.24f, -0.35f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v26_torchlight_night_showcase.png");
+            }
+            finally
+            {
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    if (spawned[i] != null) Object.Destroy(spawned[i]);
+                }
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (fpArmsRoot != null) fpArmsRoot.SetActive(prevFpArms);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                if (cinBrain != null) cinBrain.enabled = prevBrain;
+                fps.enabled = prevFps;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v26 Real-World PBR Art Director playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v26 Real-World PBR Art Director playtest.");
+        }
     }
 }

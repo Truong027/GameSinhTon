@@ -415,5 +415,83 @@ namespace EmberIsle.Tests.EditMode
             Assert.AreEqual(130, batch3FbxCount, "Expected exactly 130 Batch 3 Blender FBX items.");
             Assert.AreEqual(50, buffedDishCount, "Expected exactly 50 buffed Batch 3 culinary dishes.");
         }
+
+        [Test]
+        public void All263Items_UseImportedBlenderFbxMeshes_ZeroLegacyItemAssets_AndCalibratedNonPlasticPbr()
+        {
+            string[] itemGuids = AssetDatabase.FindAssets("t:ItemDataSO", new[] { ItemsFolder });
+            Assert.GreaterOrEqual(itemGuids.Length, 263, "Expected >= 263 ItemDataSO assets.");
+
+            for (int i = 0; i < itemGuids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(itemGuids[i]);
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(path);
+                Assert.IsNotNull(item, $"Failed to load {path}");
+                Assert.IsNotNull(item.itemMesh, $"Missing itemMesh on '{item.itemId}'");
+                Assert.IsNotNull(item.icon, $"Missing baked 256x256 icon on '{item.itemId}'");
+
+                string expectedFbx = $"Assets/_Project/Art/Meshes/Items/PROP_{item.itemId}.fbx";
+                Assert.AreEqual(expectedFbx, AssetDatabase.GetAssetPath(item.itemMesh),
+                    $"Item '{item.itemId}' must use Blender FBX {expectedFbx}");
+
+                Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on '{item.itemId}'");
+                Assert.IsNotNull(item.viewmodelPrefab, $"Missing viewmodelPrefab on '{item.itemId}'");
+                MeshFilter worldMf = item.worldPrefab.GetComponentInChildren<MeshFilter>(true);
+                MeshFilter vmMf = item.viewmodelPrefab.GetComponentInChildren<MeshFilter>(true);
+                Assert.IsNotNull(worldMf, $"Missing MeshFilter on worldPrefab for '{item.itemId}'");
+                Assert.IsNotNull(vmMf, $"Missing MeshFilter on viewmodelPrefab for '{item.itemId}'");
+                Assert.AreEqual(item.itemMesh, worldMf.sharedMesh, $"World prefab mesh mismatch on '{item.itemId}'");
+                Assert.AreEqual(item.itemMesh, vmMf.sharedMesh, $"Viewmodel prefab mesh mismatch on '{item.itemId}'");
+            }
+
+            string meshesDir = System.IO.Path.GetFullPath("Assets/_Project/Art/Meshes");
+            string[] legacyFiles = System.IO.Directory.Exists(meshesDir)
+                ? System.IO.Directory.GetFiles(meshesDir, "Mesh_Item_*.asset", System.IO.SearchOption.TopDirectoryOnly)
+                : new string[0];
+            Assert.AreEqual(0, legacyFiles.Length,
+                $"Expected zero legacy Mesh_Item_*.asset files, found: {string.Join(", ", legacyFiles)}");
+
+            string[] matGuids = AssetDatabase.FindAssets("t:Material", new[] { "Assets/_Project/Art/Materials" });
+            int checkedUrpLit = 0;
+            for (int i = 0; i < matGuids.Length; i++)
+            {
+                string matPath = AssetDatabase.GUIDToAssetPath(matGuids[i]);
+                if (!System.IO.Path.GetFileName(matPath).StartsWith("Mat_PBR_")) continue;
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                if (mat == null || mat.shader == null || mat.shader.name != "Universal Render Pipeline/Lit") continue;
+                checkedUrpLit++;
+                Assert.IsTrue(mat.enableInstancing, $"GPU Instancing must remain enabled on '{mat.name}'.");
+                Assert.IsNotNull(mat.GetTexture("_BumpMap"), $"Missing _BumpMap on '{mat.name}'.");
+                Assert.IsNotNull(mat.GetTexture("_MetallicGlossMap"), $"Missing _MetallicGlossMap on '{mat.name}'.");
+
+                if (mat.name == "Mat_PBR_WoodNeutral" || mat.name == "Mat_PBR_StoneNeutral")
+                {
+                    Texture baseMap = mat.GetTexture("_BaseMap");
+                    Assert.IsNotNull(baseMap, $"Missing _BaseMap on '{mat.name}'.");
+                    Assert.IsFalse(baseMap.name.Contains("Iron_Forged"),
+                        $"'{mat.name}' must NOT use Iron_Forged albedo texture.");
+                }
+            }
+            Assert.GreaterOrEqual(checkedUrpLit, 40, "Expected >= 40 URP Lit Mat_PBR_* materials audited.");
+
+            string[] matteDielectrics =
+            {
+                "BarkPine", "WoodTimber", "WoodNeutral", "StoneFlint", "StoneNeutral",
+                "LeatherFabric", "PaperParchment", "FoliagePine", "TerrainGrass", "ForestFloor",
+                "LeafFresh", "LeafDeep", "LeafSage", "LeafWheat",
+                "PetalRed", "PetalGold", "PetalViolet", "PetalWhite", "PetalPink",
+                "MeatBurnt", "ProducePeach", "ProduceBrown", "ProduceCream", "ProduceCopper",
+                "ProduceOrange", "ProduceGreen", "ProduceYellow", "ProducePurple"
+            };
+            for (int i = 0; i < matteDielectrics.Length; i++)
+            {
+                string p = $"Assets/_Project/Art/Materials/Mat_PBR_{matteDielectrics[i]}.mat";
+                Material mat = AssetDatabase.LoadAssetAtPath<Material>(p);
+                Assert.IsNotNull(mat, $"Missing matte dielectric material {p}");
+                float sm = mat.GetFloat("_Smoothness");
+                Assert.LessOrEqual(sm, 0.34f + 1e-4f,
+                    $"Matte dielectric '{mat.name}' smoothness ({sm:F3}) exceeds real-world 0.34 cap.");
+            }
+        }
     }
 }

@@ -1,0 +1,406 @@
+fileFormatVersion: 2
+guid: 9bb38e36c43699f43a80cd69b782cb9e
+ModelImporter:
+  serializedVersion: 24600
+  internalIDToNameTable: []
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_BarkPine
+    second: {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_BerryOrganic
+    second: {fileID: 2100000, guid: de60e8dde5dc26b42bfe75453a74de5a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_BushLeafCard
+    second: {fileID: 2100000, guid: fd6f62a08cbdb8a46a0e0f359cd58db7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ClothTrousers
+    second: {fileID: 2100000, guid: 102ff8ce36592db468639038aa2ecddf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ClothTunic
+    second: {fileID: 2100000, guid: 2ce436c37f7cf864493cccb49e7777ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_CrystalConduit
+    second: {fileID: 2100000, guid: 620276d6366108c4597e37276b8df6aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_CrystalGem
+    second: {fileID: 2100000, guid: 2f0409c59b713e944a1aeab72fc47554, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_EmberGlow
+    second: {fileID: 2100000, guid: 0314cb8e8383dbb45b3c9fe1f3fb59bb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_EyeIris
+    second: {fileID: 2100000, guid: 3d8560b7c99988542847b6e8b8499381, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_EyeSclera
+    second: {fileID: 2100000, guid: fdfd6c9596008d3438bd9b0ead11d92b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FernCard
+    second: {fileID: 2100000, guid: 19f6629b8da17954d8c118bb8079d2b9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FishScale
+    second: {fileID: 2100000, guid: ddcc6abb058103a4db202e709ee90492, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FoliageCard
+    second: {fileID: 2100000, guid: d01a3d1f6272ed04aa57beddbd6ea06e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_FoliagePine
+    second: {fileID: 2100000, guid: 784c5180cfeb59345a0893335c4c166d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ForestFloor
+    second: {fileID: 2100000, guid: 91d8ab3527679b449a2357d77f30277d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_GrassField
+    second: {fileID: 2100000, guid: e000607b6f75b5e4f90af7703071bdcb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_HairMat
+    second: {fileID: 2100000, guid: e80da23f8eb92ac48a3737dff02e2a82, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_IronForged
+    second: {fileID: 2100000, guid: 2ec6e5e4facb7e94284ec1b5f724fb61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_IronOre
+    second: {fileID: 2100000, guid: 62312c9d028454149a8d3237ecd809ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_LeafDeep
+    second: {fileID: 2100000, guid: b2edd3777e6974548adc9a2a02e99ea1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_LeafFresh
+    second: {fileID: 2100000, guid: 8c051a8d924ce7b49bef5b21d448e2d5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_LeafSage
+    second: {fileID: 2100000, guid: 1abdecf0434afb8429438bcac0c51e8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_LeafWheat
+    second: {fileID: 2100000, guid: 8da4006ca848cde48af6a22375fc21cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_LeatherFabric
+    second: {fileID: 2100000, guid: 06bbb39d6d1472844bd370aab0883d17, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MeatBurnt
+    second: {fileID: 2100000, guid: 0b3e2081bb662d2479de1d7b8707d82e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MeatCooked
+    second: {fileID: 2100000, guid: 91e22e99127fa874f8a0e227bef810a1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MeatRaw
+    second: {fileID: 2100000, guid: 866119867e3ace549aace0483968b19c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MetalBronze
+    second: {fileID: 2100000, guid: 9ffff2fcc789a32409072905c754d188, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MetalCopper
+    second: {fileID: 2100000, guid: e07a046de8bb8e24d91de8cb82125778, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MetalGold
+    second: {fileID: 2100000, guid: 5e9f32e82b772e848b346ebdf5483e4e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MetalSilver
+    second: {fileID: 2100000, guid: da2822ce59085b245b5747973f3ccd73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_MetalSteel
+    second: {fileID: 2100000, guid: 4143ff5cbb0eda5499f94261e6f751bd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ObsidianGlass
+    second: {fileID: 2100000, guid: 3a34998a06813604cb8ee2a4885d4b74, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PaperParchment
+    second: {fileID: 2100000, guid: 7cc90537cd134e34ab250825b54cfdda, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PetalGold
+    second: {fileID: 2100000, guid: 7b5d83362c7209d4187dfd97620d3778, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PetalPink
+    second: {fileID: 2100000, guid: 313fe5c5c73c57f4689c49f04f35278d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PetalRed
+    second: {fileID: 2100000, guid: 066df33c264a42d43a468f1bd8eb59ce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PetalViolet
+    second: {fileID: 2100000, guid: d788f1d68b23b394b9d89a4047c0f589, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_PetalWhite
+    second: {fileID: 2100000, guid: 7f8d3a9165d2a554794dff73fe9a6539, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceBrown
+    second: {fileID: 2100000, guid: 4a50aa0e6b09ff441b2b667bdb2c785e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceCopper
+    second: {fileID: 2100000, guid: 5bf4f9bc6e067554cb65a4871640eac7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceCream
+    second: {fileID: 2100000, guid: d6824b522b52e064689ed13d17297c0a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceGreen
+    second: {fileID: 2100000, guid: 9cc8b45cea88d1b469f164cb9dc48018, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceOrange
+    second: {fileID: 2100000, guid: 6b05277539e0ad246a7f79d86353a9d4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProducePeach
+    second: {fileID: 2100000, guid: 9a8255f99c3909e45912c734b0d3fbb1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProducePurple
+    second: {fileID: 2100000, guid: 60e29ebe8c133694199c53046716de84, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceRed
+    second: {fileID: 2100000, guid: 59da747a78d735d4f8fd388a64d580cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_ProduceYellow
+    second: {fileID: 2100000, guid: c9cfe5d2d3074e649a9486c789abdc03, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_SkinBoar
+    second: {fileID: 2100000, guid: 109782586439a5346b16df4e86d72f00, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_SkinHuman
+    second: {fileID: 2100000, guid: d55d2116e9779ef4bb338977b87518cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_SkinStalker
+    second: {fileID: 2100000, guid: 763c215d29e97694db365c5da4d041f3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_SoilWet
+    second: {fileID: 2100000, guid: b242f49637ba8a54ca233b7c14d010b8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_StalkerEyeGlow
+    second: {fileID: 2100000, guid: 6c9b09c5ffcd39447b771e6945c7198c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_StoneFlint
+    second: {fileID: 2100000, guid: 73c603affab14004aad8f90fbe1ea94d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_StoneNeutral
+    second: {fileID: 2100000, guid: 20945e7a9c36b804388552e48222ef13, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_TerrainGrass
+    second: {fileID: 2100000, guid: 178e4a7c4045f4949aeec39851da5e3f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_WoodNeutral
+    second: {fileID: 2100000, guid: 86ef8b2dbd1e869469f40e595b65bd4d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_WoodTimber
+    second: {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
+  materials:
+    materialImportMode: 2
+    materialName: 0
+    materialSearch: 1
+    materialLocation: 1
+    searchTexturesGlobally: 0
+  animations:
+    legacyGenerateAnimations: 4
+    bakeSimulation: 0
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    removeConstantScaleCurves: 0
+    motionNodeName: 
+    animationImportErrors: 
+    animationImportWarnings: 
+    animationRetargetingWarnings: 
+    animationDoRetargetingWarnings: 0
+    importAnimatedCustomProperties: 0
+    importConstraints: 0
+    animationCompression: 1
+    animationRotationError: 0.5
+    animationPositionError: 0.5
+    animationScaleError: 0.5
+    animationWrapMode: 0
+    extraExposedTransformPaths: []
+    extraUserProperties: []
+    clipAnimations: []
+    isReadable: 1
+  meshes:
+    lODScreenPercentages: []
+    globalScale: 1
+    meshCompression: 0
+    addColliders: 0
+    useSRGBMaterialColor: 1
+    sortHierarchyByName: 1
+    preBakeConvexCollisionMesh: 0
+    preBakeTriangleCollisionMesh: 0
+    importPhysicalCameras: 1
+    importVisibility: 1
+    importBlendShapes: 1
+    importCameras: 0
+    importLights: 0
+    nodeNameCollisionStrategy: 1
+    fileIdsGeneration: 2
+    swapUVChannels: 0
+    generateSecondaryUV: 0
+    useFileUnits: 1
+    keepQuads: 0
+    weldVertices: 1
+    bakeAxisConversion: 1
+    preserveHierarchy: 0
+    skinWeightsMode: 0
+    maxBonesPerVertex: 4
+    minBoneWeight: 0.001
+    optimizeBones: 1
+    generateMeshLods: 0
+    meshLodGenerationFlags: 0
+    maximumMeshLod: -1
+    importUVs: -1
+    importVertexColors: 1
+    meshOptimizationFlags: -1
+    indexFormat: 0
+    secondaryUVAngleDistortion: 8
+    secondaryUVAreaDistortion: 15.000001
+    secondaryUVHardAngle: 88
+    secondaryUVMarginMethod: 1
+    secondaryUVMinLightmapResolution: 40
+    secondaryUVMinObjectScale: 1
+    secondaryUVPackMargin: 4
+    useFileScale: 1
+    strictVertexDataChecks: 0
+  tangentSpace:
+    normalSmoothAngle: 60
+    normalImportMode: 0
+    tangentImportMode: 3
+    normalCalculationMode: 4
+    legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
+    blendShapeNormalImportMode: 1
+    normalSmoothingSource: 0
+    calculateBlendshapeNormalsDeltaFromImportedNormals: 0
+  referencedClips: []
+  importAnimation: 0
+  humanDescription:
+    serializedVersion: 3
+    human: []
+    skeleton: []
+    armTwist: 0.5
+    foreArmTwist: 0.5
+    upperLegTwist: 0.5
+    legTwist: 0.5
+    armStretch: 0.05
+    legStretch: 0.05
+    feetSpacing: 0
+    globalScale: 1
+    rootMotionBoneName: 
+    hasTranslationDoF: 0
+    hasExtraRoot: 0
+    skeletonHasParents: 1
+  lastHumanDescriptionAvatarSource: {instanceID: 0}
+  autoGenerateAvatarMappingIfUnspecified: 1
+  animationType: 0
+  humanoidOversampling: 1
+  avatarSetup: 0
+  addHumanoidExtraRootOnlyWhenUsingAvatar: 1
+  importBlendShapeDeformPercent: 1
+  remapMaterialsIfMaterialImportModeIsNone: 0
+  additionalBone: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

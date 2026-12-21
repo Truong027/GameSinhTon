@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4583098844945277937}
-  m_Mesh: {fileID: 4300000, guid: ed94f3dc5e229034398cd7364bd2fe52, type: 2}
+  m_Mesh: {fileID: 358159914050358190, guid: 9d99de44626b29449b9d70f770cd8f21, type: 3}
 --- !u!23 &1770431656870137329
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -66,9 +66,9 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 5bf4f9bc6e067554cb65a4871640eac7, type: 2}
+  - {fileID: 2100000, guid: 6b05277539e0ad246a7f79d86353a9d4, type: 2}
+  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
   - {fileID: 2100000, guid: 0b3e2081bb662d2479de1d7b8707d82e, type: 2}
-  - {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -146,8 +146,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.18, y: 0.35500002, z: 0.18}
-  m_Center: {x: -0.0000000018626451, y: -0.04249999, z: -0.00007469207}
+  m_Size: {x: 0.18, y: 0.245, z: 0.18}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!54 &5875043836197341478
 Rigidbody:
   m_ObjectHideFlags: 0

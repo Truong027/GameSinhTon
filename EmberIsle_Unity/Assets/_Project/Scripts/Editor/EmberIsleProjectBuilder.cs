@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_ReleaseCandidate_v25";
+        private const string CurrentBuildVersion = "EmberIsle_Stage3_RealWorldPbr263_v26";
 
         static EmberIsleProjectBuilder()
         {
@@ -339,75 +339,64 @@ namespace EmberIsle.Editor
                 return mat;
             }
 
-            MakePbr(PbrMatId.BarkPine, "Bark_Pine", Color.white, 1.42f, 0.34f);
-            MakePbr(PbrMatId.WoodTimber, "Wood_Timber", Color.white, 1.15f, 0.38f);
-            MakePbr(PbrMatId.StoneFlint, "Stone_Flint", Color.white, 1.38f, 0.36f);
-            MakePbr(PbrMatId.IronForged, "Iron_Forged", Color.white, 0.95f, 0.92f);
-            MakePbr(PbrMatId.IronOre, "Iron_Ore", Color.white, 1.35f, 0.88f);
-            MakePbr(PbrMatId.FoliagePine, "Foliage_Pine", Color.white, 1.15f, 0.32f);
-            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", new Color(0.46f, 0.30f, 0.19f, 1f), 0.90f, 1.0f);
-            MakePbr(PbrMatId.MeatRaw, "Meat_Raw", Color.white, 1.0f, 0.72f);
-            MakePbr(PbrMatId.MeatCooked, "Meat_Cooked", Color.white, 1.05f, 0.62f);
-            MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.25f, 0.25f);
-            MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.28f, 0.32f);
-            MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.3f, 0.85f);
+            MakePbr(PbrMatId.BarkPine, "Bark_Pine", Color.white, 1.45f, 0.22f);
+            MakePbr(PbrMatId.WoodTimber, "Wood_Timber", Color.white, 1.22f, 0.28f);
+            MakePbr(PbrMatId.StoneFlint, "Stone_Flint", Color.white, 1.42f, 0.28f);
+            MakePbr(PbrMatId.IronForged, "Iron_Forged", Color.white, 0.98f, 0.56f);
+            MakePbr(PbrMatId.IronOre, "Iron_Ore", Color.white, 1.38f, 0.48f);
+            MakePbr(PbrMatId.FoliagePine, "Foliage_Pine", Color.white, 1.18f, 0.26f);
+            MakePbr(PbrMatId.LeatherFabric, "Leather_Fabric", new Color(0.46f, 0.30f, 0.19f, 1f), 1.05f, 0.34f);
+            MakePbr(PbrMatId.MeatRaw, "Meat_Raw", Color.white, 1.08f, 0.46f);
+            MakePbr(PbrMatId.MeatCooked, "Meat_Cooked", Color.white, 1.18f, 0.34f);
+            MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.32f, 0.18f);
+            MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.28f, 0.30f);
+            MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.30f, 0.62f);
             Material skinHumanMat = MakePbr(PbrMatId.SkinHuman, "Skin_Human", new Color(0.87f, 0.68f, 0.54f, 1f), 0.06f, 0.82f);
             skinHumanMat.mainTextureScale = new Vector2(3f, 3f);
             skinHumanMat.SetFloat("_OcclusionStrength", 0.25f);
-            MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 0.95f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
-            MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 0.65f);
-            MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.15f, 0.28f);
-            MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.20f, 0.30f);
-            MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.15f, 0.80f);
-            MakePbr(PbrMatId.FishScale, "Fish_Scale", Color.white, 1.0f, 0.88f);
-            Material tunicMat = MakePbr(PbrMatId.ClothTunic, "Cloth_Woven", Color.white, 0.48f, 1.0f);
+            MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 0.90f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
+            MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.95f, 0.40f);
+            MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.18f, 0.22f);
+            MakePbr(PbrMatId.ForestFloor, "Terrain_ForestFloor", Color.white, 1.24f, 0.24f);
+            MakePbr(PbrMatId.SoilWet, "Soil_Wet", Color.white, 1.18f, 0.66f);
+            MakePbr(PbrMatId.FishScale, "Fish_Scale", Color.white, 1.10f, 0.62f);
+            Material tunicMat = MakePbr(PbrMatId.ClothTunic, "Cloth_Woven", Color.white, 0.52f, 0.34f);
             tunicMat.mainTextureScale = new Vector2(2f, 2f);
-            Material trousersMat = MakePbr(PbrMatId.ClothTrousers, "Cloth_Woven", Color.white, 0.52f, 1.0f);
+            Material trousersMat = MakePbr(PbrMatId.ClothTrousers, "Cloth_Woven", Color.white, 0.55f, 0.32f);
             trousersMat.mainTextureScale = new Vector2(2f, 2f);
-            MakePbr(PbrMatId.HairMat, "Hair_Strand", new Color(0.24f, 0.16f, 0.11f, 1f), 0.85f, 1.0f);
-            MakePbr(PbrMatId.EyeSclera, "Eye_Sclera", Color.white, 0.10f, 1.0f);
-            MakePbr(PbrMatId.EyeIris, "Eye_Iris", Color.white, 0.18f, 1.0f);
-            MakePbr(PbrMatId.MetalCopper, "Metal_Copper", new Color(1.08f, 0.96f, 0.88f, 1f), 0.90f, 0.82f);
-            MakePbr(PbrMatId.MetalGold, "Metal_Gold", new Color(1.08f, 1.02f, 0.86f, 1f), 0.75f, 0.88f);
-            MakePbr(PbrMatId.CrystalGem, "Crystal_Gem", new Color(1.38f, 1.38f, 1.38f, 1f), 1.10f, 0.92f);
-            MakePbr(PbrMatId.MetalBronze, "Metal_Gold", new Color(0.80f, 0.52f, 0.24f, 1f), 0.92f, 0.80f);
-            MakePbr(PbrMatId.MetalSteel, "Iron_Forged", new Color(1.18f, 1.24f, 1.32f, 1f), 0.85f, 0.86f);
-            MakePbr(PbrMatId.MetalSilver, "Iron_Forged", new Color(1.42f, 1.46f, 1.52f, 1f), 0.72f, 0.90f);
-            MakePbr(PbrMatId.ObsidianGlass, "Crystal_Gem", new Color(0.14f, 0.10f, 0.22f, 1f), 1.15f, 0.88f);
-            MakePbr(PbrMatId.WoodNeutral, "Wood_Timber", new Color(1.25f, 1.25f, 1.25f, 1f), 1.00f, 0.34f);
-            MakePbr(PbrMatId.StoneNeutral, "Stone_Flint", new Color(1.28f, 1.28f, 1.28f, 1f), 1.05f, 0.34f);
-            MakePbr(PbrMatId.ProduceRed, "Fruit_Skin", new Color(0.84f, 0.16f, 0.16f, 1f), 0.85f, 0.58f);
-            MakePbr(PbrMatId.ProduceOrange, "Fruit_Skin", new Color(0.92f, 0.44f, 0.10f, 1f), 0.95f, 0.48f);
-            MakePbr(PbrMatId.ProduceYellow, "Fruit_Skin", new Color(0.95f, 0.78f, 0.16f, 1f), 0.88f, 0.52f);
-            MakePbr(PbrMatId.ProduceGreen, "Fruit_Skin", new Color(0.46f, 0.74f, 0.24f, 1f), 0.92f, 0.48f);
-            MakePbr(PbrMatId.ProducePurple, "Fruit_Skin", new Color(0.56f, 0.24f, 0.62f, 1f), 0.88f, 0.48f);
-            MakePbr(PbrMatId.ProduceCream, "Fruit_Skin", new Color(0.94f, 0.90f, 0.78f, 1f), 0.85f, 0.36f);
-            MakePbr(PbrMatId.ProducePeach, "Fruit_Skin", new Color(0.96f, 0.56f, 0.42f, 1f), 0.95f, 0.34f);
-            MakePbr(PbrMatId.ProduceBrown, "Fruit_Skin", new Color(0.56f, 0.38f, 0.22f, 1f), 1.20f, 0.30f);
-            MakePbr(PbrMatId.ProduceCopper, "Fruit_Skin", new Color(0.76f, 0.44f, 0.22f, 1f), 1.00f, 0.40f);
-            MakePbr(PbrMatId.LeafFresh, "Plant_Organic", new Color(0.26f, 0.58f, 0.20f, 1f), 1.05f, 0.38f);
-            MakePbr(PbrMatId.LeafDeep, "Plant_Organic", new Color(0.16f, 0.40f, 0.16f, 1f), 1.10f, 0.36f);
-            MakePbr(PbrMatId.LeafSage, "Plant_Organic", new Color(0.54f, 0.68f, 0.56f, 1f), 1.00f, 0.30f);
-            MakePbr(PbrMatId.LeafWheat, "Plant_Organic", new Color(0.86f, 0.70f, 0.30f, 1f), 1.10f, 0.30f);
-            MakePbr(PbrMatId.PetalRed, "Petal_Floral", new Color(0.86f, 0.14f, 0.24f, 1f), 0.85f, 0.32f);
-            MakePbr(PbrMatId.PetalGold, "Petal_Floral", new Color(0.98f, 0.76f, 0.14f, 1f), 0.85f, 0.32f);
-            MakePbr(PbrMatId.PetalViolet, "Petal_Floral", new Color(0.58f, 0.36f, 0.84f, 1f), 0.85f, 0.32f);
-            MakePbr(PbrMatId.PetalWhite, "Petal_Floral", new Color(0.96f, 0.95f, 0.90f, 1f), 0.80f, 0.30f);
-            MakePbr(PbrMatId.PetalPink, "Petal_Floral", new Color(0.95f, 0.58f, 0.72f, 1f), 0.85f, 0.32f);
+            MakePbr(PbrMatId.HairMat, "Hair_Strand", new Color(0.24f, 0.16f, 0.11f, 1f), 0.85f, 0.48f);
+            MakePbr(PbrMatId.EyeSclera, "Eye_Sclera", Color.white, 0.10f, 0.95f);
+            MakePbr(PbrMatId.EyeIris, "Eye_Iris", Color.white, 0.18f, 0.95f);
+            MakePbr(PbrMatId.MetalCopper, "Metal_Copper", new Color(1.06f, 0.94f, 0.86f, 1f), 0.94f, 0.62f);
+            MakePbr(PbrMatId.MetalGold, "Metal_Gold", new Color(1.06f, 1.00f, 0.84f, 1f), 0.80f, 0.74f);
+            MakePbr(PbrMatId.CrystalGem, "Crystal_Gem", new Color(1.32f, 1.32f, 1.32f, 1f), 1.10f, 0.88f);
+            MakePbr(PbrMatId.MetalBronze, "Metal_Gold", new Color(0.80f, 0.52f, 0.24f, 1f), 0.96f, 0.58f);
+            MakePbr(PbrMatId.MetalSteel, "Iron_Forged", new Color(1.16f, 1.22f, 1.30f, 1f), 0.88f, 0.68f);
+            MakePbr(PbrMatId.MetalSilver, "Iron_Forged", new Color(1.38f, 1.42f, 1.48f, 1f), 0.76f, 0.76f);
+            MakePbr(PbrMatId.ObsidianGlass, "Crystal_Gem", new Color(0.14f, 0.10f, 0.22f, 1f), 1.15f, 0.86f);
+            MakePbr(PbrMatId.WoodNeutral, "Wood_Neutral", new Color(0.95f, 0.93f, 0.90f, 1f), 1.15f, 0.26f);
+            MakePbr(PbrMatId.StoneNeutral, "Stone_Neutral", new Color(0.95f, 0.95f, 0.95f, 1f), 1.25f, 0.26f);
+            MakePbr(PbrMatId.ProduceRed, "Fruit_Skin", new Color(0.84f, 0.16f, 0.16f, 1f), 0.92f, 0.40f);
+            MakePbr(PbrMatId.ProduceOrange, "Fruit_Skin", new Color(0.92f, 0.44f, 0.10f, 1f), 1.05f, 0.32f);
+            MakePbr(PbrMatId.ProduceYellow, "Fruit_Skin", new Color(0.95f, 0.78f, 0.16f, 1f), 0.95f, 0.34f);
+            MakePbr(PbrMatId.ProduceGreen, "Fruit_Skin", new Color(0.46f, 0.74f, 0.24f, 1f), 0.98f, 0.32f);
+            MakePbr(PbrMatId.ProducePurple, "Fruit_Skin", new Color(0.56f, 0.24f, 0.62f, 1f), 0.95f, 0.34f);
+            MakePbr(PbrMatId.ProduceCream, "Fruit_Skin", new Color(0.94f, 0.90f, 0.78f, 1f), 0.92f, 0.26f);
+            MakePbr(PbrMatId.ProducePeach, "Fruit_Skin", new Color(0.96f, 0.56f, 0.42f, 1f), 1.05f, 0.18f);
+            MakePbr(PbrMatId.ProduceBrown, "Fruit_Skin", new Color(0.56f, 0.38f, 0.22f, 1f), 1.26f, 0.22f);
+            MakePbr(PbrMatId.ProduceCopper, "Fruit_Skin", new Color(0.76f, 0.44f, 0.22f, 1f), 1.08f, 0.30f);
+            MakePbr(PbrMatId.LeafFresh, "Plant_Organic", new Color(0.26f, 0.58f, 0.20f, 1f), 1.12f, 0.30f);
+            MakePbr(PbrMatId.LeafDeep, "Plant_Organic", new Color(0.16f, 0.40f, 0.16f, 1f), 1.18f, 0.28f);
+            MakePbr(PbrMatId.LeafSage, "Plant_Organic", new Color(0.54f, 0.68f, 0.56f, 1f), 1.12f, 0.22f);
+            MakePbr(PbrMatId.LeafWheat, "Plant_Organic", new Color(0.86f, 0.70f, 0.30f, 1f), 1.18f, 0.22f);
+            MakePbr(PbrMatId.PetalRed, "Petal_Floral", new Color(0.86f, 0.14f, 0.24f, 1f), 0.92f, 0.24f);
+            MakePbr(PbrMatId.PetalGold, "Petal_Floral", new Color(0.98f, 0.76f, 0.14f, 1f), 0.92f, 0.24f);
+            MakePbr(PbrMatId.PetalViolet, "Petal_Floral", new Color(0.58f, 0.36f, 0.84f, 1f), 0.92f, 0.24f);
+            MakePbr(PbrMatId.PetalWhite, "Petal_Floral", new Color(0.96f, 0.95f, 0.90f, 1f), 0.88f, 0.22f);
+            MakePbr(PbrMatId.PetalPink, "Petal_Floral", new Color(0.95f, 0.58f, 0.72f, 1f), 0.92f, 0.24f);
 
-            // Neutral-albedo woven fabric & hair materials so MaterialPropertyBlock tints outfits & hair accurately without brown mud
-            void OverrideNeutralAlbedo(PbrMatId id, string neutralAlbedoPrefix)
-            {
-                if (dict.TryGetValue(id, out Material m) && m != null)
-                {
-                    m.SetTexture("_BaseMap", LoadTexture($"{TexRoot}/{neutralAlbedoPrefix}_Albedo.png", false, false));
-                    EditorUtility.SetDirty(m);
-                }
-            }
-            OverrideNeutralAlbedo(PbrMatId.WoodNeutral, "Iron_Forged");
-            OverrideNeutralAlbedo(PbrMatId.StoneNeutral, "Iron_Forged");
-            MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.48f, 0.12f), 1.0f, 0.35f, new Color(1.0f, 0.48f, 0.10f) * 5.8f);
-            MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(0.92f, 0.84f, 0.68f, 1f), 0.45f, 0.85f);
+            MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.48f, 0.12f), 1.0f, 0.30f, new Color(1.0f, 0.48f, 0.10f) * 5.8f);
+            MakePbr(PbrMatId.PaperParchment, "Paper_Parchment", new Color(0.94f, 0.89f, 0.78f, 1f), 0.90f, 0.20f);
             MakePbr(PbrMatId.StalkerEyeGlow, "Crystal_Conduit", new Color(1.0f, 0.16f, 0.18f), 0.3f, 0.9f, new Color(1.0f, 0.14f, 0.16f) * 3.2f);
 
             // Alpha-cutout Wind-Sway Foliage, Ferns, Bush Leaves & Meadow Grass Materials

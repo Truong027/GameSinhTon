@@ -21,46 +21,49 @@ PREVIEW_DIR = os.environ.get(
 
 # Exact Unity PbrMatId URP/Lit materials (all have _BumpMap & _MetallicGlossMap in Unity)
 MAT_SPECS: dict[str, tuple[str, tuple[float, float, float, float], float, float]] = {
-    "Mat_PBR_BarkPine": ("Bark_Pine", (0.58, 0.44, 0.32, 1.0), 0.82, 0.0),
+    "Mat_PBR_BarkPine": ("Bark_Pine", (0.58, 0.44, 0.32, 1.0), 0.78, 0.0),
     "Mat_PBR_WoodTimber": ("Wood_Timber", (0.86, 0.70, 0.52, 1.0), 0.72, 0.0),
-    "Mat_PBR_StoneFlint": ("Stone_Flint", (0.46, 0.48, 0.52, 1.0), 0.64, 0.02),
-    "Mat_PBR_IronForged": ("Iron_Forged", (0.52, 0.55, 0.60, 1.0), 0.34, 0.90),
-    "Mat_PBR_IronOre": ("Iron_Ore", (0.62, 0.42, 0.30, 1.0), 0.48, 0.52),
-    "Mat_PBR_FoliagePine": ("Foliage_Pine", (0.20, 0.46, 0.22, 1.0), 0.70, 0.0),
-    "Mat_PBR_LeatherFabric": ("Leather_Fabric", (0.42, 0.27, 0.17, 1.0), 0.68, 0.0),
-    "Mat_PBR_PaperParchment": ("Leather_Fabric", (0.94, 0.88, 0.74, 1.0), 0.78, 0.0),
-    "Mat_PBR_MeatRaw": ("Meat_Raw", (0.86, 0.30, 0.28, 1.0), 0.38, 0.0),
-    "Mat_PBR_MeatCooked": ("Meat_Cooked", (0.76, 0.42, 0.22, 1.0), 0.48, 0.0),
-    "Mat_PBR_MeatBurnt": ("Meat_Burnt", (0.24, 0.22, 0.23, 1.0), 0.74, 0.05),
-    "Mat_PBR_BerryOrganic": ("Berry_Organic", (0.82, 0.18, 0.26, 1.0), 0.45, 0.0),
-    "Mat_PBR_SoilWet": ("Soil_Wet", (0.36, 0.26, 0.20, 1.0), 0.36, 0.0),
-    "Mat_PBR_FishScale": ("Fish_Scale", (0.46, 0.74, 0.86, 1.0), 0.28, 0.32),
-    "Mat_PBR_MetalCopper": ("Metal_Copper", (0.90, 0.50, 0.30, 1.0), 0.28, 0.94),
-    "Mat_PBR_MetalBronze": ("Metal_Gold", (0.78, 0.56, 0.26, 1.0), 0.30, 0.94),
-    "Mat_PBR_MetalSteel": ("Iron_Forged", (0.80, 0.84, 0.90, 1.0), 0.24, 0.96),
-    "Mat_PBR_MetalSilver": ("Iron_Forged", (0.90, 0.93, 0.98, 1.0), 0.18, 0.97),
-    "Mat_PBR_MetalGold": ("Metal_Gold", (0.98, 0.80, 0.26, 1.0), 0.20, 0.96),
-    "Mat_PBR_CrystalGem": ("Crystal_Gem", (0.90, 0.94, 0.98, 1.0), 0.14, 0.15),
-    "Mat_PBR_CrystalConduit": ("Crystal_Conduit", (0.22, 0.94, 0.88, 1.0), 0.18, 0.12),
+    "Mat_PBR_WoodNeutral": ("Wood_Neutral", (0.95, 0.93, 0.90, 1.0), 0.74, 0.0),
+    "Mat_PBR_StoneFlint": ("Stone_Flint", (0.46, 0.48, 0.52, 1.0), 0.72, 0.0),
+    "Mat_PBR_StoneNeutral": ("Stone_Neutral", (0.95, 0.95, 0.95, 1.0), 0.74, 0.0),
+    "Mat_PBR_IronForged": ("Iron_Forged", (0.52, 0.55, 0.60, 1.0), 0.44, 0.90),
+    "Mat_PBR_IronOre": ("Iron_Ore", (0.62, 0.42, 0.30, 1.0), 0.52, 0.52),
+    "Mat_PBR_FoliagePine": ("Foliage_Pine", (0.20, 0.46, 0.22, 1.0), 0.74, 0.0),
+    "Mat_PBR_LeatherFabric": ("Leather_Fabric", (0.42, 0.27, 0.17, 1.0), 0.66, 0.0),
+    "Mat_PBR_PaperParchment": ("Paper_Parchment", (0.94, 0.89, 0.78, 1.0), 0.80, 0.0),
+    "Mat_PBR_MeatRaw": ("Meat_Raw", (0.86, 0.30, 0.28, 1.0), 0.54, 0.0),
+    "Mat_PBR_MeatCooked": ("Meat_Cooked", (0.76, 0.42, 0.22, 1.0), 0.66, 0.0),
+    "Mat_PBR_MeatBurnt": ("Meat_Burnt", (0.24, 0.22, 0.23, 1.0), 0.82, 0.0),
+    "Mat_PBR_BerryOrganic": ("Berry_Organic", (0.82, 0.18, 0.26, 1.0), 0.60, 0.0),
+    "Mat_PBR_SoilWet": ("Soil_Wet", (0.36, 0.26, 0.20, 1.0), 0.34, 0.0),
+    "Mat_PBR_FishScale": ("Fish_Scale", (0.46, 0.74, 0.86, 1.0), 0.38, 0.32),
+    "Mat_PBR_MetalCopper": ("Metal_Copper", (0.90, 0.50, 0.30, 1.0), 0.38, 0.94),
+    "Mat_PBR_MetalBronze": ("Metal_Gold", (0.78, 0.56, 0.26, 1.0), 0.42, 0.94),
+    "Mat_PBR_MetalSteel": ("Iron_Forged", (0.80, 0.84, 0.90, 1.0), 0.32, 0.96),
+    "Mat_PBR_MetalSilver": ("Iron_Forged", (0.90, 0.93, 0.98, 1.0), 0.24, 0.97),
+    "Mat_PBR_MetalGold": ("Metal_Gold", (0.98, 0.80, 0.26, 1.0), 0.26, 0.96),
+    "Mat_PBR_CrystalGem": ("Crystal_Gem", (0.90, 0.94, 0.98, 1.0), 0.12, 0.15),
+    "Mat_PBR_CrystalConduit": ("Crystal_Conduit", (0.22, 0.94, 0.88, 1.0), 0.14, 0.12),
     "Mat_PBR_ObsidianGlass": ("Crystal_Gem", (0.20, 0.14, 0.32, 1.0), 0.14, 0.22),
-    "Mat_PBR_ProduceRed": ("Fruit_Skin", (0.86, 0.18, 0.16, 1.0), 0.42, 0.0),
-    "Mat_PBR_ProduceOrange": ("Fruit_Skin", (0.94, 0.46, 0.12, 1.0), 0.46, 0.0),
-    "Mat_PBR_ProduceYellow": ("Fruit_Skin", (0.96, 0.80, 0.18, 1.0), 0.44, 0.0),
-    "Mat_PBR_ProduceGreen": ("Fruit_Skin", (0.44, 0.74, 0.24, 1.0), 0.48, 0.0),
-    "Mat_PBR_ProducePurple": ("Fruit_Skin", (0.58, 0.26, 0.68, 1.0), 0.46, 0.0),
-    "Mat_PBR_ProduceCream": ("Fruit_Skin", (0.94, 0.90, 0.78, 1.0), 0.56, 0.0),
-    "Mat_PBR_ProducePeach": ("Fruit_Skin", (0.96, 0.58, 0.42, 1.0), 0.48, 0.0),
-    "Mat_PBR_ProduceBrown": ("Fruit_Skin", (0.58, 0.38, 0.22, 1.0), 0.62, 0.0),
-    "Mat_PBR_ProduceCopper": ("Fruit_Skin", (0.78, 0.44, 0.22, 1.0), 0.52, 0.0),
-    "Mat_PBR_LeafFresh": ("Plant_Organic", (0.26, 0.60, 0.22, 1.0), 0.60, 0.0),
-    "Mat_PBR_LeafDeep": ("Plant_Organic", (0.16, 0.42, 0.18, 1.0), 0.62, 0.0),
-    "Mat_PBR_LeafSage": ("Plant_Organic", (0.50, 0.72, 0.60, 1.0), 0.64, 0.0),
-    "Mat_PBR_LeafWheat": ("Plant_Organic", (0.88, 0.72, 0.30, 1.0), 0.66, 0.0),
-    "Mat_PBR_PetalRed": ("Petal_Floral", (0.88, 0.16, 0.24, 1.0), 0.56, 0.0),
-    "Mat_PBR_PetalGold": ("Petal_Floral", (0.98, 0.76, 0.16, 1.0), 0.54, 0.0),
-    "Mat_PBR_PetalViolet": ("Petal_Floral", (0.58, 0.36, 0.86, 1.0), 0.56, 0.0),
-    "Mat_PBR_PetalWhite": ("Petal_Floral", (0.96, 0.95, 0.90, 1.0), 0.60, 0.0),
-    "Mat_PBR_PetalPink": ("Petal_Floral", (0.95, 0.58, 0.72, 1.0), 0.56, 0.0),
+    "Mat_PBR_ProduceRed": ("Fruit_Skin", (0.86, 0.18, 0.16, 1.0), 0.60, 0.0),
+    "Mat_PBR_ProduceOrange": ("Fruit_Skin", (0.94, 0.46, 0.12, 1.0), 0.68, 0.0),
+    "Mat_PBR_ProduceYellow": ("Fruit_Skin", (0.96, 0.80, 0.18, 1.0), 0.66, 0.0),
+    "Mat_PBR_ProduceGreen": ("Fruit_Skin", (0.44, 0.74, 0.24, 1.0), 0.68, 0.0),
+    "Mat_PBR_ProducePurple": ("Fruit_Skin", (0.58, 0.26, 0.68, 1.0), 0.66, 0.0),
+    "Mat_PBR_ProduceCream": ("Fruit_Skin", (0.94, 0.90, 0.78, 1.0), 0.74, 0.0),
+    "Mat_PBR_ProducePeach": ("Fruit_Skin", (0.96, 0.58, 0.42, 1.0), 0.82, 0.0),
+    "Mat_PBR_ProduceBrown": ("Fruit_Skin", (0.58, 0.38, 0.22, 1.0), 0.78, 0.0),
+    "Mat_PBR_ProduceCopper": ("Fruit_Skin", (0.78, 0.44, 0.22, 1.0), 0.70, 0.0),
+    "Mat_PBR_LeafFresh": ("Plant_Organic", (0.26, 0.60, 0.22, 1.0), 0.70, 0.0),
+    "Mat_PBR_LeafDeep": ("Plant_Organic", (0.16, 0.42, 0.18, 1.0), 0.72, 0.0),
+    "Mat_PBR_LeafSage": ("Plant_Organic", (0.50, 0.72, 0.60, 1.0), 0.78, 0.0),
+    "Mat_PBR_LeafWheat": ("Plant_Organic", (0.88, 0.72, 0.30, 1.0), 0.78, 0.0),
+    "Mat_PBR_PetalRed": ("Petal_Floral", (0.88, 0.16, 0.24, 1.0), 0.76, 0.0),
+    "Mat_PBR_PetalGold": ("Petal_Floral", (0.98, 0.76, 0.16, 1.0), 0.76, 0.0),
+    "Mat_PBR_PetalViolet": ("Petal_Floral", (0.58, 0.36, 0.86, 1.0), 0.76, 0.0),
+    "Mat_PBR_PetalWhite": ("Petal_Floral", (0.96, 0.95, 0.90, 1.0), 0.78, 0.0),
+    "Mat_PBR_PetalPink": ("Petal_Floral", (0.95, 0.58, 0.72, 1.0), 0.76, 0.0),
+    "Mat_PBR_EmberGlow": ("Stone_Flint", (1.00, 0.48, 0.12, 1.0), 0.70, 0.0),
 }
 
 
@@ -85,6 +88,9 @@ def get_mat(name: str) -> bpy.types.Material:
     if name == "Mat_PBR_CrystalConduit":
         bsdf.inputs["Emission Color"].default_value = tint
         bsdf.inputs["Emission Strength"].default_value = 1.2
+    elif name == "Mat_PBR_EmberGlow":
+        bsdf.inputs["Emission Color"].default_value = (1.0, 0.48, 0.10, 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 2.6
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     alb_path = os.path.join(TEX_DIR, f"{tex_prefix}_Albedo.png")
@@ -307,6 +313,275 @@ def add_fin_blade(
         f.smooth = False
 
 
+def add_lathed_organic(
+    bm: bmesh.types.BMesh,
+    center: Vector,
+    profile: list[tuple[float, float]],
+    mat_idx: int,
+    segs: int = 14,
+    rot: Euler | None = None,
+    lobe_count: int = 0,
+    lobe_amp: float = 0.0,
+    asym_x: float = 0.0,
+    asym_y: float = 0.0,
+    smooth: bool = True,
+    cap_bottom: bool = True,
+    cap_top: bool = True,
+) -> None:
+    """Create a sculpted organic solid from (radius, z) rings with optional ribbing & natural asymmetry."""
+    rm = rot.to_matrix() if rot is not None else Matrix.Identity(3)
+    rings = []
+    n_p = len(profile)
+    for pi, (rad, zz) in enumerate(profile):
+        t = pi / max(1, n_p - 1)
+        off_x = asym_x * math.sin(t * math.pi)
+        off_y = asym_y * math.sin(t * math.pi)
+        if rad <= 1e-5:
+            p = center + rm @ Vector((off_x, off_y, zz))
+            rings.append([bm.verts.new(p)])
+        else:
+            ring = []
+            for s in range(segs):
+                a = (s / segs) * math.tau
+                mod = 1.0 + lobe_amp * math.cos(lobe_count * a) if (lobe_count > 0 and lobe_amp != 0.0) else 1.0
+                r_s = rad * mod
+                local = Vector((math.cos(a) * r_s + off_x, math.sin(a) * r_s + off_y, zz))
+                ring.append(bm.verts.new(center + rm @ local))
+            rings.append(ring)
+
+    for pi in range(n_p - 1):
+        r0 = rings[pi]
+        r1 = rings[pi + 1]
+        if len(r0) == 1 and len(r1) == 1:
+            continue
+        elif len(r0) == 1:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[0], r1[sn], r1[s]))
+                f.material_index = mat_idx
+                f.smooth = smooth
+        elif len(r1) == 1:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[s], r0[sn], r1[0]))
+                f.material_index = mat_idx
+                f.smooth = smooth
+        else:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.material_index = mat_idx
+                f.smooth = smooth
+
+    if cap_bottom and len(rings[0]) > 2:
+        f = bm.faces.new(list(reversed(rings[0])))
+        f.material_index = mat_idx
+        f.smooth = False
+    if cap_top and len(rings[-1]) > 2:
+        f = bm.faces.new(rings[-1])
+        f.material_index = mat_idx
+        f.smooth = False
+
+
+def add_curved_leaf(
+    bm: bmesh.types.BMesh,
+    origin: Vector,
+    length: float,
+    width: float,
+    arch: float,
+    cup: float,
+    rot: Euler,
+    mat_idx: int,
+    steps: int = 5,
+    thickness: float = 0.0025,
+) -> None:
+    """Create a solid curved leaf blade with central midrib fold and natural arch."""
+    rm = rot.to_matrix()
+    top_rows = []
+    bot_rows = []
+    for i in range(steps + 1):
+        t = i / steps
+        w_t = width * math.sin(math.pow(t, 0.72) * math.pi)
+        x = t * length
+        z = math.sin(t * math.pi) * arch - t * t * arch * 0.45
+        if i == 0 or i == steps:
+            p_top = origin + rm @ Vector((x, 0.0, z + thickness * 0.35))
+            p_bot = origin + rm @ Vector((x, 0.0, z - thickness * 0.35))
+            top_rows.append([bm.verts.new(p_top)])
+            bot_rows.append([bm.verts.new(p_bot)])
+        else:
+            pts_l = [
+                Vector((x, -w_t * 0.5, z + cup)),
+                Vector((x, 0.0, z)),
+                Vector((x, w_t * 0.5, z + cup)),
+            ]
+            top_rows.append([bm.verts.new(origin + rm @ (p + Vector((0, 0, thickness * 0.5)))) for p in pts_l])
+            bot_rows.append([bm.verts.new(origin + rm @ (p - Vector((0, 0, thickness * 0.5)))) for p in pts_l])
+
+    def stitch_strip(rows: list[list[bmesh.types.BMVert]], flip: bool) -> None:
+        for i in range(steps):
+            a = rows[i]
+            b = rows[i + 1]
+            if len(a) == 1 and len(b) == 3:
+                tris = [(a[0], b[0], b[1]), (a[0], b[1], b[2])]
+                for vs in tris:
+                    f = bm.faces.new(list(reversed(vs)) if flip else vs)
+                    f.material_index = mat_idx
+                    f.smooth = True
+            elif len(a) == 3 and len(b) == 1:
+                tris = [(a[0], b[0], a[1]), (a[1], b[0], a[2])]
+                for vs in tris:
+                    f = bm.faces.new(list(reversed(vs)) if flip else vs)
+                    f.material_index = mat_idx
+                    f.smooth = True
+            elif len(a) == 3 and len(b) == 3:
+                quads = [(a[0], b[0], b[1], a[1]), (a[1], b[1], b[2], a[2])]
+                for vs in quads:
+                    f = bm.faces.new(list(reversed(vs)) if flip else vs)
+                    f.material_index = mat_idx
+                    f.smooth = True
+
+    stitch_strip(top_rows, False)
+    stitch_strip(bot_rows, True)
+    # Close left & right edges so leaf has clean solid thickness
+    for i in range(steps):
+        at, bt = top_rows[i], top_rows[i + 1]
+        ab, bb = bot_rows[i], bot_rows[i + 1]
+        for vs in (
+            (at[0], ab[0], bb[0], bt[0]),
+            (at[-1], bt[-1], bb[-1], ab[-1]),
+        ):
+            f = bm.faces.new(vs)
+            f.material_index = mat_idx
+            f.smooth = True
+
+
+def add_gathered_pouch(
+    bm: bmesh.types.BMesh,
+    center: Vector,
+    radius: float,
+    height: float,
+    mat_pouch: int,
+    mat_tie: int,
+    mat_label: int,
+    mat_contents: int,
+    seed_count: int = 5,
+    seal_mat: int | None = None,
+    seed_r: float = 0.011,
+) -> None:
+    """Create a realistic gathered cloth/kraft seed or herb pouch with cinched neck, pleats, cord tie & spilled seeds."""
+    segs = 14
+    profile = [
+        (0.0, 0.0),
+        (radius * 0.78, height * 0.02),
+        (radius * 1.04, height * 0.16),
+        (radius * 1.08, height * 0.34),
+        (radius * 0.86, height * 0.56),
+        (radius * 0.42, height * 0.72),  # cinched neck
+        (radius * 0.64, height * 0.86),  # flared pleated lip
+        (radius * 0.56, height * 0.99),
+        (radius * 0.30, height * 0.92),  # tucked mouth interior
+        (0.0, height * 0.76),
+    ]
+    rings = []
+    for pi, (rad, zz) in enumerate(profile):
+        if rad <= 1e-5:
+            rings.append([bm.verts.new(center + Vector((0, 0, zz)))])
+        else:
+            pleat = 0.14 if pi in (5, 6, 7) else (0.045 if pi in (3, 4) else 0.015)
+            ring = []
+            for s in range(segs):
+                a = (s / segs) * math.tau
+                mod = 1.0 + pleat * math.cos(7 * a + pi * 0.25)
+                # Slightly oval belly (wider along X than Y)
+                rx = rad * mod * 1.08
+                ry = rad * mod * 0.82
+                ring.append(bm.verts.new(center + Vector((math.cos(a) * rx, math.sin(a) * ry, zz))))
+            rings.append(ring)
+
+    for pi in range(len(rings) - 1):
+        r0, r1 = rings[pi], rings[pi + 1]
+        fm = mat_contents if pi >= 7 else mat_pouch
+        if len(r0) == 1:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[0], r1[sn], r1[s]))
+                f.material_index = fm
+                f.smooth = True
+        elif len(r1) == 1:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[s], r0[sn], r1[0]))
+                f.material_index = fm
+                f.smooth = True
+        else:
+            for s in range(segs):
+                sn = (s + 1) % segs
+                f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                f.material_index = fm
+                f.smooth = True
+
+    # Twine/leather cord double-wrap around cinched neck + dangling tails (local to center!)
+    local_neck_z = height * 0.72
+    pts_cord = [
+        center + Vector((math.cos(a) * radius * 0.46 * 1.08, math.sin(a) * radius * 0.46 * 0.82, local_neck_z + math.sin(a * 2.0) * 0.002))
+        for a in [(k / 12.0) * math.tau for k in range(13)]
+    ]
+    add_swept_tube(bm, pts_cord, [0.0060] * len(pts_cord), [0.0060] * len(pts_cord), mat_tie, segs=6, cap_ends=False)
+    for sx in (-1.0, 1.0):
+        add_swept_tube(
+            bm,
+            [
+                center + Vector((sx * 0.006, -radius * 0.39, local_neck_z)),
+                center + Vector((sx * 0.020, -radius * 0.56, local_neck_z - 0.020)),
+                center + Vector((sx * 0.026, -radius * 0.64, local_neck_z - 0.048)),
+            ],
+            [0.0048, 0.0040, 0.0030],
+            [0.0048, 0.0040, 0.0030],
+            mat_tie,
+            segs=5,
+        )
+
+    # Front rounded badge/label + optional wax seal
+    add_beveled_box(
+        bm,
+        center + Vector((0.0, -radius * 0.86, height * 0.34)),
+        Vector((radius * 0.90, 0.012, height * 0.28)),
+        Euler((0.06, 0.0, 0.0)),
+        0.003,
+        mat_label,
+        segs=1,
+        smooth=True,
+    )
+    if seal_mat is not None:
+        add_cylinder(
+            bm,
+            center + Vector((0.0, -radius * 0.43, local_neck_z - 0.005)),
+            0.013,
+            0.014,
+            0.008,
+            Euler((math.pi * 0.5, 0.0, 0.0)),
+            seal_mat,
+            segs=10,
+        )
+
+    # Mound of contents peeking inside mouth + spilled seeds/herbs clustered in front of base
+    add_ellipsoid(bm, center + Vector((0.0, 0.0, height * 0.86)), Vector((radius * 0.32, radius * 0.25, 0.013)), Euler((0, 0, 0)), mat_contents, subdiv=1)
+    for k in range(seed_count):
+        ang = -0.95 + (k / max(1, seed_count - 1)) * 1.90
+        dist = radius * (0.98 + 0.16 * (k % 2))
+        sx = math.sin(ang) * dist
+        sy = -math.cos(ang) * dist * 0.88 - 0.018
+        add_ellipsoid(
+            bm,
+            center + Vector((sx, sy, seed_r * 0.52)),
+            Vector((seed_r * 1.15, seed_r * 0.78, seed_r * 0.62)),
+            Euler((0.1 * (k % 3), 0.15 * k, ang)),
+            mat_contents,
+            subdiv=1,
+        )
+
+
 def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: str, center_origin: bool = True, ground_base_zero: bool = False) -> tuple[int, int, tuple[float, float, float]]:
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.normal_update()
@@ -402,9 +677,9 @@ def save_and_render_sheet(
         lo.location = loc
         lo.rotation_euler = (Vector((0, 0, 0)) - lo.location).to_track_quat("-Z", "Y").to_euler()
 
-    add_light("Key", (-2.6, -cam_dist * 0.95, 3.2), 980.0, 4.0, (1.0, 0.96, 0.90))
-    add_light("Fill", (3.2, -cam_dist * 0.85, 1.4), 420.0, 4.5, (0.78, 0.88, 1.0))
-    add_light("Rim", (0.0, 3.2, 3.0), 560.0, 4.6, (0.80, 0.92, 1.0))
+    add_light("Key", (-2.6, -cam_dist * 0.95, 3.2), 520.0, 4.0, (1.0, 0.96, 0.90))
+    add_light("Fill", (3.2, -cam_dist * 0.85, 1.4), 180.0, 4.5, (0.78, 0.88, 1.0))
+    add_light("Rim", (0.0, 3.2, 3.0), 300.0, 4.6, (0.80, 0.92, 1.0))
 
     cam_data = bpy.data.cameras.new("SheetCam")
     cam_data.lens = lens

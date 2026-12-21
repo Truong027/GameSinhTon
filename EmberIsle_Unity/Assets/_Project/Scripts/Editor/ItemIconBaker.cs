@@ -461,6 +461,9 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.SteelMachete:
                     return Quaternion.Euler(12f, 0f, -42f) * Quaternion.Euler(0f, 108f, 0f);
 
+                case ItemMeshShape.GrilledFish:
+                    return Quaternion.Euler(14f, 20f, -26f);
+
                 case ItemMeshShape.WoodArrow:
                 case ItemMeshShape.IronArrow:
                 case ItemMeshShape.SteelArrow:
@@ -468,7 +471,6 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.WoodSpear:
                 case ItemMeshShape.IronSpear:
                 case ItemMeshShape.ObsidianSpear:
-                case ItemMeshShape.GrilledFish:
                     return Quaternion.Euler(10f, 0f, -42f) * Quaternion.Euler(0f, 108f, 0f);
 
                 case ItemMeshShape.Torch:
@@ -476,8 +478,6 @@ namespace EmberIsle.Editor
 
                 case ItemMeshShape.CoastalTrout:
                 case ItemMeshShape.LagoonPerch:
-                    return Quaternion.Euler(10f, 0f, 22f) * Quaternion.Euler(0f, 104f, 0f);
-
                 case ItemMeshShape.SilverSardine:
                 case ItemMeshShape.CoastalMackerel:
                 case ItemMeshShape.SandFlounder:
@@ -589,6 +589,13 @@ namespace EmberIsle.Editor
 
                 case ItemMeshShape.CastawayJournal:
                     return Quaternion.Euler(-46f, -30f, -10f);
+
+                case ItemMeshShape.RawMeat:
+                case ItemMeshShape.CookedMeat:
+                case ItemMeshShape.BurntMeat:
+                case ItemMeshShape.BakedPotato:
+                case ItemMeshShape.WildHoneycomb:
+                    return Quaternion.Euler(-38f, -28f, 0f);
 
                 case ItemMeshShape.MushroomSoup:
                 case ItemMeshShape.HeartyStew:

@@ -16,6 +16,7 @@ from batch3_common import (
     add_bowl_shell,
     add_cylinder,
     add_ellipsoid,
+    add_gathered_pouch,
     add_swept_tube,
     finalize_and_export,
     mat_slot,
@@ -94,11 +95,22 @@ def build_dough_ball(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
 
 def build_herb_packet(obj: bpy.types.Object, bm: bmesh.types.BMesh, herb_mat: str) -> None:
     m_p = mat_slot(obj, "Mat_PBR_PaperParchment")
-    m_h = mat_slot(obj, herb_mat)
     m_t = mat_slot(obj, "Mat_PBR_LeatherFabric")
-    add_beveled_box(bm, Vector((0, 0, 0)), Vector((0.125, 0.068, 0.155)), Euler((0.08, 0, 0.1)), 0.010, m_p, segs=1, smooth=True)
-    add_cylinder(bm, Vector((0, 0, 0.038)), 0.052, 0.052, 0.014, Euler((0, 0, 0.1)), m_t, segs=12)
-    add_ellipsoid(bm, Vector((0, 0, 0.072)), Vector((0.044, 0.026, 0.022)), Euler((0, 0, 0.1)), m_h, subdiv=2)
+    m_h = mat_slot(obj, herb_mat)
+    m_seal = mat_slot(obj, "Mat_PBR_ProduceRed")
+    add_gathered_pouch(
+        bm,
+        center=Vector((0.0, 0.0, -0.08)),
+        radius=0.068,
+        height=0.165,
+        mat_pouch=m_p,
+        mat_tie=m_t,
+        mat_label=m_h,
+        mat_contents=m_h,
+        seed_count=4,
+        seal_mat=m_seal,
+        seed_r=0.011,
+    )
 
 
 BUILDERS = {
