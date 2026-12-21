@@ -493,8 +493,6 @@ namespace EmberIsle.Editor
 
                 case ItemMeshShape.WoodLog:
                 case ItemMeshShape.StickBundle:
-                    return Quaternion.Euler(22f, 128f, -12f);
-
                 case ItemMeshShape.OakLog:
                 case ItemMeshShape.BirchLog:
                 case ItemMeshShape.CedarLog:
@@ -502,6 +500,9 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.WoodPlank:
                 case ItemMeshShape.HardwoodPlank:
                     return Quaternion.Euler(24f, 34f, -10f);
+
+                case ItemMeshShape.IronNails:
+                    return Quaternion.Euler(36f, -26f, 0f);
 
                 case ItemMeshShape.IronIngot:
                 case ItemMeshShape.CopperIngot:

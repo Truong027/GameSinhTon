@@ -283,5 +283,70 @@ namespace EmberIsle.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void Batch2Resources_All36UseImportedBlenderFbxMeshes()
+        {
+            string[] ids =
+            {
+                // Group A — Woods & Forest Byproducts (11)
+                "WoodLog", "StickBundle", "PlantFiber", "OakLog", "BirchLog", "CedarLog",
+                "Driftwood", "Charcoal", "TreeResin", "WoodPlank", "HardwoodPlank",
+                // Group B — Stones, Ores, Minerals & Gems (18)
+                "FlintStone", "IronOre", "Cobblestone", "Limestone", "Granite", "Basalt",
+                "Obsidian", "Clay", "SandPile", "Coal", "CopperOre", "SilverOre",
+                "GoldOre", "Sulfur", "SaltCrystal", "Quartz", "EmeraldGem", "RubyGem",
+                // Group C — Smelted Ingots & Fasteners (7)
+                "IronIngot", "CopperIngot", "BronzeIngot", "SteelIngot", "SilverIngot", "GoldIngot", "IronNails"
+            };
+
+            Assert.AreEqual(36, ids.Length, "Expected exactly 36 Batch 2 resource prop IDs.");
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                string itemPath = $"{ItemsFolder}/Item_{id}.asset";
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(itemPath);
+                Assert.IsNotNull(item, $"Missing ItemDataSO at {itemPath}");
+                Assert.IsNotNull(item.itemMesh, $"Missing itemMesh on '{id}'");
+
+                string expectedFbxPath = $"Assets/_Project/Art/Meshes/Items/PROP_{id}.fbx";
+                Assert.AreEqual(expectedFbxPath, AssetDatabase.GetAssetPath(item.itemMesh),
+                    $"'{id}' should use imported Blender FBX mesh at {expectedFbxPath}");
+
+                string legacyAssetPath = System.IO.Path.GetFullPath($"Assets/_Project/Art/Meshes/Mesh_Item_{id}.asset");
+                Assert.IsFalse(System.IO.File.Exists(legacyAssetPath),
+                    $"Legacy procedural mesh should be deleted for '{id}': {legacyAssetPath}");
+
+                int triCount = item.itemMesh.triangles.Length / 3;
+                Assert.GreaterOrEqual(triCount, 120, $"Batch 2 FBX '{id}' triCount too low ({triCount}).");
+                Assert.LessOrEqual(triCount, 1400, $"Batch 2 FBX '{id}' triCount exceeds mid-poly budget ({triCount}).");
+
+                Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on '{id}'");
+                Assert.IsNotNull(item.viewmodelPrefab, $"Missing viewmodelPrefab on '{id}'");
+                Assert.IsNotNull(item.icon, $"Missing baked 256x256 icon on '{id}'");
+
+                MeshFilter worldMf = item.worldPrefab.GetComponentInChildren<MeshFilter>(true);
+                MeshFilter vmMf = item.viewmodelPrefab.GetComponentInChildren<MeshFilter>(true);
+                Assert.IsNotNull(worldMf);
+                Assert.IsNotNull(vmMf);
+                Assert.AreEqual(item.itemMesh, worldMf.sharedMesh, $"World prefab mesh mismatch on '{id}'");
+                Assert.AreEqual(item.itemMesh, vmMf.sharedMesh, $"Viewmodel prefab mesh mismatch on '{id}'");
+
+                MeshRenderer worldMr = item.worldPrefab.GetComponentInChildren<MeshRenderer>(true);
+                Assert.IsNotNull(worldMr);
+                Material[] mats = worldMr.sharedMaterials;
+                Assert.Greater(mats.Length, 0, $"No materials on '{id}'");
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    Material mat = mats[m];
+                    Assert.IsNotNull(mat, $"Null material slot {m} on '{id}'");
+                    Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader != null ? mat.shader.name : string.Empty,
+                        $"Prop '{id}' material '{mat.name}' should use URP/Lit.");
+                    Assert.IsNotNull(mat.GetTexture("_BumpMap"), $"Missing _BumpMap on '{mat.name}' for '{id}'");
+                    Assert.IsNotNull(mat.GetTexture("_MetallicGlossMap"), $"Missing _MetallicGlossMap on '{mat.name}' for '{id}'");
+                }
+            }
+        }
     }
 }

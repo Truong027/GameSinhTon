@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_SpineLocomotionFlow_v20";
+        private const string CurrentBuildVersion = "EmberIsle_Stage3_Batch2PropsFbx_v21";
 
         static EmberIsleProjectBuilder()
         {
@@ -661,6 +661,7 @@ namespace EmberIsle.Editor
                 {
                     mesh = fbxMesh;
                     mats = fbxMats;
+                    DeleteLegacyAssetIfExists($"{Root}/Art/Meshes/Mesh_Item_{id}.asset");
                     fbxPropCount++;
                 }
                 else

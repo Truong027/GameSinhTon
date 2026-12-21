@@ -53,6 +53,6 @@ MonoBehaviour:
   burntOutput: {fileID: 0}
   inkKnotOnRead: 
   deployBuildType: 0
-  itemMesh: {fileID: 4300000, guid: 6fe7229ee7ad90d4e812db0f0d35ee9f, type: 2}
+  itemMesh: {fileID: -8621491374186366137, guid: f27eada59fe053842b6a82a37c925510, type: 3}
   worldPrefab: {fileID: 1915228425016333082, guid: 9111a36ef36c38d4f84c5e45b113bc9f, type: 3}
   viewmodelPrefab: {fileID: 8662919038810278316, guid: e922ff17f6646e24fb7e16231ac2096f, type: 3}

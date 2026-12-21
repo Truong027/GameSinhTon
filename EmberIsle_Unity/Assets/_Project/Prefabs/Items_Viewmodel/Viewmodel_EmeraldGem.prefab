@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 9165217558295166393}
-  m_Mesh: {fileID: 4300000, guid: 8ce5911ff69c57d4bb50f6785ecec20b, type: 2}
+  m_Mesh: {fileID: -2163976722243177554, guid: db95ef328c2bcba4e90a399f16fdd0d5, type: 3}
 --- !u!23 &8630091840531279015
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -67,6 +67,7 @@ MeshRenderer:
   m_RendererPriority: 0
   m_Materials:
   - {fileID: 2100000, guid: 2f0409c59b713e944a1aeab72fc47554, type: 2}
+  - {fileID: 2100000, guid: 3a34998a06813604cb8ee2a4885d4b74, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

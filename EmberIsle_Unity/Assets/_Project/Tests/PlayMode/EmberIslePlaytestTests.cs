@@ -1841,5 +1841,249 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during Realistic Character & FP Grip PlayMode playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Realistic Character & FP Grip PlayMode playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_Batch2ResourcesFbx_VisualCritique()
+        {
+            SceneManager.LoadScene("EmberIsle_Main", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            DayNightController dnCtrl = Object.FindAnyObjectByType<DayNightController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            Assert.IsNotNull(session, "GameSessionManager missing.");
+            Assert.IsNotNull(fps, "FirstPersonController missing.");
+            Assert.IsNotNull(player, "PlayerSurvivalController missing.");
+            Assert.IsNotNull(dnCtrl, "DayNightCycleController missing.");
+            Assert.IsNotNull(charSync, "CharacterAppearanceSync missing.");
+            Assert.IsNotNull(vmRig, "ViewmodelRig missing.");
+
+            Camera mainCam = Camera.main;
+            Assert.IsNotNull(mainCam, "Main Camera missing.");
+
+            Component cinBrain = mainCam.GetComponent("CinemachineBrain");
+            bool prevBrain = cinBrain is Behaviour bInit && bInit.enabled;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origPlayerPos = fps.transform.position;
+            bool prevPlayerEnabled = player.enabled;
+            bool prevFpsEnabled = fps.enabled;
+
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            RenderMode origHudMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+            Camera origHudCam = hudCanvas != null ? hudCanvas.worldCamera : null;
+            float origPlaneDist = hudCanvas != null ? hudCanvas.planeDistance : 1f;
+            bool origHudEnabled = hudCanvas != null && hudCanvas.enabled;
+
+            var spawned = new System.Collections.Generic.List<GameObject>(16);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO found = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (found == null)
+                {
+                    found = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+                }
+#endif
+                return found;
+            }
+
+            try
+            {
+                session.ResumeGame();
+                dnCtrl.RestoreTime(1, 0.42f); // Bright clear noon
+                vmRig.SetEquippedItem(null, 1f);
+                charSync.SetThirdPersonEquippedItem(null);
+                yield return null;
+                yield return null;
+
+                GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+                MeshCollider terrainCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+
+                // 1. World pickups capture (15 representative Batch 2 FBX props on open Castaway Cove beach sand)
+                string[] worldIds =
+                {
+                    "WoodLog", "BirchLog", "StickBundle", "PlantFiber", "WoodPlank",
+                    "FlintStone", "Basalt", "Obsidian", "CopperOre", "GoldOre",
+                    "EmeraldGem", "RubyGem", "IronIngot", "GoldIngot", "IronNails"
+                };
+
+                if (cinBrain is Behaviour brainOff) brainOff.enabled = false;
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                mainCam.transform.SetParent(null, true);
+
+                float anchorX = 0f;
+                float anchorZ = -93f;
+                float baseGroundY = TryRaycastTerrain(terrainCol, anchorX, anchorZ, out RaycastHit aHit) ? aHit.point.y : 1.6f;
+
+                for (int i = 0; i < worldIds.Length; i++)
+                {
+                    string id = worldIds[i];
+                    ItemDataSO item = LoadItem(id);
+                    Assert.IsNotNull(item, $"Missing Batch 2 ItemDataSO: Item_{id}");
+                    Assert.IsNotNull(item.worldPrefab, $"Missing worldPrefab on Item_{id}");
+
+                    int row = i / 5;
+                    int col = i % 5;
+                    float x = anchorX + (col - 2) * 0.62f;
+                    float z = anchorZ + row * 0.68f;
+                    float gy = TryRaycastTerrain(terrainCol, x, z, out RaycastHit gHit) ? gHit.point.y : baseGroundY;
+
+                    GameObject go = Object.Instantiate(item.worldPrefab, new Vector3(x, gy + 0.14f, z), Quaternion.Euler(0f, 18f - col * 6f, 0f));
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true))
+                    {
+                        rb.isKinematic = true;
+                        rb.useGravity = false;
+                    }
+                    foreach (Collider c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+                    go.transform.localScale = Vector3.one * 1.45f;
+
+                    MeshFilter mf = go.GetComponentInChildren<MeshFilter>(true);
+                    MeshRenderer mr = go.GetComponentInChildren<MeshRenderer>(true);
+                    Assert.IsNotNull(mf?.sharedMesh, $"Spawned world prop '{id}' missing MeshFilter/mesh.");
+                    Assert.IsNotNull(mr, $"Spawned world prop '{id}' missing MeshRenderer.");
+                    Assert.Greater(mr.bounds.size.magnitude, 0.08f, $"Spawned world prop '{id}' bounds too tiny.");
+                    for (int m = 0; m < mr.sharedMaterials.Length; m++)
+                    {
+                        Assert.IsNotNull(mr.sharedMaterials[m], $"Null material slot {m} on spawned world prop '{id}'.");
+                    }
+                    spawned.Add(go);
+                }
+
+                // Frame elevated 3/4 view across all 15 grounded Batch 2 props
+                mainCam.transform.position = new Vector3(anchorX, baseGroundY + 1.55f, anchorZ - 1.95f);
+                mainCam.transform.LookAt(new Vector3(anchorX, baseGroundY + 0.16f, anchorZ + 0.62f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v21_batch2_world_props.png");
+
+                // 2. First-person hold capture (GoldIngot) + Third-person front hold capture
+                ItemDataSO goldIngot = LoadItem("GoldIngot");
+                ItemDataSO emeraldGem = LoadItem("EmeraldGem");
+                Assert.IsNotNull(goldIngot);
+                Assert.IsNotNull(emeraldGem);
+
+                // Verify EmeraldGem equips cleanly too before showcasing GoldIngot
+                vmRig.SetEquippedItem(emeraldGem, 1f);
+                yield return null;
+
+                float holdX = -10f;
+                float holdZ = -88f;
+                float holdGroundY = TryRaycastTerrain(terrainCol, holdX, holdZ, out RaycastHit pHit) ? pHit.point.y : baseGroundY;
+                Vector3 holdPos = new Vector3(holdX, holdGroundY + 0.08f, holdZ);
+                if (player != null) player.enabled = false;
+                fps.SetYaw(0f);
+                fps.TeleportTo(holdPos);
+                if (fps.Body != null) fps.Body.linearVelocity = Vector3.zero;
+                yield return new WaitForFixedUpdate();
+                yield return null;
+
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                if (cinBrain is Behaviour brainOn) brainOn.enabled = prevBrain;
+
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                vmRig.SetEquippedItem(goldIngot, 1f);
+                charSync.SetThirdPersonEquippedItem(goldIngot);
+                // Let viewmodel draw-up animation finish completely before capturing 1P hold
+                float drawWait = 0f;
+                while (drawWait < 0.45f)
+                {
+                    drawWait += Mathf.Min(Time.deltaTime, 0.025f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v21_batch2_1p_hold.png");
+
+                // 3P close-up of right hand holding GoldIngot (disable fps camera boom override during custom framing)
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                yield return new WaitForFixedUpdate();
+                yield return null;
+                fps.enabled = false;
+                if (cinBrain is Behaviour brainOff2) brainOff2.enabled = false;
+                mainCam.transform.SetParent(null, true);
+                Vector3 bodyCenter = fps.transform.position;
+                Vector3 cam3p = bodyCenter + fps.transform.forward * 1.45f + fps.transform.right * 0.72f + Vector3.up * 1.38f;
+                if (TryRaycastTerrain(terrainCol, cam3p.x, cam3p.z, out RaycastHit camHit))
+                {
+                    cam3p.y = Mathf.Max(cam3p.y, camHit.point.y + 0.90f);
+                }
+                mainCam.transform.position = cam3p;
+                mainCam.transform.LookAt(bodyCenter + fps.transform.right * 0.16f + Vector3.up * 1.05f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v21_batch2_3p_hold.png");
+                fps.enabled = prevFpsEnabled;
+
+                // 3. Hotbar 256x256 baked PBR icon check (8 vivid Batch 2 items across slots 0..7)
+                string[] hotbarIds = { "BirchLog", "PlantFiber", "Obsidian", "CopperOre", "EmeraldGem", "RubyGem", "GoldIngot", "IronNails" };
+                for (int s = 0; s < hotbarIds.Length; s++)
+                {
+                    ItemDataSO hItem = LoadItem(hotbarIds[s]);
+                    Assert.IsNotNull(hItem, $"Missing hotbar test item '{hotbarIds[s]}'");
+                    Assert.IsNotNull(hItem.icon, $"Missing icon sprite on '{hotbarIds[s]}'");
+                    player.Inventory.SetSlotDirect(s, hItem, s == 7 ? 24 : 5, hItem.hasDurability ? hItem.maxDurability : 0f);
+                }
+                player.Inventory.NotifyChanged();
+                player.SelectHotbar(6);
+
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                vmRig.SetEquippedItem(goldIngot, 1f);
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                if (hudCanvas != null)
+                {
+                    hudCanvas.enabled = true;
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 0.35f;
+                }
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v21_batch2_hotbar_icons.png");
+            }
+            finally
+            {
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    if (spawned[i] != null) Object.Destroy(spawned[i]);
+                }
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origHudMode;
+                    hudCanvas.worldCamera = origHudCam;
+                    hudCanvas.planeDistance = origPlaneDist;
+                    hudCanvas.enabled = origHudEnabled;
+                }
+                if (mainCam != null)
+                {
+                    mainCam.transform.SetParent(origCamParent, false);
+                    mainCam.transform.position = origCamPos;
+                    mainCam.transform.rotation = origCamRot;
+                }
+                if (cinBrain is Behaviour brainRestore) brainRestore.enabled = prevBrain;
+                if (fps != null) fps.enabled = prevFpsEnabled;
+                if (player != null) player.enabled = prevPlayerEnabled;
+                if (fps != null) fps.TeleportTo(origPlayerPos);
+                if (vmRig != null) vmRig.SetEquippedItem(null, 1f);
+                if (charSync != null)
+                {
+                    charSync.SetThirdPersonEquippedItem(null);
+                    charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                }
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 2 Resources FBX PlayMode playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 2 Resources FBX PlayMode playtest.");
+        }
     }
 }
