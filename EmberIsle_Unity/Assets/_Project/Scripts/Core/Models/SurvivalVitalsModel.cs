@@ -199,9 +199,24 @@ namespace EmberIsle.Core
             return false;
         }
 
+        private ItemDataSO _cachedBuffF0;
+        private ItemDataSO _cachedBuffF1;
+        private ItemDataSO _cachedBuffF2;
+        private string _cachedBuffSummary = string.Empty;
+
         public VitalsSnapshot ToSnapshot()
         {
-            Nutrition.WriteActiveBuffSummary(_buffSummarySb);
+            ItemDataSO f0 = Nutrition.GetSlot(0).food;
+            ItemDataSO f1 = Nutrition.GetSlot(1).food;
+            ItemDataSO f2 = Nutrition.GetSlot(2).food;
+            if (f0 != _cachedBuffF0 || f1 != _cachedBuffF1 || f2 != _cachedBuffF2)
+            {
+                _cachedBuffF0 = f0;
+                _cachedBuffF1 = f1;
+                _cachedBuffF2 = f2;
+                Nutrition.WriteActiveBuffSummary(_buffSummarySb);
+                _cachedBuffSummary = _buffSummarySb.Length > 0 ? _buffSummarySb.ToString() : string.Empty;
+            }
             return new VitalsSnapshot
             {
                 hp = Hp,
@@ -217,7 +232,7 @@ namespace EmberIsle.Core
                 slot0 = ToSlotSnapshot(0),
                 slot1 = ToSlotSnapshot(1),
                 slot2 = ToSlotSnapshot(2),
-                activeBuffsSummary = _buffSummarySb.Length > 0 ? _buffSummarySb.ToString() : string.Empty
+                activeBuffsSummary = _cachedBuffSummary
             };
         }
 

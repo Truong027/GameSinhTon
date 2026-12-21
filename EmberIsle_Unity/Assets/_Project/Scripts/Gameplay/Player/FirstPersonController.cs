@@ -539,16 +539,19 @@ namespace EmberIsle.Gameplay
             }
         }
 
+        private static readonly RaycastHit[] GroundProbeHits = new RaycastHit[16];
+
         public void TeleportTo(Vector3 position)
         {
             float approxTerrainY = IslandTopology.SampleHeight(position.x, position.z);
             float probeTopY = Mathf.Max(position.y + 2.2f, approxTerrainY + 2.2f);
-            RaycastHit[] hits = Physics.RaycastAll(new Vector3(position.x, probeTopY, position.z), Vector3.down, 16f, ~0, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.RaycastNonAlloc(new Vector3(position.x, probeTopY, position.z), Vector3.down, GroundProbeHits, 16f, ~0, QueryTriggerInteraction.Ignore);
             float bestGroundY = float.NegativeInfinity;
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                if (hits[i].collider == null || hits[i].collider == _capsule || hits[i].collider.transform.IsChildOf(transform)) continue;
-                if (hits[i].point.y > bestGroundY) bestGroundY = hits[i].point.y;
+                RaycastHit h = GroundProbeHits[i];
+                if (h.collider == null || h.collider == _capsule || h.collider.transform.IsChildOf(transform)) continue;
+                if (h.point.y > bestGroundY) bestGroundY = h.point.y;
             }
             if (bestGroundY > float.NegativeInfinity && position.y < bestGroundY + 0.06f)
             {

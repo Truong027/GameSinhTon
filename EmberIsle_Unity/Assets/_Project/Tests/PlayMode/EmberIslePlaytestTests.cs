@@ -799,7 +799,7 @@ namespace EmberIsle.Tests.PlayMode
                 brainInit.enabled = false;
             }
 
-            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>();
             var prevCanvasStates = new bool[allCanvases.Length];
             for (int i = 0; i < allCanvases.Length; i++)
             {
@@ -920,7 +920,7 @@ namespace EmberIsle.Tests.PlayMode
                 brainInit.enabled = false;
             }
 
-            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+            Canvas[] allCanvases = Object.FindObjectsByType<Canvas>();
             var prevCanvasStates = new bool[allCanvases.Length];
             for (int i = 0; i < allCanvases.Length; i++)
             {

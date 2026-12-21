@@ -1,4 +1,5 @@
 using System.Text;
+using Unity.Profiling;
 using UnityEngine;
 using UnityEngine.UI;
 using EmberIsle.Core;
@@ -118,23 +119,36 @@ namespace EmberIsle.UI
             }
         }
 
+        private static readonly ProfilerMarker CompassMarker = new ProfilerMarker("EmberIsle.CompassHud");
+        private static readonly string[] CompassDirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        private readonly StringBuilder _poiSb = new StringBuilder(64);
+        private int _lastYawBucket = -1;
+        private int _lastPoiRegionId = -1;
+        private int _lastPoiDistInt = -1;
+        private int _lastPoiCardIdx = -1;
+
         private void UpdateCompassStrip()
         {
             if (_fps == null || _compassBearingText == null) return;
+            using var _cm = CompassMarker.Auto();
 
             float yaw = Mathf.Repeat(_fps.YawDegrees, 360f);
-            _compassSb.Clear();
-            string[] dirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-            for (int offset = -3; offset <= 3; offset++)
+            int yawBucket = Mathf.RoundToInt(yaw / 3f) % 120;
+            if (yawBucket != _lastYawBucket)
             {
-                float angle = Mathf.Repeat(yaw + offset * 22.5f, 360f);
-                int idx = Mathf.RoundToInt(angle / 45f) % 8;
-                bool cardinal = Mathf.Abs(Mathf.DeltaAngle(angle, idx * 45f)) < 11.25f;
-                string tok = cardinal ? dirs[idx] : "·";
-                if (offset == 0) _compassSb.Append('[').Append(tok).Append(']');
-                else _compassSb.Append(' ').Append(tok).Append(' ');
+                _lastYawBucket = yawBucket;
+                _compassSb.Clear();
+                for (int offset = -3; offset <= 3; offset++)
+                {
+                    float angle = Mathf.Repeat(yaw + offset * 22.5f, 360f);
+                    int idx = Mathf.RoundToInt(angle / 45f) % 8;
+                    bool cardinal = Mathf.Abs(Mathf.DeltaAngle(angle, idx * 45f)) < 11.25f;
+                    string tok = cardinal ? CompassDirs[idx] : "·";
+                    if (offset == 0) _compassSb.Append('[').Append(tok).Append(']');
+                    else _compassSb.Append(' ').Append(tok).Append(' ');
+                }
+                _compassBearingText.text = _compassSb.ToString();
             }
-            _compassBearingText.text = _compassSb.ToString();
 
             if (_nearestPoiText != null)
             {
@@ -155,8 +169,18 @@ namespace EmberIsle.UI
                 }
                 Vector2 dirVec = best.centerXZ - xz;
                 float bearing = Mathf.Repeat(Mathf.Atan2(dirVec.x, dirVec.y) * Mathf.Rad2Deg, 360f);
-                string card = dirs[Mathf.RoundToInt(bearing / 45f) % 8];
-                _nearestPoiText.text = $"Nearest: {best.displayName} {bestDist:0}m {card}";
+                int cardIdx = Mathf.RoundToInt(bearing / 45f) % 8;
+                int distInt = Mathf.RoundToInt(bestDist);
+                int regId = (int)best.id;
+                if (regId != _lastPoiRegionId || distInt != _lastPoiDistInt || cardIdx != _lastPoiCardIdx)
+                {
+                    _lastPoiRegionId = regId;
+                    _lastPoiDistInt = distInt;
+                    _lastPoiCardIdx = cardIdx;
+                    _poiSb.Clear();
+                    _poiSb.Append("Nearest: ").Append(best.displayName).Append(' ').Append(distInt).Append("m ").Append(CompassDirs[cardIdx]);
+                    _nearestPoiText.text = _poiSb.ToString();
+                }
             }
         }
 

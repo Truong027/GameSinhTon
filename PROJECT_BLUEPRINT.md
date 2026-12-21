@@ -32,7 +32,7 @@ Assets/_Project/
 │   ├── Narrative/           # EmberIsle.Narrative.asmdef (InkStoryRunner, NarrativeManager)
 │   ├── Gameplay/            # EmberIsle.Gameplay.asmdef (Managers, SaveLoadManager, Farming/Fishing, Traps, CookingPotStation, BlueprintSiteInteractable, RadialWheelController, CharacterAppearanceSync, ViewmodelRigController, TorchLightFlicker, NightCreatureAI)
 │   ├── UI/                  # EmberIsle.UI.asmdef (Obsidian Slate & Warm Ember Glassmorphism HUD w/ Damage-Ghosting, RadialQuickWheelPanel, 3-Col Craft, CookingPotPanel, BuildModeHud, ItemToast3DPanel, BloodMoonAlertBanner, 3-Slot DiegeticWorldBadgeController, CharacterCreationPanel, CharacterPreviewStageController, ItemPreviewStageController)
-│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder v24, EmberIsleAssetImporter, EmberIsleUiSceneBuilder, ItemIconBaker, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ItemCatalogBatch3Definitions, ProceduralCharacterMeshBuilder)
+│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder v25, EmberIsleReleaseBuilder, EmberIsleAssetImporter, EmberIsleUiSceneBuilder, ItemIconBaker, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ItemCatalogBatch3Definitions, ProceduralCharacterMeshBuilder)
 ├── Shaders/
 │   ├── EmberIsle_StylizedLit.shader
 │   ├── EmberIsle_Water.shader
@@ -40,7 +40,7 @@ Assets/_Project/
 │   └── EmberIsle_FoliageWind.shader
 └── Tests/
     ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (10 *Tests.cs files incl. CatalogIntegrityTests, Stage3ExpansionTests, NutritionAndVitalsTests & UiAndCharacterTests — 37 tests)
-    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 13 visual + gameplay playtests)
+    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs + EmberIsleStage4BenchmarkTests.cs — 15 visual, benchmark & soak playtests)
 ```
 
 ## 2. Core Managers & Data Flow
@@ -60,4 +60,4 @@ Assets/_Project/
 | **1. Greybox Prototype** | FPS locomotion, gather-thunk, inventory, campfire warmth | Complete (included in Vertical Slice architecture) |
 | **2. Vertical Slice** | 24 bespoke 3D items, URP PBR shaders, 3 modes, base building, Blood Moon AI, Ink story, HUD + 3D inspect preview | **Verified** |
 | **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1–3 + Sculpted Hair/Torch (`v19`) + Spine/Locomotion/Rigidbody (`v20`) + Lô 2 Blender FBX (`v21`) + Đợt 3 Seafood/Spices/Culinary/`CookingPot` (`v22`) + `ToolGrip`/`PalmCarry` (`v23`) + UI/UX Glassmorphism Overhaul (`v24`) Complete:** 70-bone Humanoid survivor w/ `ToolGrip` & supinated `PalmCarry` (1P+3P), 8 hairs (`0` pokes), 193 Blender FBXs, 263 items / 188 recipes / 14 build pieces / 15 crops / 52 fish species / 12 `FoodBuffType`, Damage-Ghosting HUD bars, **Radial Quick-Wheel (`V`/MMB/LB: Hotbar & Build rings)**, **3-slot Screen-Space `Campfire` cooking card (`READY!` / `!BURN` pulse + Fuel bar)**, Warm Ember drop highlights & unified modal trims (`BuildModeBar` clear of `VitalsPanel`). *(Mốc 4 Profiling/Release queued)* | **Verified (`37/37` EditMode + `13/13` PlayMode Passed, `0` shadow/script warnings)** |
-| **4. Polish & Profiling** | Unity Profiler draw-call / GC pass (`0 B/frame`), 1P Torch flame framing polish, extended soak test, clean Release Player build | **Planned (awaiting Profiler plan approval)** |
+| **4. Polish & Profiling** | **Stage 4 Release Candidate (`v25`) Complete:** Zero-GC `NonAlloc` physics & cached HUD/compass/buff strings (`S4_BloodMoonSiege` GC `1348 → 291 B/frame`, `-78.4%`; `S2–S5` `286–293 B/frame`), `ProfilerMarker` instrumentation, `enableInstancing = true` across `Mat_PBR_*` + SRP Batcher (`41–48` Draw Calls, `19` SetPass, `236–403 FPS` on GTX 1650), soft radial alpha falloff on `FX_FlameSoft.png`, 3-day Blood Moon soak test (`GC heap delta: +0.27 MB`), Clean Win64 Release Player (`EmberIsle.exe`, `237.5 MB`, `0` errors, live 6s smoke test `0` runtime errors). | **Verified — Release Candidate (`37/37` EditMode + `15/15` PlayMode + Clean Win64 Build)** |

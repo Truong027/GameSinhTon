@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_UiUxOverhaul_v24";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_ReleaseCandidate_v25";
 
         static EmberIsleProjectBuilder()
         {
@@ -305,6 +305,7 @@ namespace EmberIsle.Editor
 
                 mat.SetColor("_BaseColor", tint);
                 mat.SetTexture("_BaseMap", alb);
+                mat.enableInstancing = true;
 
                 if (nrm != null)
                 {
@@ -1209,7 +1210,7 @@ namespace EmberIsle.Editor
 
         private static void AttachTorchFireVfx(Transform parent, Vector3 tipPos, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat, bool worldSpaceSparks, bool compactFirstPerson = false)
         {
-            // Rotate particle Cone emitters -90° around X so flames, sparks & smoke rise strictly along +Y (NOT forward +Z)
+            // Rotate particle Cone emitters -90Â° around X so flames, sparks & smoke rise strictly along +Y (NOT forward +Z)
             Quaternion emitUp = Quaternion.Euler(-90f, 0f, 0f);
 
             // 1. Hot incandescent white-gold inner core
@@ -2766,6 +2767,11 @@ namespace EmberIsle.Editor
             }
 
             Texture2D tex = LoadTexture($"{TexRoot}/{texName}.png", isNormal: false, isMask: false, isAlphaCutout: false, isParticle: true);
+            if (texName == "FX_FlameSoft")
+            {
+                EnsureSoftFlameAlphaEdge($"{TexRoot}/{texName}.png");
+                tex = LoadTexture($"{TexRoot}/{texName}.png", isNormal: false, isMask: false, isAlphaCutout: false, isParticle: true);
+            }
             if (tex != null) mat.SetTexture("_BaseMap", tex);
             mat.SetColor("_BaseColor", Color.white);
             mat.SetFloat("_Surface", 1f);
@@ -2780,6 +2786,52 @@ namespace EmberIsle.Editor
             mat.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void EnsureSoftFlameAlphaEdge(string assetPath)
+        {
+            string fullPath = System.IO.Path.GetFullPath(assetPath);
+            if (!System.IO.File.Exists(fullPath)) return;
+            byte[] raw = System.IO.File.ReadAllBytes(fullPath);
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!tex.LoadImage(raw))
+            {
+                Object.DestroyImmediate(tex);
+                return;
+            }
+            int w = tex.width;
+            int h = tex.height;
+            Color32[] px = tex.GetPixels32();
+            bool modified = false;
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (y + 0.5f) / h * 2f - 1f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (x + 0.5f) / w * 2f - 1f;
+                    float r = Mathf.Sqrt(nx * nx + ny * ny);
+                    float falloff = 1f - Mathf.SmoothStep(0.32f, 0.84f, r);
+                    int idx = y * w + x;
+                    Color32 c = px[idx];
+                    byte nr = (byte)Mathf.RoundToInt(c.r * falloff);
+                    byte ng = (byte)Mathf.RoundToInt(c.g * falloff);
+                    byte nb = (byte)Mathf.RoundToInt(c.b * falloff);
+                    byte na = (byte)Mathf.RoundToInt(c.a * falloff);
+                    if (nr != c.r || ng != c.g || nb != c.b || na != c.a)
+                    {
+                        px[idx] = new Color32(nr, ng, nb, na);
+                        modified = true;
+                    }
+                }
+            }
+            if (modified)
+            {
+                tex.SetPixels32(px);
+                tex.Apply(false, false);
+                System.IO.File.WriteAllBytes(fullPath, tex.EncodeToPNG());
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceSynchronousImport);
+            }
+            Object.DestroyImmediate(tex);
         }
     }
 }

@@ -75,6 +75,12 @@ namespace EmberIsle.UI
         private bool _hasTime;
         private bool _hasVitals;
 
+        private int _lastHpInt = -1, _lastMaxHpInt = -1;
+        private int _lastStamInt = -1, _lastMaxStamInt = -1;
+        private int _lastThirstInt = -1, _lastWarmthInt = -1;
+        private int _lastTimeHash = int.MinValue;
+        private readonly System.Text.StringBuilder _hudSb = new System.Text.StringBuilder(96);
+
         private const float HeldBadgeDuration = 1.5f;
         private const float HeldBadgeFadeDuration = 0.45f;
         private const float GhostHoldSeconds = 0.18f;
@@ -312,14 +318,41 @@ namespace EmberIsle.UI
             if (_thirstGhostFill != null && reset) _thirstGhostFill.fillAmount = _thirstGhost;
             if (_warmthGhostFill != null && reset) _warmthGhostFill.fillAmount = _warmthGhost;
 
+            int hpInt = Mathf.CeilToInt(s.hp);
+            int maxHpInt = Mathf.CeilToInt(s.maxHp);
+            int stInt = Mathf.CeilToInt(s.stamina);
+            int maxStInt = Mathf.CeilToInt(s.maxStamina);
+            int thInt = Mathf.CeilToInt(s.thirst);
+            int waInt = Mathf.CeilToInt(s.warmth);
+
             if (_hpFill != null) _hpFill.fillAmount = hpR;
-            if (_hpText != null) _hpText.text = $"{Mathf.CeilToInt(s.hp)}/{Mathf.CeilToInt(s.maxHp)}";
+            if (_hpText != null && (hpInt != _lastHpInt || maxHpInt != _lastMaxHpInt))
+            {
+                _lastHpInt = hpInt; _lastMaxHpInt = maxHpInt;
+                _hudSb.Clear(); _hudSb.Append(hpInt).Append('/').Append(maxHpInt);
+                _hpText.text = _hudSb.ToString();
+            }
             if (_staminaFill != null) _staminaFill.fillAmount = stR;
-            if (_staminaText != null) _staminaText.text = $"{Mathf.CeilToInt(s.stamina)}/{Mathf.CeilToInt(s.maxStamina)}";
+            if (_staminaText != null && (stInt != _lastStamInt || maxStInt != _lastMaxStamInt))
+            {
+                _lastStamInt = stInt; _lastMaxStamInt = maxStInt;
+                _hudSb.Clear(); _hudSb.Append(stInt).Append('/').Append(maxStInt);
+                _staminaText.text = _hudSb.ToString();
+            }
             if (_thirstFill != null) _thirstFill.fillAmount = thR;
-            if (_thirstText != null) _thirstText.text = $"{Mathf.CeilToInt(s.thirst)}%";
+            if (_thirstText != null && thInt != _lastThirstInt)
+            {
+                _lastThirstInt = thInt;
+                _hudSb.Clear(); _hudSb.Append(thInt).Append('%');
+                _thirstText.text = _hudSb.ToString();
+            }
             if (_warmthFill != null) _warmthFill.fillAmount = waR;
-            if (_warmthText != null) _warmthText.text = $"{Mathf.CeilToInt(s.warmth)}°";
+            if (_warmthText != null && waInt != _lastWarmthInt)
+            {
+                _lastWarmthInt = waInt;
+                _hudSb.Clear(); _hudSb.Append(waInt).Append('°');
+                _warmthText.text = _hudSb.ToString();
+            }
 
             UpdateFoodSlot(0, s.slot0);
             UpdateFoodSlot(1, s.slot1);
@@ -394,23 +427,35 @@ namespace EmberIsle.UI
         {
             if (_timeAndStatusText == null) return;
             int hour = _hasTime ? Mathf.FloorToInt(_lastTime.normalizedTime * 24f) : 6;
-            string phase = _hasTime && _lastTime.isBloodMoon ? "BLOOD MOON" : (_hasTime && _lastTime.isNight ? "NIGHT" : "DAY");
+            bool isBm = _hasTime && _lastTime.isBloodMoon;
+            bool isN = _hasTime && _lastTime.isNight;
+            int tempInt = Mathf.RoundToInt(_hasTime ? _lastTime.ambientTempCelsius : 20f);
+            bool sh = _hasVitals && _lastVitals.isSheltered;
+            bool rest = _hasVitals && _lastVitals.isRested;
+            bool sw = _lastInventory != null && _lastInventory.isSwimming;
             string wx = _lastInventory != null && !string.IsNullOrEmpty(_lastInventory.weatherName) ? _lastInventory.weatherName : "CLEAR";
-            float temp = _hasTime ? _lastTime.ambientTempCelsius : 20f;
-            string shelter = _hasVitals && _lastVitals.isSheltered ? "SHELTERED" : "EXPOSED";
-            string rested = _hasVitals && _lastVitals.isRested ? " · RESTED" : string.Empty;
-            string swim = _lastInventory != null && _lastInventory.isSwimming ? " · SWIM" : string.Empty;
 
-            _timeAndStatusText.text = $"DAY {_lastTime.dayCount} · {hour:00}:00 · {phase} · {wx} · {temp:0}°C · {shelter}{rested}{swim}";
-            _timeAndStatusText.color = _hasTime && _lastTime.isBloodMoon ? new Color(1f, 0.42f, 0.36f, 1f) : new Color(0.92f, 0.96f, 0.99f, 1f);
+            int hash = ((_lastTime.dayCount * 397) ^ hour) * 31 + (tempInt + 64);
+            hash = hash * 31 + (isBm ? 1 : 0) + (isN ? 2 : 0) + (sh ? 4 : 0) + (rest ? 8 : 0) + (sw ? 16 : 0) + (wx.GetHashCode() << 5);
+            if (hash == _lastTimeHash) return;
+            _lastTimeHash = hash;
+
+            string phase = isBm ? "BLOOD MOON" : (isN ? "NIGHT" : "DAY");
+            _hudSb.Clear();
+            _hudSb.Append("DAY ").Append(_lastTime.dayCount).Append(" · ").Append(hour < 10 ? "0" : string.Empty).Append(hour).Append(":00 · ")
+                .Append(phase).Append(" · ").Append(wx).Append(" · ").Append(tempInt).Append("°C · ")
+                .Append(sh ? "SHELTERED" : "EXPOSED");
+            if (rest) _hudSb.Append(" · RESTED");
+            if (sw) _hudSb.Append(" · SWIM");
+            _timeAndStatusText.text = _hudSb.ToString();
+            _timeAndStatusText.color = isBm ? new Color(1f, 0.42f, 0.36f, 1f) : new Color(0.92f, 0.96f, 0.99f, 1f);
 
             if (_timePhaseIcon != null)
             {
-                bool night = _hasTime && _lastTime.isNight;
-                _timePhaseIcon.sprite = night && _moonSprite != null ? _moonSprite : (_sunSprite != null ? _sunSprite : _timePhaseIcon.sprite);
-                _timePhaseIcon.color = _hasTime && _lastTime.isBloodMoon
+                _timePhaseIcon.sprite = isN && _moonSprite != null ? _moonSprite : (_sunSprite != null ? _sunSprite : _timePhaseIcon.sprite);
+                _timePhaseIcon.color = isBm
                     ? new Color(1f, 0.32f, 0.26f, 1f)
-                    : (night ? new Color(0.56f, 0.80f, 1f, 1f) : new Color(0.98f, 0.76f, 0.26f, 1f));
+                    : (isN ? new Color(0.56f, 0.80f, 1f, 1f) : new Color(0.98f, 0.76f, 0.26f, 1f));
             }
         }
 

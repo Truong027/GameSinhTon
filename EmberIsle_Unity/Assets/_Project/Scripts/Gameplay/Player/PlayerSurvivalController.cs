@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
 using EmberIsle.Core;
 using EmberIsle.Narrative;
@@ -249,6 +250,9 @@ namespace EmberIsle.Gameplay
             PublishInventorySnapshot();
         }
 
+        private static readonly ProfilerMarker SurvivalTickMarker = new ProfilerMarker("EmberIsle.SurvivalTick");
+        private static readonly Collider[] NearbyColliderBuffer = new Collider[48];
+
         private void HandleActions(float dt)
         {
             _actionCooldownTimer = Mathf.Max(0f, _actionCooldownTimer - dt);
@@ -476,12 +480,15 @@ namespace EmberIsle.Gameplay
                 }
             }
 
-            // Detect nearby warmth sources & crafting stations
+            // Detect nearby warmth sources & crafting stations (zero-GC NonAlloc)
+            using var _survMarker = SurvivalTickMarker.Auto();
             NearbyStation = CraftingStationType.Hand;
-            Collider[] nearby = Physics.OverlapSphere(transform.position, 7.5f);
-            for (int i = 0; i < nearby.Length; i++)
+            int nearCount = Physics.OverlapSphereNonAlloc(transform.position, 7.5f, NearbyColliderBuffer);
+            for (int i = 0; i < nearCount; i++)
             {
-                IWarmthSource ws = nearby[i].GetComponentInParent<IWarmthSource>();
+                Collider col = NearbyColliderBuffer[i];
+                if (col == null) continue;
+                IWarmthSource ws = col.GetComponentInParent<IWarmthSource>();
                 if (ws != null && ws.IsWarmthActive)
                 {
                     float dist = Vector3.Distance(transform.position, ws.Position);
@@ -492,7 +499,7 @@ namespace EmberIsle.Gameplay
                     }
                 }
 
-                IStationProvider station = nearby[i].GetComponentInParent<IStationProvider>();
+                IStationProvider station = col.GetComponentInParent<IStationProvider>();
                 if (station != null && station.StationType != CraftingStationType.Hand)
                 {
                     if (station.StationType == CraftingStationType.Workbench)

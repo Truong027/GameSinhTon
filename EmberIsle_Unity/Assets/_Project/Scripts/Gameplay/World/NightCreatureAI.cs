@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using UnityEngine;
 using EmberIsle.Core;
 
@@ -62,8 +63,13 @@ namespace EmberIsle.Gameplay
             _mpb = new MaterialPropertyBlock();
         }
 
+        private static readonly ProfilerMarker CreatureAiMarker = new ProfilerMarker("EmberIsle.CreatureAI");
+        private static readonly Collider[] RepelColliderBuffer = new Collider[32];
+
         private void Update()
         {
+            using (CreatureAiMarker.Auto())
+            {
             if (!IsAlive || _player == null) return;
 
             float dt = Time.deltaTime;
@@ -137,6 +143,7 @@ namespace EmberIsle.Gameplay
 
             SnapToGround(dt);
             _animator?.SetMoveSpeed(_currentMoveSpeed);
+            }
         }
 
         private void Wander(float dt)
@@ -213,10 +220,12 @@ namespace EmberIsle.Gameplay
         private Vector3 FindNearestRepellingFire(out bool found)
         {
             found = false;
-            Collider[] cols = Physics.OverlapSphere(transform.position, 10f);
-            for (int i = 0; i < cols.Length; i++)
+            int hitCount = Physics.OverlapSphereNonAlloc(transform.position, 10f, RepelColliderBuffer);
+            for (int i = 0; i < hitCount; i++)
             {
-                IWarmthSource ws = cols[i].GetComponentInParent<IWarmthSource>();
+                Collider col = RepelColliderBuffer[i];
+                if (col == null) continue;
+                IWarmthSource ws = col.GetComponentInParent<IWarmthSource>();
                 if (ws != null && ws.IsWarmthActive && ws.RepelsShadowStalkers)
                 {
                     if (Vector3.Distance(transform.position, ws.Position) <= ws.WarmthRadius + 1.5f)

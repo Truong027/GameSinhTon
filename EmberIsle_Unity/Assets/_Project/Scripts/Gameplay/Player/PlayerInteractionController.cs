@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using UnityEngine;
 using EmberIsle.Core;
 
@@ -19,7 +20,13 @@ namespace EmberIsle.Gameplay
         private BaseBuildingController _building;
         private Renderer _lastHighlightedRenderer;
         private MaterialPropertyBlock _mpb;
+        private static readonly ProfilerMarker InteractRayMarker = new ProfilerMarker("EmberIsle.InteractionRay");
         private float _badgeTimer;
+        private float _promptTimer;
+        private bool _lastPromptVisible;
+        private bool _lastBadgeVisible;
+        private IInteractable _lastPromptTarget;
+        private ItemDataSO _lastPromptHeldItem;
 
         public void Configure(Transform cameraTransform, InteractionPromptEventChannelSO promptChannel, WorldBadgeEventChannelSO worldBadgeChannel = null)
         {
@@ -40,11 +47,21 @@ namespace EmberIsle.Gameplay
         private void Update()
         {
             if (_cameraTransform == null || _collector == null) return;
+            using var _im = InteractRayMarker.Auto();
             if ((_session != null && _session.IsInventoryOrPauseOpen) || (_building != null && _building.IsBuildModeActive))
             {
                 ClearHighlight();
-                _promptChannel?.Raise(new InteractionPromptData { visible = false });
-                _worldBadgeChannel?.Raise(new WorldBadgeSnapshot { visible = false });
+                if (_lastPromptVisible)
+                {
+                    _lastPromptVisible = false;
+                    _lastPromptTarget = null;
+                    _promptChannel?.Raise(new InteractionPromptData { visible = false });
+                }
+                if (_lastBadgeVisible)
+                {
+                    _lastBadgeVisible = false;
+                    _worldBadgeChannel?.Raise(new WorldBadgeSnapshot { visible = false });
+                }
                 return;
             }
 
@@ -75,10 +92,12 @@ namespace EmberIsle.Gameplay
                 _badgeTimer = 0f;
                 if (badgeSource != null && badgeSource.TryGetWorldBadge(out WorldBadgeSnapshot badge))
                 {
+                    _lastBadgeVisible = badge.visible;
                     _worldBadgeChannel?.Raise(badge);
                 }
-                else
+                else if (_lastBadgeVisible)
                 {
+                    _lastBadgeVisible = false;
                     _worldBadgeChannel?.Raise(new WorldBadgeSnapshot { visible = false });
                 }
             }
@@ -86,23 +105,39 @@ namespace EmberIsle.Gameplay
             if (target != null && target.CanInteract(_collector))
             {
                 SetHighlight(targetRenderer);
-                _promptChannel?.Raise(new InteractionPromptData
+                ItemDataSO held = _collector.ActiveHeldItem;
+                _promptTimer += Time.deltaTime;
+                if (!_lastPromptVisible || target != _lastPromptTarget || held != _lastPromptHeldItem || _promptTimer >= 0.12f)
                 {
-                    visible = true,
-                    actionKey = "E",
-                    label = target.GetPromptLabel(_collector),
-                    subLabel = target.GetPromptSubLabel(_collector)
-                });
+                    _promptTimer = 0f;
+                    _lastPromptVisible = true;
+                    _lastPromptTarget = target;
+                    _lastPromptHeldItem = held;
+                    _promptChannel?.Raise(new InteractionPromptData
+                    {
+                        visible = true,
+                        actionKey = "E",
+                        label = target.GetPromptLabel(_collector),
+                        subLabel = target.GetPromptSubLabel(_collector)
+                    });
+                }
 
                 if (_input != null && _input.InteractPressed)
                 {
                     target.Interact(_collector);
+                    _promptTimer = 1f;
                 }
             }
             else
             {
                 ClearHighlight();
-                _promptChannel?.Raise(new InteractionPromptData { visible = false });
+                if (_lastPromptVisible)
+                {
+                    _lastPromptVisible = false;
+                    _lastPromptTarget = null;
+                    _lastPromptHeldItem = null;
+                    _promptChannel?.Raise(new InteractionPromptData { visible = false });
+                }
             }
         }
 
