@@ -6,14 +6,17 @@ namespace EmberIsle.Gameplay
     public sealed class ViewmodelRigController : MonoBehaviour
     {
         [SerializeField] private Transform _handSocket;
+        [SerializeField] private Transform _leftHandSocket;
         [SerializeField] private Transform _armsRoot;
         [SerializeField] private Light _torchLight;
+        [SerializeField] private TorchLightFlicker _torchFlicker;
         [SerializeField] private GameFeelConfigSO _feelConfig;
         [SerializeField] private Animator _armsAnimator;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int GripPoseHash = Animator.StringToHash("GripPose");
 
+        private MaterialPropertyBlock _mpb;
         private GameObject _currentVisual;
         private ItemDataSO _currentItem;
         private int _currentGripPose;
@@ -27,11 +30,13 @@ namespace EmberIsle.Gameplay
         private float _equipRaiseTimer;
         private float _swayTime;
 
-        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null)
+        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null, Transform leftHandSocket = null, TorchLightFlicker torchFlicker = null)
         {
             _handSocket = handSocket;
+            _leftHandSocket = leftHandSocket;
             _armsRoot = armsRoot;
             _torchLight = torchLight;
+            _torchFlicker = torchFlicker;
             _feelConfig = feelConfig;
             _armsAnimator = armsAnimator;
             if (_armsAnimator != null) _armsAnimator.keepAnimatorStateOnDisable = true;
@@ -64,7 +69,8 @@ namespace EmberIsle.Gameplay
 
         public void SetEquippedItem(ItemDataSO item, float durabilityRatio = 1f)
         {
-            _currentGripPose = item == null ? 0 : (item.isRangedWeapon ? 2 : 1);
+            ItemGripPose grip = ItemGripResolver.Resolve(item);
+            _currentGripPose = (int)grip;
             ApplyGripPoseToAnimator();
 
             if (_currentItem == item)
@@ -80,14 +86,19 @@ namespace EmberIsle.Gameplay
                 _currentVisual = null;
             }
 
-            if (item != null && item.viewmodelPrefab != null && _handSocket != null)
+            Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _leftHandSocket != null)
+                ? _leftHandSocket
+                : _handSocket;
+
+            if (item != null && item.viewmodelPrefab != null && activeSocket != null)
             {
-                _currentVisual = Instantiate(item.viewmodelPrefab, _handSocket, false);
+                _currentVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
                 _currentVisual.transform.localPosition = Vector3.zero;
                 _currentVisual.transform.localRotation = Quaternion.identity;
                 if (item.useVisualTint)
                 {
-                    ApplyTint(_currentVisual, item.visualTint);
+                    if (_mpb == null) _mpb = new MaterialPropertyBlock();
+                    ApplyTint(_currentVisual, item.visualTint, _mpb);
                 }
             }
 
@@ -175,14 +186,14 @@ namespace EmberIsle.Gameplay
                 _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);
             }
 
-            if (_torchLight != null && _torchLight.enabled)
+            if (_torchFlicker == null && _torchLight != null && _torchLight.enabled)
             {
                 float t = Time.time;
                 float n1 = Mathf.PerlinNoise(t * 9.2f, 0.3f);
                 float n2 = Mathf.PerlinNoise(t * 17.5f, 2.8f);
                 float flicker = n1 * 0.68f + n2 * 0.32f;
-                _torchLight.intensity = 3.1f + flicker * 1.45f;
-                _torchLight.color = Color.Lerp(new Color(1.0f, 0.46f, 0.14f), new Color(1.0f, 0.68f, 0.28f), flicker);
+                _torchLight.intensity = 11.0f + flicker * 3.5f;
+                _torchLight.color = Color.Lerp(new Color(1.0f, 0.44f, 0.12f), new Color(1.0f, 0.72f, 0.30f), flicker);
                 _torchLight.transform.localPosition = _baseTorchLightLocalPos + new Vector3((n1 - 0.5f) * 0.04f, (n2 - 0.5f) * 0.03f, 0f);
             }
         }
@@ -198,7 +209,8 @@ namespace EmberIsle.Gameplay
         private void UpdateTorchLight(ItemDataSO item)
         {
             bool active = item != null && item.repelsShadowStalkers;
-            if (_torchLight != null) _torchLight.enabled = active;
+            if (_torchFlicker != null) _torchFlicker.SetActive(active);
+            else if (_torchLight != null) _torchLight.enabled = active;
             if (_currentVisual != null)
             {
                 foreach (ParticleSystem ps in _currentVisual.GetComponentsInChildren<ParticleSystem>(true))
@@ -209,9 +221,8 @@ namespace EmberIsle.Gameplay
             }
         }
 
-        private static void ApplyTint(GameObject root, Color tint)
+        private static void ApplyTint(GameObject root, Color tint, MaterialPropertyBlock mpb)
         {
-            var mpb = new MaterialPropertyBlock();
             Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < rends.Length; i++)
             {

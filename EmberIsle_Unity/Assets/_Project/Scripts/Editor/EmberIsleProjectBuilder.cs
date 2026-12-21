@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_RealisticCharAndTools_v15";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_SpineLocomotionFlow_v20";
 
         static EmberIsleProjectBuilder()
         {
@@ -105,7 +105,7 @@ namespace EmberIsle.Editor
             SurvivalModeConfigSO[] modes = BuildModes();
 
             // 3. All 133 Bespoke Realistic 3D Items & Baked 3D PBR Sprite Icons
-            Dictionary<string, ItemDataSO> items = BuildAll33Items(pbrMats, fxFlameMat, fxSparkMat);
+            Dictionary<string, ItemDataSO> items = BuildAll33Items(pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat);
             AssetDatabase.SaveAssets();
             ItemIconBaker.BakeIcons(items.Values);
 
@@ -121,40 +121,26 @@ namespace EmberIsle.Editor
             GameObject stalkerPrefab = BuildArticulatedStalkerPrefab(items["AncientShard"], pbrMats);
             ProjectileArrow arrowPrefab = BuildArrowProjectilePrefab(items["WoodArrow"], pbrMats);
             GameObject deathPouchPrefab = BuildDeathPouchPrefab(pbrMats);
-            Mesh fpArmsMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildFirstPersonArmsMesh(out PbrMatId[] fpArmSlots), Root + "/Art/Meshes/Mesh_FirstPerson_Arms.asset");
-            Material[] fpArmMats = ResolveMaterialArray(fpArmSlots, pbrMats);
+            DeleteLegacyAssetIfExists(Root + "/Art/Meshes/Mesh_FirstPerson_Arms.asset");
+            for (int b = 0; b < 4; b++) DeleteLegacyAssetIfExists($"{Root}/Art/Meshes/Mesh_Character_Body_{b}.asset");
+            for (int h = 0; h < 8; h++) DeleteLegacyAssetIfExists($"{Root}/Art/Meshes/Mesh_Character_Hair_{h}.asset");
+            for (int f = 1; f <= 3; f++) DeleteLegacyAssetIfExists($"{Root}/Art/Meshes/Mesh_Character_FacialHair_{f}.asset");
+            for (int a = 1; a <= 3; a++) DeleteLegacyAssetIfExists($"{Root}/Art/Meshes/Mesh_Character_Accessory_{a}.asset");
+            if (masterCharFbx == null || fpArmsFbx == null)
+            {
+                Debug.LogError("[EmberIsleProjectBuilder] Missing Blender character FBX assets (CHAR_Survivor_Master / CHAR_Survivor_FPArms).");
+            }
 
+            Mesh fpArmsMesh = null;
+            Material[] fpArmMats = null;
             var bodyMeshes = new Mesh[4];
             var bodyMatsPerPreset = new Material[4][];
-            for (int b = 0; b < 4; b++)
-            {
-                bodyMeshes[b] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildCharacterBodyMesh(b, out PbrMatId[] bSlots), $"{Root}/Art/Meshes/Mesh_Character_Body_{b}.asset");
-                bodyMatsPerPreset[b] = ResolveMaterialArray(bSlots, pbrMats);
-            }
-
             var hairMeshes = new Mesh[8];
             var hairMatsPerStyle = new Material[8][];
-            for (int h = 0; h < 8; h++)
-            {
-                hairMeshes[h] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildHairMesh(h, out PbrMatId[] hSlots), $"{Root}/Art/Meshes/Mesh_Character_Hair_{h}.asset");
-                hairMatsPerStyle[h] = ResolveMaterialArray(hSlots, pbrMats);
-            }
-
             var facialHairMeshes = new Mesh[3];
             var facialHairMatsPerStyle = new Material[3][];
-            for (int f = 0; f < 3; f++)
-            {
-                facialHairMeshes[f] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildFacialHairMesh(f + 1, out PbrMatId[] fhSlots), $"{Root}/Art/Meshes/Mesh_Character_FacialHair_{f + 1}.asset");
-                facialHairMatsPerStyle[f] = ResolveMaterialArray(fhSlots, pbrMats);
-            }
-
             var accessoryMeshes = new Mesh[3];
             var accessoryMatsPerStyle = new Material[3][];
-            for (int a = 0; a < 3; a++)
-            {
-                accessoryMeshes[a] = SaveMeshAsset(ProceduralCharacterMeshBuilder.BuildAccessoryMesh(a + 1, out PbrMatId[] accSlots), $"{Root}/Art/Meshes/Mesh_Character_Accessory_{a + 1}.asset");
-                accessoryMatsPerStyle[a] = ResolveMaterialArray(accSlots, pbrMats);
-            }
 
             // 7. URP ACES Post-Processing Volume Profile & Preview RenderTextures
             VolumeProfile volumeProfile = BuildPostProcessProfile();
@@ -357,9 +343,9 @@ namespace EmberIsle.Editor
             MakePbr(PbrMatId.MeatBurnt, "Meat_Burnt", Color.white, 1.25f, 0.25f);
             MakePbr(PbrMatId.SkinBoar, "Skin_Boar", Color.white, 1.28f, 0.32f);
             MakePbr(PbrMatId.SkinStalker, "Skin_Stalker", Color.white, 1.3f, 0.85f);
-            Material skinHumanMat = MakePbr(PbrMatId.SkinHuman, "Skin_Human", new Color(0.87f, 0.68f, 0.54f, 1f), 0.10f, 0.90f);
+            Material skinHumanMat = MakePbr(PbrMatId.SkinHuman, "Skin_Human", new Color(0.87f, 0.68f, 0.54f, 1f), 0.06f, 0.82f);
             skinHumanMat.mainTextureScale = new Vector2(3f, 3f);
-            skinHumanMat.SetFloat("_OcclusionStrength", 0.35f);
+            skinHumanMat.SetFloat("_OcclusionStrength", 0.25f);
             MakePbr(PbrMatId.CrystalConduit, "Crystal_Conduit", Color.white, 1.1f, 0.95f, new Color(0.15f, 0.95f, 0.88f) * 1.45f);
             MakePbr(PbrMatId.BerryOrganic, "Berry_Organic", Color.white, 0.9f, 0.65f);
             MakePbr(PbrMatId.TerrainGrass, "Terrain_Grass", Color.white, 1.15f, 0.28f);
@@ -412,7 +398,7 @@ namespace EmberIsle.Editor
             }
             OverrideNeutralAlbedo(PbrMatId.WoodNeutral, "Iron_Forged");
             OverrideNeutralAlbedo(PbrMatId.StoneNeutral, "Iron_Forged");
-            MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.45f, 0.10f), 1.0f, 0.35f, new Color(1.0f, 0.42f, 0.08f) * 2.8f);
+            MakePbr(PbrMatId.EmberGlow, "Stone_Flint", new Color(1.0f, 0.48f, 0.12f), 1.0f, 0.35f, new Color(1.0f, 0.48f, 0.10f) * 5.8f);
             MakePbr(PbrMatId.PaperParchment, "Leather_Fabric", new Color(0.92f, 0.84f, 0.68f, 1f), 0.45f, 0.85f);
             MakePbr(PbrMatId.StalkerEyeGlow, "Crystal_Conduit", new Color(1.0f, 0.16f, 0.18f), 0.3f, 0.9f, new Color(1.0f, 0.14f, 0.16f) * 3.2f);
 
@@ -632,7 +618,7 @@ namespace EmberIsle.Editor
             return AssetDatabase.LoadAssetAtPath<Cubemap>(cubemapPath);
         }
 
-        private static Dictionary<string, ItemDataSO> BuildAll33Items(Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSparkMat)
+        private static Dictionary<string, ItemDataSO> BuildAll33Items(Dictionary<PbrMatId, Material> pbrMats, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat)
         {
             var dict = new Dictionary<string, ItemDataSO>(140);
             int fbxPropCount = 0;
@@ -685,8 +671,8 @@ namespace EmberIsle.Editor
                 }
 
                 so.itemMesh = mesh;
-                so.worldPrefab = SaveWorldItemPrefab(id, so, mesh, mats);
-                so.viewmodelPrefab = SaveViewmodelPrefab(id, mesh, mats, fxFlameMat, fxSparkMat);
+                so.worldPrefab = SaveWorldItemPrefab(id, so, mesh, mats, fxFlameMat, fxSmokeMat, fxSparkMat);
+                so.viewmodelPrefab = SaveViewmodelPrefab(id, mesh, mats, fxFlameMat, fxSmokeMat, fxSparkMat);
                 EditorUtility.SetDirty(so);
                 dict[id] = so;
                 return so;
@@ -1108,7 +1094,7 @@ namespace EmberIsle.Editor
             return saved.GetComponent<ProjectileArrow>();
         }
 
-        private static GameObject SaveWorldItemPrefab(string id, ItemDataSO item, Mesh mesh, Material[] mats)
+        private static GameObject SaveWorldItemPrefab(string id, ItemDataSO item, Mesh mesh, Material[] mats, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat)
         {
             string path = $"{Root}/Prefabs/Items_World/World_{id}.prefab";
             var root = new GameObject($"World_{id}");
@@ -1140,38 +1126,96 @@ namespace EmberIsle.Editor
             WorldItemPickup pick = root.AddComponent<WorldItemPickup>();
             pick.Initialize(item, 1);
 
-            GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
-            Object.DestroyImmediate(root);
-            return saved;
-        }
-
-        private static GameObject SaveViewmodelPrefab(string id, Mesh mesh, Material[] mats, Material fxFlameMat, Material fxSparkMat)
-        {
-            string path = $"{Root}/Prefabs/Items_Viewmodel/Viewmodel_{id}.prefab";
-            var root = new GameObject($"Viewmodel_{id}");
-            root.AddComponent<MeshFilter>().sharedMesh = mesh;
-            root.AddComponent<MeshRenderer>().sharedMaterials = mats;
-
             if (id == "Torch")
             {
-                var flameGo = new GameObject("TorchFlameVfx");
-                flameGo.transform.SetParent(root.transform, false);
-                flameGo.transform.localPosition = new Vector3(0f, 0.30f, 0f);
-                ParticleSystem ps = ConfigureFireParticleSystem(flameGo, fxFlameMat, 22f, 0.42f, 0.72f, 0.16f, 0.04f, new Color(1f, 0.62f, 0.18f, 0.92f), new Color(1f, 0.28f, 0.05f, 0f));
-                var psMain = ps.main;
-                psMain.simulationSpace = ParticleSystemSimulationSpace.Local;
-
-                var sparkGo = new GameObject("TorchSparksVfx");
-                sparkGo.transform.SetParent(root.transform, false);
-                sparkGo.transform.localPosition = new Vector3(0f, 0.31f, 0f);
-                ParticleSystem sps = ConfigureFireParticleSystem(sparkGo, fxSparkMat, 8f, 0.55f, 1.0f, 0.03f, 0.06f, new Color(1f, 0.85f, 0.35f, 1f), new Color(1f, 0.35f, 0.05f, 0f));
-                var spsMain = sps.main;
-                spsMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+                AttachTorchFireVfx(root.transform, new Vector3(0f, 0.37f, 0f), fxFlameMat, fxSmokeMat, fxSparkMat, worldSpaceSparks: true);
+                var wLightGo = new GameObject("WorldTorchLight");
+                wLightGo.transform.SetParent(root.transform, false);
+                wLightGo.transform.localPosition = new Vector3(0f, 0.46f, 0f);
+                Light wl = wLightGo.AddComponent<Light>();
+                wl.type = LightType.Point;
+                wl.color = new Color(1.0f, 0.56f, 0.18f);
+                wl.intensity = 6.5f;
+                wl.range = 11.0f;
+                wl.shadows = LightShadows.None;
+                wl.enabled = true;
+                GameFeelConfigSO feel = AssetDatabase.LoadAssetAtPath<GameFeelConfigSO>($"{Root}/Config/GameFeelConfig.asset");
+                root.AddComponent<TorchLightFlicker>().ConfigureWorld(wl, feel);
             }
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             return saved;
+        }
+
+        private static GameObject SaveViewmodelPrefab(string id, Mesh mesh, Material[] mats, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat)
+        {
+            string path = $"{Root}/Prefabs/Items_Viewmodel/Viewmodel_{id}.prefab";
+            var root = new GameObject($"Viewmodel_{id}");
+            root.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer mr = root.AddComponent<MeshRenderer>();
+            mr.sharedMaterials = mats;
+
+            if (id == "Torch")
+            {
+                // Avoid ugly close-range self-shadow triangles from HeldTorchLight across the viewmodel stick/head
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                AttachTorchFireVfx(root.transform, new Vector3(0f, 0.37f, 0f), fxFlameMat, fxSmokeMat, fxSparkMat, worldSpaceSparks: false);
+            }
+
+            GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            return saved;
+        }
+
+        private static void AttachTorchFireVfx(Transform parent, Vector3 tipPos, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat, bool worldSpaceSparks)
+        {
+            // Rotate particle Cone emitters -90° around X so flames, sparks & smoke rise strictly along +Y (NOT forward +Z)
+            Quaternion emitUp = Quaternion.Euler(-90f, 0f, 0f);
+
+            // 1. Hot incandescent white-gold inner core
+            var coreGo = new GameObject("TorchCoreVfx");
+            coreGo.transform.SetParent(parent, false);
+            coreGo.transform.localPosition = tipPos;
+            coreGo.transform.localRotation = emitUp;
+            ParticleSystem cps = ConfigureFireParticleSystem(coreGo, fxFlameMat, 22f, 0.26f, 0.62f, 0.16f, 0.028f, new Color(2.4f, 1.95f, 1.05f, 0.98f), new Color(1.3f, 0.52f, 0.10f, 0f));
+            var cMain = cps.main;
+            cMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+
+            // 2. Vibrant orange-amber outer flame
+            var flameGo = new GameObject("TorchFlameVfx");
+            flameGo.transform.SetParent(parent, false);
+            flameGo.transform.localPosition = tipPos + new Vector3(0f, 0.015f, 0f);
+            flameGo.transform.localRotation = emitUp;
+            ParticleSystem ps = ConfigureFireParticleSystem(flameGo, fxFlameMat, 32f, 0.48f, 0.95f, 0.28f, 0.048f, new Color(1.7f, 0.66f, 0.14f, 0.94f), new Color(0.95f, 0.22f, 0.04f, 0f));
+            var psMain = ps.main;
+            psMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+            var pNoise = ps.noise;
+            pNoise.enabled = true;
+            pNoise.strength = 0.22f;
+            pNoise.frequency = 2.4f;
+
+            // 3. Rising incandescent ember sparks
+            var sparkGo = new GameObject("TorchSparksVfx");
+            sparkGo.transform.SetParent(parent, false);
+            sparkGo.transform.localPosition = tipPos + new Vector3(0f, 0.04f, 0f);
+            sparkGo.transform.localRotation = emitUp;
+            ParticleSystem sps = ConfigureFireParticleSystem(sparkGo, fxSparkMat, 16f, 0.90f, 1.35f, 0.036f, 0.06f, new Color(2.6f, 1.55f, 0.40f, 1f), new Color(1.0f, 0.30f, 0.05f, 0f));
+            var spsMain = sps.main;
+            spsMain.simulationSpace = worldSpaceSparks ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
+            var spNoise = sps.noise;
+            spNoise.enabled = true;
+            spNoise.strength = 0.45f;
+            spNoise.frequency = 2.0f;
+
+            // 4. Thin warm rising alpha-blended smoke wisp
+            var smokeGo = new GameObject("TorchSmokeVfx");
+            smokeGo.transform.SetParent(parent, false);
+            smokeGo.transform.localPosition = tipPos + new Vector3(0f, 0.18f, 0f);
+            smokeGo.transform.localRotation = emitUp;
+            ParticleSystem mps = ConfigureFireParticleSystem(smokeGo, fxSmokeMat != null ? fxSmokeMat : fxFlameMat, 6.5f, 1.25f, 0.95f, 0.24f, 0.065f, new Color(0.26f, 0.24f, 0.22f, 0.24f), new Color(0.14f, 0.13f, 0.12f, 0f));
+            var mMain = mps.main;
+            mMain.simulationSpace = ParticleSystemSimulationSpace.World;
         }
 
         private static GameObject BuildDeathPouchPrefab(Dictionary<PbrMatId, Material> pbrMats)
@@ -1424,9 +1468,9 @@ namespace EmberIsle.Editor
             tone.mode.Override(TonemappingMode.ACES);
 
             if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.08f);
-            bloom.intensity.Override(0.24f);
-            bloom.scatter.Override(0.76f);
+            bloom.threshold.Override(1.05f);
+            bloom.intensity.Override(0.34f);
+            bloom.scatter.Override(0.78f);
             bloom.highQualityFiltering.Override(true);
 
             if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
@@ -1548,10 +1592,35 @@ namespace EmberIsle.Editor
             float spawnY = SampleTerrainSurfaceY(terrainCol, 0f, -95f) + 0.08f;
             var playerGo = new GameObject("Player_FPS");
             playerGo.transform.position = new Vector3(0f, spawnY, -95f);
-            CharacterController cc = playerGo.AddComponent<CharacterController>();
-            cc.height = 1.85f;
-            cc.radius = 0.38f;
-            cc.center = new Vector3(0f, 0.92f, 0f);
+
+            const string playerPhysMatPath = Root + "/Config/PhysMat_PlayerCapsule.physicMaterial";
+            PhysicsMaterial playerPhysMat = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(playerPhysMatPath);
+            if (playerPhysMat == null)
+            {
+                playerPhysMat = new PhysicsMaterial("PhysMat_PlayerCapsule");
+                AssetDatabase.CreateAsset(playerPhysMat, playerPhysMatPath);
+            }
+            playerPhysMat.staticFriction = 0f;
+            playerPhysMat.dynamicFriction = 0f;
+            playerPhysMat.bounciness = 0f;
+            playerPhysMat.frictionCombine = PhysicsMaterialCombine.Minimum;
+            playerPhysMat.bounceCombine = PhysicsMaterialCombine.Minimum;
+            EditorUtility.SetDirty(playerPhysMat);
+
+            CapsuleCollider playerCol = playerGo.AddComponent<CapsuleCollider>();
+            playerCol.height = 1.85f;
+            playerCol.radius = 0.38f;
+            playerCol.center = new Vector3(0f, 0.925f, 0f);
+            playerCol.sharedMaterial = playerPhysMat;
+
+            Rigidbody playerRb = playerGo.AddComponent<Rigidbody>();
+            playerRb.mass = 75f;
+            playerRb.linearDamping = 0f;
+            playerRb.angularDamping = 0.05f;
+            playerRb.useGravity = false;
+            playerRb.interpolation = RigidbodyInterpolation.Interpolate;
+            playerRb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            playerRb.constraints = RigidbodyConstraints.FreezeRotation;
 
             var camPivot = new GameObject("CameraPivot");
             camPivot.transform.SetParent(playerGo.transform, false);
@@ -1580,6 +1649,7 @@ namespace EmberIsle.Editor
             Transform armsMeshTransform;
             Renderer armsRend;
             GameObject handSocket;
+            GameObject leftHandSocket = null;
             Animator fpAnimator = null;
 
             if (fpArmsFbx != null)
@@ -1610,7 +1680,13 @@ namespace EmberIsle.Editor
                 handSocket = new GameObject("ViewmodelItemAnchor");
                 handSocket.transform.SetParent(fpSocketBone != null ? fpSocketBone : armsPivot.transform, false);
                 handSocket.transform.localPosition = Vector3.zero;
-                handSocket.transform.localRotation = Quaternion.Euler(14f, -10f, 6f);
+                handSocket.transform.localRotation = Quaternion.Euler(6f, -18f, 4f);
+
+                Transform fpLeftSocketBone = EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ViewmodelLeftHandSocket");
+                leftHandSocket = new GameObject("ViewmodelLeftItemAnchor");
+                leftHandSocket.transform.SetParent(fpLeftSocketBone != null ? fpLeftSocketBone : armsPivot.transform, false);
+                leftHandSocket.transform.localPosition = Vector3.zero;
+                leftHandSocket.transform.localRotation = Quaternion.Euler(2f, 8f, 0f);
             }
             else
             {
@@ -1629,15 +1705,23 @@ namespace EmberIsle.Editor
                 handSocket.transform.SetParent(armsPivot.transform, false);
             }
 
+            // Single HeldTorchLight parented under playerGo (NOT _firstPersonArmsRoot) so it stays ON in BOTH 1P & F5 3P!
             var torchLightGo = new GameObject("HeldTorchLight");
-            torchLightGo.transform.SetParent(handSocket.transform, false);
-            torchLightGo.transform.localPosition = fpArmsFbx != null ? new Vector3(0f, 0.44f, 0.08f) : new Vector3(0f, 0.28f, 0.1f);
+            torchLightGo.transform.SetParent(playerGo.transform, false);
+            torchLightGo.transform.localPosition = new Vector3(0.28f, 1.48f, 0.38f);
             Light torchLight = torchLightGo.AddComponent<Light>();
             torchLight.type = LightType.Point;
             torchLight.color = new Color(1.0f, 0.56f, 0.18f);
-            torchLight.range = 15f;
-            torchLight.shadows = LightShadows.None;
+            torchLight.intensity = 12.5f;
+            torchLight.range = 22.0f;
+            torchLight.shadows = LightShadows.Soft;
+            torchLight.shadowStrength = 0.85f;
+            torchLight.shadowBias = 0.04f;
+            torchLight.shadowNormalBias = 0.42f;
+            torchLight.shadowNearPlane = 0.25f;
+            torchLight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Medium;
             torchLight.enabled = false;
+            TorchLightFlicker torchFlicker = torchLightGo.AddComponent<TorchLightFlicker>();
 
             // Third-person Avatar rig (ShadowsOnly in 1P, Visible in F5 3P Back/Front; no colliders)
             GameObject tpAvatarGo;
@@ -1648,6 +1732,9 @@ namespace EmberIsle.Editor
             GameObject[] tpOutfitDetails = null;
             Animator tpAnimator = null;
             GameObject tpHandSocket;
+            GameObject tpLeftHandSocket = null;
+            HairSpringBone tpHairSpring = null;
+            HumanoidFootIkDriver tpFootIk = null;
 
             if (masterCharFbx != null)
             {
@@ -1675,6 +1762,16 @@ namespace EmberIsle.Editor
                 tpHandSocket.transform.SetParent(tpSocketBone != null ? tpSocketBone : tpAvatarGo.transform, false);
                 tpHandSocket.transform.localPosition = Vector3.zero;
                 tpHandSocket.transform.localRotation = Quaternion.identity;
+
+                Transform tpLeftSocketBone = EmberIsleAssetImporter.FindDeepChild(tpAvatarGo.transform, "LeftHand_GripSocket");
+                tpLeftHandSocket = new GameObject("ThirdPersonLeftHandSocket");
+                tpLeftHandSocket.transform.SetParent(tpLeftSocketBone != null ? tpLeftSocketBone : tpAvatarGo.transform, false);
+                tpLeftHandSocket.transform.localPosition = Vector3.zero;
+                tpLeftHandSocket.transform.localRotation = Quaternion.identity;
+
+                tpHairSpring = EmberIsleAssetImporter.WireHairSpringBone(tpAvatarGo.transform, feelConfig, playerGo.transform, isStudio: false);
+                tpFootIk = tpAvatarGo.AddComponent<HumanoidFootIkDriver>();
+                tpFootIk.Configure(feelConfig, Physics.DefaultRaycastLayers);
 
                 PrefabUtility.SaveAsPrefabAsset(tpAvatarGo, Root + "/Prefabs/Character/Prefab_Survivor_3P.prefab");
             }
@@ -1714,17 +1811,19 @@ namespace EmberIsle.Editor
                 tpHandSocket.transform.localRotation = Quaternion.Euler(14f, 0f, -6f);
             }
 
+            torchFlicker.ConfigureHeld(torchLight, handSocket.transform, tpHandSocket.transform, feelConfig, fpArmsFbx != null ? new Vector3(0f, 0.52f, 0.12f) : new Vector3(0f, 0.34f, 0.10f));
             playerGo.AddComponent<PlayerInputReader>();
             playerGo.AddComponent<FirstPersonController>().Configure(camPivot.transform, feelConfig, impulse);
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
-            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator);
+            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator, leftHandSocket != null ? leftHandSocket.transform : null, torchFlicker);
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
             playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
             playerGo.AddComponent<CoastalFishingController>().Configure(camPivot.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv);
             playerGo.AddComponent<CharacterAppearanceSync>().Configure(
                 charProfile, charProfileEv, armsPivot, armsMeshTransform, armsRend,
-                tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform, tpOutfitDetails, tpAnimator);
+                tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform, tpOutfitDetails, tpAnimator,
+                tpLeftHandSocket != null ? tpLeftHandSocket.transform : null, tpHairSpring, tpFootIk, feelConfig, torchFlicker);
 
             // Ambient drifting sunlit dust motes / forest pollen attached subtly near player
             var atmoGo = new GameObject("IslandAtmosphereParticles");
@@ -2000,7 +2099,7 @@ namespace EmberIsle.Editor
                 charProfile, charProfileEv, confirmCharEv, creatorStateEv,
                 charPreviewRt,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
-                uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap);
+                uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap, feelConfig);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -2285,16 +2384,18 @@ namespace EmberIsle.Editor
             var cfg = CreateOrLoadAsset<GameFeelConfigSO>(Root + "/Config/GameFeelConfig.asset");
             if (cfg.baseFov < 40f) cfg.baseFov = 72f;
             if (cfg.sprintFovBoost <= 0.1f) cfg.sprintFovBoost = 6.0f;
-            if (cfg.directionSmoothTime <= 0.005f) cfg.directionSmoothTime = 0.08f;
-            if (cfg.decelDuration <= 0.01f) cfg.decelDuration = 0.11f;
-            if (cfg.thirdPersonDistance < 1f) cfg.thirdPersonDistance = 3.4f;
-            if (cfg.thirdPersonHeightOffset <= 0.01f) cfg.thirdPersonHeightOffset = 0.28f;
-            if (cfg.chopImpulseStrength <= 0.01f) cfg.chopImpulseStrength = 0.18f;
-            if (cfg.landImpulseStrength <= 0.01f) cfg.landImpulseStrength = 0.14f;
-            if (cfg.accelerationCurve == null || cfg.accelerationCurve.length < 2)
-                cfg.accelerationCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
-            if (cfg.decelerationCurve == null || cfg.decelerationCurve.length < 2)
-                cfg.decelerationCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            cfg.coyoteTime = 0.12f;
+            cfg.jumpBufferTime = 0.12f;
+            cfg.accelDuration = 0.12f;
+            cfg.decelDuration = 0.10f;
+            cfg.directionSmoothTime = 0.07f;
+            cfg.groundedGraceTime = 0.08f;
+            cfg.accelerationCurve = new AnimationCurve(
+                new Keyframe(0f, 0f, 0f, 2.2f),
+                new Keyframe(1f, 1f, 0.15f, 0f));
+            cfg.decelerationCurve = new AnimationCurve(
+                new Keyframe(0f, 0f, 0f, 1.8f),
+                new Keyframe(1f, 1f, 0.2f, 0f));
             if (cfg.equipRaiseCurve == null || cfg.equipRaiseCurve.length < 2)
                 cfg.equipRaiseCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0f);
             if (cfg.swingWindupCurve == null || cfg.swingWindupCurve.length < 2)
@@ -2310,8 +2411,43 @@ namespace EmberIsle.Editor
                     new Keyframe(0.32f, -0.09f),
                     new Keyframe(1f, 0f));
             }
+            cfg.hairNatural = new HairSpringParams { stiffness = 0.19f, damping = 0.24f, gravity = 6.2f, windScale = 1.0f, maxAngleDeg = 38f };
+            cfg.hairFlowing = new HairSpringParams { stiffness = 0.11f, damping = 0.15f, gravity = 5.4f, windScale = 1.40f, maxAngleDeg = 50f };
+            cfg.hairCompact = new HairSpringParams { stiffness = 0.38f, damping = 0.38f, gravity = 4.8f, windScale = 0.38f, maxAngleDeg = 14f };
+            if (cfg.footIkRayHeight <= 0.01f) cfg.footIkRayHeight = 0.45f;
+            if (cfg.footIkRayDepth <= 0.01f) cfg.footIkRayDepth = 0.65f;
+            if (cfg.footIkSoleOffset <= 0.001f) cfg.footIkSoleOffset = 0.04f;
+            cfg.footIkMaxPelvisDrop = 0.26f;
+            cfg.footIkMaxAnkleAngleDeg = 35f;
+            cfg.footIkSprintWeight = 0.18f;
+            if (cfg.footIkBlendSpeed <= 0.1f) cfg.footIkBlendSpeed = 12f;
+            cfg.footIkUngroundedGraceTime = 0.07f;
+            cfg.footIkGroundRampRate = 4.5f;
+            cfg.crouchSpeedMultiplier = 0.55f;
+            cfg.maxTorsoPitchLeanDeg = 4.5f;
+            cfg.maxTorsoRollLeanDeg = 6.5f;
+            cfg.maxTurnBankDeg = 5.5f;
+            cfg.torsoLeanSmoothTime = 0.11f;
+            if (cfg.torsoLeanCurve == null || cfg.torsoLeanCurve.length < 2)
+            {
+                cfg.torsoLeanCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
+            }
+            cfg.torchLightIntensityMin = 10.6f;
+            cfg.torchLightIntensityMax = 13.6f;
+            cfg.torchLightRange = 22.0f;
+            cfg.torchWorldLightIntensity = 6.5f;
+            cfg.torchWorldLightRange = 11.0f;
+            cfg.torchFlickerSpeed = 10.5f;
             EditorUtility.SetDirty(cfg);
             return cfg;
+        }
+
+        private static void DeleteLegacyAssetIfExists(string assetPath)
+        {
+            if (AssetDatabase.LoadAssetAtPath<Object>(assetPath) != null)
+            {
+                AssetDatabase.DeleteAsset(assetPath);
+            }
         }
 
         private static UiSpriteSet BuildUiSprites()

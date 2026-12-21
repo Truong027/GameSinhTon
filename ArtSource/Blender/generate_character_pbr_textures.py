@@ -106,19 +106,19 @@ def gen_skin_human() -> None:
     pores = fbm_tileable(SIZE, [(128, 0.45), (256, 0.55)], seed=107)
     micro_crease = fbm_tileable(SIZE, [(96, 0.6), (192, 0.4)], seed=113)
     # Neutral warm-ivory canvas so MPB skinTones[0..7] multiply cleanly without dark blotches
-    warm_shift = (macro - 0.5) * 0.025
-    pore_dip = np.clip((0.40 - pores) * 0.06, 0.0, 0.02)
-    r = 0.96 + warm_shift - pore_dip * 0.4
-    g = 0.92 + warm_shift * 0.6 - pore_dip * 0.5
-    b = 0.90 + (0.5 - macro) * 0.015 - pore_dip * 0.6
+    warm_shift = (macro - 0.5) * 0.020
+    pore_dip = np.clip((0.40 - pores) * 0.025, 0.0, 0.008)
+    r = 0.96 + warm_shift - pore_dip * 0.35
+    g = 0.92 + warm_shift * 0.6 - pore_dip * 0.45
+    b = 0.90 + (0.5 - macro) * 0.012 - pore_dip * 0.5
     albedo = np.stack([r, g, b], axis=-1)
 
-    height = np.clip(0.52 + (macro - 0.5) * 0.05 - pore_dip * 0.55 + (micro_crease - 0.5) * 0.03, 0.0, 1.0)
+    height = np.clip(0.52 + (macro - 0.5) * 0.025 - pore_dip * 0.25 + (micro_crease - 0.5) * 0.015, 0.0, 1.0)
     metallic = np.zeros((SIZE, SIZE), dtype=np.float32)
-    ao = np.clip(0.985 - pore_dip * 0.35 - (0.5 - macro) * 0.02, 0.95, 1.0)
-    # Realistic matte skin (0.20..0.32) with soft micro-variation
-    smooth = np.clip(0.24 + (macro - 0.5) * 0.06 + (pores - 0.5) * 0.04, 0.18, 0.32)
-    save_triplet("Skin_Human", albedo, height, 1.1, metallic, ao, smooth)
+    ao = np.clip(0.992 - pore_dip * 0.18 - (0.5 - macro) * 0.012, 0.97, 1.0)
+    # Realistic matte skin (0.18..0.30) with soft micro-variation
+    smooth = np.clip(0.23 + (macro - 0.5) * 0.05 + (pores - 0.5) * 0.03, 0.18, 0.30)
+    save_triplet("Skin_Human", albedo, height, 0.65, metallic, ao, smooth)
 
 
 def gen_hair_strand() -> None:

@@ -430,14 +430,32 @@ namespace EmberIsle.Tests.PlayMode
 
                 // Shot 4: Blood Moon Night around Campfire & BrazierPalisade + BloodMoonAlertBanner
                 RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+                PlayerInteractionController interCtrl = Object.FindAnyObjectByType<PlayerInteractionController>();
+                bool prevInterEnabled = interCtrl != null && interCtrl.enabled;
                 try
                 {
                     if (hudCanvas != null)
                     {
                         hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
                         hudCanvas.worldCamera = cam;
-                        hudCanvas.planeDistance = 0.35f;
+                        hudCanvas.planeDistance = Mathf.Max(0.06f, cam.nearClipPlane + 0.02f);
                     }
+
+                    // Shot 6 (v18b): Clean daylight DeadfallTrapStation with Screen-Space Overlay Projected WorldBadge
+                    if (interCtrl != null) interCtrl.enabled = false;
+                    fps.TeleportTo(deadfall.transform.position + new Vector3(-2.6f, 0.2f, -2.4f));
+                    yield return null;
+                    cam.transform.LookAt(deadfall.transform.position + Vector3.up * 1.15f);
+                    if (deadfall.TryGetWorldBadge(out WorldBadgeSnapshot trapBadge))
+                    {
+                        badgeCh?.Raise(trapBadge);
+                    }
+                    yield return new WaitForSeconds(0.35f);
+                    CanvasGroup wbCg = GameObject.Find("WorldBadgeCard")?.GetComponent<CanvasGroup>();
+                    Assert.IsNotNull(wbCg, "WorldBadgeCard CanvasGroup missing on HUD Canvas.");
+                    Assert.Greater(wbCg.alpha, 0.85f, $"Projected WorldBadgeCard alpha too low for DeadfallTrap: {wbCg.alpha:F2}");
+                    CaptureCameraPng(cam, "v18_deadfall_badge_unoccluded.png");
+                    if (interCtrl != null) interCtrl.enabled = prevInterEnabled;
 
                     dayNight.RestoreTime(3, 0.04f); // Blood Moon night
                     fps.TeleportTo(new Vector3(-1.5f, 2.3f, -96f));
@@ -469,6 +487,7 @@ namespace EmberIsle.Tests.PlayMode
                 }
                 finally
                 {
+                    if (interCtrl != null) interCtrl.enabled = prevInterEnabled;
                     if (hudCanvas != null)
                     {
                         hudCanvas.renderMode = origMode;
@@ -488,6 +507,7 @@ namespace EmberIsle.Tests.PlayMode
             yield return null;
 
             GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
             FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
             BaseBuildingController building = Object.FindAnyObjectByType<BaseBuildingController>();
             CharacterCreationPanel charPanel = Object.FindAnyObjectByType<CharacterCreationPanel>();
@@ -526,7 +546,7 @@ namespace EmberIsle.Tests.PlayMode
                 {
                     hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
                     hudCanvas.worldCamera = cam;
-                    hudCanvas.planeDistance = 0.35f;
+                    hudCanvas.planeDistance = Mathf.Max(0.06f, cam.nearClipPlane + 0.02f);
                 }
 
                 if (cam != null)
@@ -1023,7 +1043,7 @@ namespace EmberIsle.Tests.PlayMode
                 {
                     hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
                     hudCanvas.worldCamera = cam;
-                    hudCanvas.planeDistance = 0.35f;
+                    hudCanvas.planeDistance = Mathf.Max(0.06f, cam.nearClipPlane + 0.02f);
                 }
 
                 // Trigger slot change to Torch (slot 4) so Hotbar icons & 1.5s HeldItemBadge appear
@@ -1112,6 +1132,7 @@ namespace EmberIsle.Tests.PlayMode
             yield return LoadSceneAndStartSession();
 
             GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
             FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
             ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
             CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
@@ -1128,11 +1149,23 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsNotNull(mainCam, "Main Camera missing.");
 
             CharacterAppearanceData origAppearance = session.ActiveAppearance;
+            bool prevPlayerEnabled = player != null && player.enabled;
+            Vector3 origPlayerPos = fps.transform.position;
+            Quaternion origMainCamRot = mainCam.transform.rotation;
+            Vector3 origMainCamPos = mainCam.transform.position;
             bool prevPreviewCamEnabled = previewCam.enabled;
+            Vector3 origPreviewPos = previewCam.transform.localPosition;
+            Quaternion origPreviewRot = previewCam.transform.localRotation;
+            HairSpringBone studioHairSpring = charStage.GetComponentInChildren<HairSpringBone>(true);
+            HairSpringBone playerHairSpring = charSync.GetComponentInChildren<HairSpringBone>(true);
+            HumanoidFootIkDriver playerFootIk = charSync.GetComponentInChildren<HumanoidFootIkDriver>(true);
+            Assert.IsNotNull(studioHairSpring, "Studio CharacterPreviewModel missing HairSpringBone.");
+            Assert.IsNotNull(playerHairSpring, "ThirdPersonAvatar missing HairSpringBone.");
+            Assert.IsNotNull(playerFootIk, "ThirdPersonAvatar missing HumanoidFootIkDriver.");
 
             try
             {
-                // 1. Studio Portraits (Male Front, Male Side, Female Long Hair + Scarf)
+                // 1. Studio Portraits & Turntable Hair Physics (Male + Female Hair_4, Hair_5, Hair_7)
                 charStage.SetCameraEnabled(true);
                 charStage.ApplyAppearance(new CharacterAppearanceData
                 {
@@ -1149,16 +1182,16 @@ namespace EmberIsle.Tests.PlayMode
                 });
                 yield return null;
                 yield return null;
-                CaptureCameraPng(previewCam, "playtest_char_male_front.png");
+                CaptureCameraPng(previewCam, "v16_male_hair0_front.png");
 
                 charStage.RotateBy(75f);
                 yield return null;
-                CaptureCameraPng(previewCam, "playtest_char_male_side.png");
+                CaptureCameraPng(previewCam, "v16_male_hair0_side.png");
 
                 charStage.RotateBy(-75f);
                 charStage.ApplyAppearance(new CharacterAppearanceData
                 {
-                    survivorName = "FemaleCritique",
+                    survivorName = "FemaleHair4",
                     bodyPreset = 2,
                     hairStyle = 4,
                     facialHairIndex = 0,
@@ -1171,13 +1204,296 @@ namespace EmberIsle.Tests.PlayMode
                 });
                 yield return null;
                 yield return null;
-                CaptureCameraPng(previewCam, "playtest_char_female_front.png");
+                CaptureCameraPng(previewCam, "v16_female_hair4_front.png");
+
+                Transform studioRoot = previewCam.transform.parent;
+                previewCam.transform.localPosition = new Vector3(0f, 1.57f, 0.88f);
+                if (studioRoot != null) previewCam.transform.LookAt(studioRoot.position + new Vector3(0f, 1.53f, 0f));
+                yield return null;
+                CaptureCameraPng(previewCam, "v17_female_hair4_front.png");
+                CaptureCameraPng(previewCam, "v18_hair4_front.png");
+
+                float maxStudioDisp = 0f;
+                for (int s = 0; s < 16; s++)
+                {
+                    charStage.RotateBy(5f);
+                    yield return null;
+                    if (studioHairSpring.LastMaxDisplacement > maxStudioDisp) maxStudioDisp = studioHairSpring.LastMaxDisplacement;
+                }
+                Assert.Greater(maxStudioDisp, 0.002f, $"Studio HairSpringBone displacement too small during spin: {maxStudioDisp:F5}");
+                CaptureCameraPng(previewCam, "v17_female_hair4_spin.png");
+                CaptureCameraPng(previewCam, "v18_hair4_spin.png");
+
+                for (int s = 0; s < 10; s++) yield return null;
+                CaptureCameraPng(previewCam, "v17_female_hair4_side.png");
+                CaptureCameraPng(previewCam, "v18_hair4_side.png");
+
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "FemaleHair2",
+                    bodyPreset = 2,
+                    hairStyle = 2,
+                    facialHairIndex = 0,
+                    accessoryIndex = 0,
+                    outfitIndex = 0,
+                    skinToneIndex = 1,
+                    hairColorIndex = 2,
+                    eyeColorIndex = 2,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "v18_hair2_side.png");
+
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "FemalePonytail",
+                    bodyPreset = 2,
+                    hairStyle = 5,
+                    facialHairIndex = 0,
+                    accessoryIndex = 0,
+                    outfitIndex = 0,
+                    skinToneIndex = 1,
+                    hairColorIndex = 0,
+                    eyeColorIndex = 2,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "v17_female_hair5_side.png");
+                CaptureCameraPng(previewCam, "v18_hair5_side.png");
+
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "FemaleHair7Side",
+                    bodyPreset = 2,
+                    hairStyle = 7,
+                    facialHairIndex = 0,
+                    accessoryIndex = 0,
+                    outfitIndex = 0,
+                    skinToneIndex = 1,
+                    hairColorIndex = 2,
+                    eyeColorIndex = 2,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "v18_hair7_side.png");
+                previewCam.transform.localPosition = origPreviewPos;
+                previewCam.transform.localRotation = origPreviewRot;
+
+                charStage.RotateBy(-80f);
+                charStage.ApplyAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "FemaleSwept",
+                    bodyPreset = 2,
+                    hairStyle = 7,
+                    facialHairIndex = 0,
+                    accessoryIndex = 1,
+                    outfitIndex = 2,
+                    skinToneIndex = 3,
+                    hairColorIndex = 3,
+                    eyeColorIndex = 1,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+                yield return null;
+                CaptureCameraPng(previewCam, "v16_female_hair7_front.png");
+                CaptureCameraPng(previewCam, "v18_hair7_front.png");
+
+                // v19 Elevated Crown & Nape Close-ups on Female Body_2 (Hair_1, Hair_3, Hair_7)
+                previewCam.transform.localPosition = new Vector3(0.28f, 1.96f, -0.44f);
+                if (studioRoot != null) previewCam.transform.LookAt(studioRoot.position + new Vector3(0f, 1.62f, 0f));
+                foreach ((string file, int style) cs in new[] { ("v19_hair1_crown.png", 1), ("v19_hair3_crown.png", 3), ("v19_hair7_crown.png", 7) })
+                {
+                    charStage.ApplyAppearance(new CharacterAppearanceData
+                    {
+                        survivorName = "CrownCheck",
+                        bodyPreset = 2,
+                        hairStyle = cs.style,
+                        facialHairIndex = 0,
+                        accessoryIndex = 0,
+                        outfitIndex = 0,
+                        skinToneIndex = 1,
+                        hairColorIndex = 2,
+                        eyeColorIndex = 2,
+                        hasCreatedCharacter = true
+                    });
+                    yield return null;
+                    yield return null;
+                    CaptureCameraPng(previewCam, cs.file);
+                }
+                previewCam.transform.localPosition = origPreviewPos;
+                previewCam.transform.localRotation = origPreviewRot;
                 charStage.SetCameraEnabled(false);
 
-                // Apply Castaway Male appearance to live player for FP Grip & F5 critique
+                // Apply Female Hair_4 appearance to live player for 1P/3P rig + spring + FootIK verification
                 session.RestoreCharacterAppearance(new CharacterAppearanceData
                 {
                     survivorName = "LiveSurvivor",
+                    bodyPreset = 2,
+                    hairStyle = 4,
+                    facialHairIndex = 0,
+                    accessoryIndex = 0,
+                    outfitIndex = 1,
+                    skinToneIndex = 2,
+                    hairColorIndex = 1,
+                    eyeColorIndex = 3,
+                    hasCreatedCharacter = true
+                });
+                yield return null;
+
+                // 2. First-Person Dual-Handed & 5-Finger Grip Poses (forward blades + natural thumb)
+                (string itemId, string fileName)[] fpShots =
+                {
+                    ("StoneAxe", "v17_fp_axe.png"),
+                    ("IronPickaxe", "v17_fp_pickaxe.png"),
+                    ("Torch", "v17_fp_torch.png"),
+                    ("HuntingBow", "v17_fp_bow.png"),
+                    ("WoodSpear", "v17_fp_spear.png"),
+                    ("FlintKnife", "v17_fp_knife.png")
+                };
+
+                for (int i = 0; i < fpShots.Length; i++)
+                {
+                    ItemDataSO item = FindLoadedAsset<ItemDataSO>($"Item_{fpShots[i].itemId}");
+                    Assert.IsNotNull(item, $"Missing Item_{fpShots[i].itemId}");
+                    vmRig.SetEquippedItem(item, 1f);
+                    charSync.SetThirdPersonEquippedItem(item);
+                    yield return new WaitForSeconds(0.28f);
+                    CaptureCameraPng(mainCam, fpShots[i].fileName);
+                }
+
+                // 3. Third-Person (F5) Biological Walk/Sprint on Slope + Crouch + Axe/Bow Front & Close-ups
+                ItemDataSO axe = FindLoadedAsset<ItemDataSO>("Item_StoneAxe");
+                ItemDataSO bow = FindLoadedAsset<ItemDataSO>("Item_HuntingBow");
+                Assert.IsNotNull(axe);
+                Assert.IsNotNull(bow);
+
+                if (player != null) player.enabled = false;
+                // Keep camera in the open Castaway Cove clearing (zero pine branches blocking F5 views)
+
+                CameraViewMode backMode = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(backMode);
+                Assert.AreEqual(CameraViewMode.ThirdPersonBack, backMode);
+
+                // Walk cycle on slope (isolated from PlayerSurvivalController overwrite)
+                vmRig.SetEquippedItem(axe, 1f);
+                charSync.SetThirdPersonEquippedItem(axe);
+                for (int step = 0; step < 28; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.58f, false, true, fps.transform.forward * 4.2f, new Vector3(2.4f, 0f, 1.0f), false, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v17_f5_walk_slope.png");
+
+                // Sprint cycle + HairSpringBone displacement assertion
+                float maxPlayerDisp = 0f;
+                for (int step = 0; step < 28; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 1.0f, true, true, fps.transform.forward * 7.8f, new Vector3(4.2f, 0f, 1.8f), false, 0f);
+                    yield return null;
+                    if (playerHairSpring.LastMaxDisplacement > maxPlayerDisp) maxPlayerDisp = playerHairSpring.LastMaxDisplacement;
+                }
+                Assert.Greater(maxPlayerDisp, 0.002f, $"ThirdPerson HairSpringBone displacement too small during sprint+wind: {maxPlayerDisp:F5}");
+                CaptureCameraPng(mainCam, "v17_f5_sprint_slope.png");
+
+                // Crouch stance check
+                for (int step = 0; step < 28; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.25f, false, true, fps.transform.forward * 1.4f, new Vector3(1.5f, 0f, 0.6f), true, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v17_f5_crouch.png");
+
+                // v18 Side-Profile Fluid Locomotion Suite (unmistakable stride, knee drive, arm pump, jump tuck, land squash, deep crouch!)
+                Vector3 savedSideCamPos = mainCam.transform.position;
+                Quaternion savedSideCamRot = mainCam.transform.rotation;
+                Vector3 sideCamPos = fps.transform.position + fps.transform.right * 3.1f + Vector3.up * 1.15f;
+                Vector3 sideLookTarget = fps.transform.position + Vector3.up * 0.92f;
+                mainCam.transform.position = sideCamPos;
+                mainCam.transform.LookAt(sideLookTarget);
+
+                for (int step = 0; step < 20; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.60f, false, true, fps.transform.forward * 4.5f, new Vector3(2.0f, 0f, 0.8f), false, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v18_f5_walk_side.png");
+
+                for (int step = 0; step < 18; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 1.0f, true, true, fps.transform.forward * 8.6f, new Vector3(4.5f, 0f, 1.8f), false, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v18_f5_sprint_side.png");
+
+                // Airborne Jump Launch/Tuck
+                for (int step = 0; step < 10; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.8f, true, false, fps.transform.forward * 6.5f, new Vector3(2.5f, 0f, 1.0f), false, 4.5f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v18_f5_jump_side.png");
+
+                // Landing Squash (just touched ground after fall)
+                for (int step = 0; step < 5; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.1f, false, true, Vector3.zero, new Vector3(1.5f, 0f, 0.6f), false, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v18_f5_land_side.png");
+
+                // Deep Crouch Side View
+                for (int step = 0; step < 26; step++)
+                {
+                    float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                    charSync.TickThirdPersonMotion(stepDt, 0.0f, false, true, Vector3.zero, new Vector3(1.2f, 0f, 0.4f), true, 0f);
+                    yield return null;
+                }
+                CaptureCameraPng(mainCam, "v18_f5_crouch_side.png");
+                mainCam.transform.position = savedSideCamPos;
+                mainCam.transform.rotation = savedSideCamRot;
+
+                CameraViewMode frontMode = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(frontMode);
+                Assert.AreEqual(CameraViewMode.ThirdPersonFront, frontMode);
+                charSync.TickThirdPersonMotion(0.025f, 0f, false, true, Vector3.zero, new Vector3(1.4f, 0f, 0.5f), false, 0f);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v17_f5_axe_front.png");
+
+                // Crisp upper-body/hand close-up on Female bodyPreset=2 holding StoneAxe
+                Vector3 savedCamPos = mainCam.transform.position;
+                Quaternion savedCamRot = mainCam.transform.rotation;
+                mainCam.transform.position = fps.transform.position + fps.transform.forward * 1.25f + Vector3.up * 1.18f;
+                mainCam.transform.LookAt(fps.transform.position + Vector3.up * 1.12f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v17_f5_axe_closeup.png");
+
+                mainCam.transform.position = savedCamPos;
+                mainCam.transform.rotation = savedCamRot;
+                vmRig.SetEquippedItem(bow, 1f);
+                charSync.SetThirdPersonEquippedItem(bow);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v17_f5_bow_front.png");
+
+                // Crisp upper-body/hand close-up on Female bodyPreset=2 holding HuntingBow
+                mainCam.transform.position = fps.transform.position + fps.transform.forward * 1.25f + Vector3.up * 1.18f;
+                mainCam.transform.LookAt(fps.transform.position + Vector3.up * 1.12f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v17_f5_bow_closeup.png");
+
+                // Male bodyPreset=0 Axe close-up comparison
+                session.RestoreCharacterAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "LiveMale",
                     bodyPreset = 0,
                     hairStyle = 0,
                     facialHairIndex = 1,
@@ -1188,54 +1504,336 @@ namespace EmberIsle.Tests.PlayMode
                     eyeColorIndex = 3,
                     hasCreatedCharacter = true
                 });
+                vmRig.SetEquippedItem(axe, 1f);
+                charSync.SetThirdPersonEquippedItem(axe);
+                yield return new WaitForSeconds(0.22f);
+                mainCam.transform.position = fps.transform.position + fps.transform.forward * 1.25f + Vector3.up * 1.18f;
+                mainCam.transform.LookAt(fps.transform.position + Vector3.up * 1.12f);
                 yield return null;
+                CaptureCameraPng(mainCam, "v17_f5_male_axe_closeup.png");
 
-                // 2. First-Person 5-Finger Grip Critique across 6 core tools/weapons
-                (string itemId, string fileName)[] fpShots =
-                {
-                    ("StoneAxe", "playtest_fp_grip_stoneaxe.png"),
-                    ("IronSword", "playtest_fp_grip_ironsword.png"),
-                    ("SteelAxe", "playtest_fp_grip_steelaxe.png"),
-                    ("Torch", "playtest_fp_grip_torch.png"),
-                    ("HuntingBow", "playtest_fp_grip_bow.png"),
-                    ("FishingRod", "playtest_fp_grip_fishingrod.png")
-                };
-
-                for (int i = 0; i < fpShots.Length; i++)
-                {
-                    ItemDataSO item = FindLoadedAsset<ItemDataSO>($"Item_{fpShots[i].itemId}");
-                    Assert.IsNotNull(item, $"Missing Item_{fpShots[i].itemId}");
-                    vmRig.SetEquippedItem(item, 1f);
-                    charSync.SetThirdPersonEquippedItem(item);
-                    yield return new WaitForSeconds(0.32f);
-                    CaptureCameraPng(mainCam, fpShots[i].fileName);
-                }
-
-                // 3. Third-Person Back & Front F5 holding IronSword
-                ItemDataSO sword = FindLoadedAsset<ItemDataSO>("Item_IronSword");
-                Assert.IsNotNull(sword);
-                vmRig.SetEquippedItem(sword, 1f);
-                charSync.SetThirdPersonEquippedItem(sword);
-
-                CameraViewMode backMode = fps.CycleCameraViewMode();
-                charSync.SetCameraPerspective(backMode);
-                Assert.AreEqual(CameraViewMode.ThirdPersonBack, backMode);
-                yield return new WaitForSeconds(0.30f);
-                CaptureCameraPng(mainCam, "playtest_f5_back_sword.png");
-
-                CameraViewMode frontMode = fps.CycleCameraViewMode();
-                charSync.SetCameraPerspective(frontMode);
-                Assert.AreEqual(CameraViewMode.ThirdPersonFront, frontMode);
-                yield return new WaitForSeconds(0.30f);
-                CaptureCameraPng(mainCam, "playtest_f5_front_sword.png");
+                mainCam.transform.position = savedCamPos;
+                mainCam.transform.rotation = savedCamRot;
 
                 CameraViewMode fpReturn = fps.CycleCameraViewMode();
                 charSync.SetCameraPerspective(fpReturn);
                 Assert.AreEqual(CameraViewMode.FirstPerson, fpReturn);
+
+                // 4. v19 Female Sprint Crown/Nape Verification (Hair_4 & Hair_5) + Nighttime Torch Lighting Critique (1P, 3P F5, World)
+                ItemDataSO torchItem = FindLoadedAsset<ItemDataSO>("Item_Torch");
+                DayNightController dnCtrl = Object.FindAnyObjectByType<DayNightController>();
+                Assert.IsNotNull(torchItem, "Missing Item_Torch.");
+                Assert.IsNotNull(dnCtrl, "Missing DayNightController.");
+
+                CameraViewMode crownBack = fps.CycleCameraViewMode();
+                charSync.SetCameraPerspective(crownBack);
+                Assert.AreEqual(CameraViewMode.ThirdPersonBack, crownBack);
+
+                foreach ((string cFile, int cStyle) hs in new[] { ("v19_hair4_sprint_crown.png", 4), ("v19_hair5_sprint_crown.png", 5) })
+                {
+                    session.RestoreCharacterAppearance(new CharacterAppearanceData
+                    {
+                        survivorName = "SprintCrown",
+                        bodyPreset = 2,
+                        hairStyle = hs.cStyle,
+                        facialHairIndex = 0,
+                        accessoryIndex = 0,
+                        outfitIndex = 0,
+                        skinToneIndex = 1,
+                        hairColorIndex = 2,
+                        eyeColorIndex = 2,
+                        hasCreatedCharacter = true
+                    });
+                    Vector3 crownCamPos = fps.transform.position - fps.transform.forward * 0.65f + Vector3.up * 2.02f;
+                    mainCam.transform.position = crownCamPos;
+                    mainCam.transform.LookAt(fps.transform.position + Vector3.up * 1.60f);
+                    for (int step = 0; step < 18; step++)
+                    {
+                        float stepDt = Time.deltaTime > 0.001f ? Time.deltaTime : 0.025f;
+                        charSync.TickThirdPersonMotion(stepDt, 1.0f, true, true, fps.transform.forward * 8.6f, new Vector3(4.5f, 0f, 1.8f), false, 0f);
+                        yield return null;
+                    }
+                    CaptureCameraPng(mainCam, hs.cFile);
+                }
+
+                // Restore mainCam & test Nighttime Torch (1P -> 3P F5 -> Dropped World Torch)
+                mainCam.transform.position = savedCamPos;
+                mainCam.transform.rotation = savedCamRot;
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                if (fps.CurrentViewMode != CameraViewMode.FirstPerson) fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                dnCtrl.RestoreTime(2, 0.96f); // Deep midnight
+                vmRig.SetEquippedItem(torchItem, 1f);
+                charSync.SetThirdPersonEquippedItem(torchItem);
+                yield return new WaitForSeconds(0.55f);
+
+                TorchLightFlicker heldFlicker = player != null ? player.GetComponentInChildren<TorchLightFlicker>(true) : null;
+                Light heldTorchLight = heldFlicker != null ? heldFlicker.TargetLight : GameObject.Find("HeldTorchLight")?.GetComponent<Light>();
+                Assert.IsNotNull(heldTorchLight, "HeldTorchLight missing on player.");
+                Assert.IsTrue(heldTorchLight.enabled, "HeldTorchLight must be ON in 1P when holding Torch.");
+                Assert.GreaterOrEqual(heldTorchLight.intensity, 10.5f, $"HeldTorchLight intensity too dim: {heldTorchLight.intensity:F2}");
+                Assert.GreaterOrEqual(heldTorchLight.range, 20f, $"HeldTorchLight range too short: {heldTorchLight.range:F2}");
+                Assert.AreEqual(LightShadows.Soft, heldTorchLight.shadows, "HeldTorchLight must cast Soft Shadows.");
+                CaptureCameraPng(mainCam, "v19_night_torch_1p.png");
+
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                yield return new WaitForSeconds(0.25f);
+                Assert.IsTrue(heldTorchLight.enabled, "HeldTorchLight must stay ON in F5 3P when holding Torch.");
+                Assert.GreaterOrEqual(heldTorchLight.intensity, 10.5f, $"HeldTorchLight 3P intensity too dim: {heldTorchLight.intensity:F2}");
+                CaptureCameraPng(mainCam, "v19_night_torch_3p_f5.png");
+
+                // Dropped World_Torch check (lit & flickering with shadows disabled, cleanly framed off-axis)
+                GameObject droppedTorch = null;
+                try
+                {
+                    Vector3 dropPos = fps.transform.position + fps.transform.forward * 2.2f + fps.transform.right * 1.45f + Vector3.up * 0.12f;
+                    droppedTorch = Object.Instantiate(torchItem.worldPrefab, dropPos, Quaternion.Euler(0f, 35f, 18f));
+                    Rigidbody drb = droppedTorch.GetComponent<Rigidbody>();
+                    if (drb != null) drb.isKinematic = true;
+                    Light wLight = droppedTorch.GetComponentInChildren<Light>(true);
+                    Assert.IsNotNull(wLight, "World_Torch missing PointLight.");
+                    Assert.IsTrue(wLight.enabled, "World_Torch PointLight must be lit.");
+                    Assert.AreEqual(LightShadows.None, wLight.shadows, "World_Torch must keep shadows disabled.");
+                    mainCam.transform.position = dropPos - fps.transform.forward * 1.95f + fps.transform.right * 0.65f + Vector3.up * 0.92f;
+                    mainCam.transform.LookAt(dropPos + Vector3.up * 0.36f);
+                    yield return new WaitForSeconds(0.45f);
+                    CaptureCameraPng(mainCam, "v19_night_torch_world.png");
+                }
+                finally
+                {
+                    if (droppedTorch != null) Object.Destroy(droppedTorch);
+                    dnCtrl.RestoreTime(1, 0.35f);
+                }
+                // 5. v20 Rigidbody, Dynamic Layer 3 Gate, Foot IK Jump/Land & Real Physics F5 Slope Sequence
+                Assert.IsNotNull(fps.Body, "FirstPersonController must use Rigidbody.");
+                Assert.AreEqual(RigidbodyInterpolation.Interpolate, fps.Body.interpolation, "Player Rigidbody must use Interpolate.");
+                Assert.AreEqual(CollisionDetectionMode.Continuous, fps.Body.collisionDetectionMode, "Player Rigidbody must use Continuous collision detection.");
+                Assert.IsNotNull(fps.GetComponent<CapsuleCollider>(), "Player must have CapsuleCollider.");
+                Assert.IsNull(fps.GetComponent<CharacterController>(), "Player must no longer use CharacterController.");
+
+                Animator tpAnim = playerFootIk.GetComponent<Animator>();
+                Assert.IsNotNull(tpAnim, "ThirdPersonAvatar Animator missing.");
+                Assert.AreEqual(4, tpAnim.layerCount, "Survivor 3P Animator must have 4 layers.");
+
+                // Re-enable Female Hair_4 (back/side visibility) with empty hands so spine curvature reads clearly
+                session.RestoreCharacterAppearance(new CharacterAppearanceData
+                {
+                    survivorName = "SpineCritique",
+                    bodyPreset = 2,
+                    hairStyle = 5,
+                    facialHairIndex = 0,
+                    accessoryIndex = 0,
+                    outfitIndex = 0,
+                    skinToneIndex = 1,
+                    hairColorIndex = 2,
+                    eyeColorIndex = 2,
+                    hasCreatedCharacter = true
+                });
+                vmRig.SetEquippedItem(null, 1f);
+                charSync.SetThirdPersonEquippedItem(null);
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                if (player != null) player.enabled = false;
+
+                // Layer 3 dynamic weight gate: 0 during locomotion -> >0.5 on swing -> <0.02 after recovery
+                float gateElapsed = 0f;
+                while (gateElapsed < 0.30f)
+                {
+                    float dt = Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f;
+                    charSync.TickThirdPersonMotion(dt, 0.9f, true, true, fps.transform.forward * 7.5f, Vector3.zero, false, 0f, false);
+                    gateElapsed += dt;
+                    yield return null;
+                }
+                Assert.Less(charSync.CurrentAttackLayerWeight, 0.01f, $"UpperBodyAttack weight must stay 0 during locomotion, got {charSync.CurrentAttackLayerWeight:F3}");
+                Assert.Less(tpAnim.GetLayerWeight(3), 0.01f, "Animator Layer 3 weight must stay 0 during locomotion.");
+
+                charSync.TriggerThirdPersonSwing();
+                gateElapsed = 0f;
+                while (gateElapsed < 0.20f)
+                {
+                    float dt = Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f;
+                    charSync.TickThirdPersonMotion(dt, 0.2f, false, true, fps.transform.forward * 1.5f, Vector3.zero, false, 0f, false);
+                    gateElapsed += dt;
+                    yield return null;
+                }
+                Assert.Greater(charSync.CurrentAttackLayerWeight, 0.5f, $"UpperBodyAttack weight must ramp up on swing, got {charSync.CurrentAttackLayerWeight:F3}");
+
+                gateElapsed = 0f;
+                while (gateElapsed < 1.25f)
+                {
+                    float dt = Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f;
+                    charSync.TickThirdPersonMotion(dt, 0.6f, false, true, fps.transform.forward * 4.5f, Vector3.zero, false, 0f, false);
+                    gateElapsed += dt;
+                    yield return null;
+                }
+                Assert.Less(charSync.CurrentAttackLayerWeight, 0.02f, $"UpperBodyAttack weight must return to 0 after swing, got {charSync.CurrentAttackLayerWeight:F3}");
+
+                // Real Physics F5 Slope Sequence in open unobstructed Castaway Cove hillside clearing
+                IEnumerator WaitSimSeconds(float seconds)
+                {
+                    float acc = 0f;
+                    while (acc < seconds)
+                    {
+                        acc += Mathf.Min(Time.deltaTime, 0.025f);
+                        yield return null;
+                    }
+                }
+
+                GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+                MeshCollider slopeTerrainCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+                float startX = -24f;
+                float startZ = -78f;
+                float startGroundY = TryRaycastTerrain(slopeTerrainCol, startX, startZ, out RaycastHit startHit) ? startHit.point.y : 2.1f;
+                Vector3 slopeStart = new Vector3(startX, startGroundY + 0.06f, startZ);
+                fps.SetYaw(-15f);
+                fps.TeleportTo(slopeStart);
+                if (player != null) player.enabled = true;
+                yield return new WaitForFixedUpdate();
+                yield return null;
+
+                void FrameSideProfile()
+                {
+                    mainCam.transform.position = fps.transform.position + fps.transform.right * 2.9f + Vector3.up * 1.08f;
+                    mainCam.transform.LookAt(fps.transform.position + Vector3.up * 0.96f);
+                }
+
+                // Walk phase (real Rigidbody.linearVelocity)
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: false, jumpPressed: false);
+                yield return WaitSimSeconds(0.55f);
+                Assert.IsTrue(fps.IsGrounded, $"Walk phase must remain grounded (raw={fps.RawIsGrounded}, vy={fps.VerticalVelocity:F2}).");
+                Assert.IsTrue(tpAnim.GetCurrentAnimatorStateInfo(0).IsName("StandingLocomotion"),
+                    $"Walk phase must be in StandingLocomotion, got hash={tpAnim.GetCurrentAnimatorStateInfo(0).shortNameHash}.");
+                FrameSideProfile();
+                CaptureCameraPng(mainCam, "v20_f5_walk_spine.png");
+                yield return null;
+                yield return null;
+
+                // Sprint uphill phase (angled 3/4 rear showing spine forward lean + counter-rotation + slope footing)
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: true, jumpPressed: false);
+                yield return WaitSimSeconds(0.45f);
+                Assert.IsTrue(fps.IsGrounded, $"Sprint uphill phase must remain grounded (raw={fps.RawIsGrounded}, vy={fps.VerticalVelocity:F2}).");
+                Assert.IsTrue(fps.IsSprinting, "Sprint uphill phase must be sprinting.");
+                Assert.IsTrue(tpAnim.GetCurrentAnimatorStateInfo(0).IsName("StandingLocomotion"),
+                    $"Sprint uphill phase must be in StandingLocomotion, got hash={tpAnim.GetCurrentAnimatorStateInfo(0).shortNameHash}.");
+                mainCam.transform.position = fps.transform.position - fps.transform.forward * 2.65f + fps.transform.right * 1.35f + Vector3.up * 1.42f;
+                mainCam.transform.LookAt(fps.transform.position + Vector3.up * 0.98f);
+                CaptureCameraPng(mainCam, "v20_f5_sprint_slope.png");
+                yield return null;
+                yield return null;
+
+                // Jump launch (verify Foot IK drops to 0 immediately)
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: true, jumpPressed: true);
+                yield return null;
+                yield return new WaitForFixedUpdate();
+                yield return null;
+                yield return null;
+                Assert.AreEqual(0f, playerFootIk.CurrentIkBlend, 0.001f, $"Foot IK must drop immediately to 0 on jump, got {playerFootIk.CurrentIkBlend:F3}");
+                yield return WaitSimSeconds(0.16f);
+                AnimatorStateInfo jCur = tpAnim.GetCurrentAnimatorStateInfo(0);
+                AnimatorStateInfo jNext = tpAnim.GetNextAnimatorStateInfo(0);
+                Assert.IsTrue(jCur.IsName("Jump") || jNext.IsName("Jump") || jCur.IsName("Fall"),
+                    $"Jump launch must enter Jump/Fall state (cur={jCur.shortNameHash}, next={jNext.shortNameHash}).");
+                FrameSideProfile();
+                CaptureCameraPng(mainCam, "v20_f5_jump_launch.png");
+                yield return null;
+                yield return null;
+
+                // Fall phase (wait until descending)
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: true, jumpPressed: false);
+                float fallWait = 0f;
+                while (fps.VerticalVelocity > -1.0f && fallWait < 0.8f)
+                {
+                    fallWait += Mathf.Min(Time.deltaTime, 0.025f);
+                    yield return null;
+                }
+                Assert.AreEqual(0f, playerFootIk.CurrentIkBlend, 0.001f, "Foot IK must remain 0 while airborne/falling.");
+                FrameSideProfile();
+                CaptureCameraPng(mainCam, "v20_f5_fall_midair.png");
+                yield return null;
+                yield return null;
+
+                // Standing Land squash (release move input right before touchdown so Anim_Land plays cleanly)
+                fps.SetSyntheticInput(Vector2.zero, sprint: false, jumpPressed: false);
+                float landWait = 0f;
+                while (!fps.RawIsGrounded && landWait < 1.2f)
+                {
+                    landWait += Mathf.Min(Time.deltaTime, 0.025f);
+                    yield return null;
+                }
+                Assert.IsTrue(fps.RawIsGrounded, "Player must land cleanly on slope terrain.");
+                yield return null;
+                Assert.Less(playerFootIk.CurrentIkBlend, 0.95f, $"Foot IK should ramp in smoothly on landing rather than snapping to 1.0, got {playerFootIk.CurrentIkBlend:F3}");
+                yield return WaitSimSeconds(0.16f);
+                FrameSideProfile();
+                CaptureCameraPng(mainCam, "v20_f5_land_squash.png");
+                yield return null;
+                yield return null;
+
+                // Seamless Sprint -> Jump -> Land -> Sprint Flow (hold sprint continuously through second jump)
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: true, jumpPressed: false);
+                yield return WaitSimSeconds(0.35f);
+                fps.SetSyntheticInput(new Vector2(0f, 1f), sprint: true, jumpPressed: true);
+                yield return null;
+                yield return new WaitForFixedUpdate();
+                yield return WaitSimSeconds(0.22f);
+                float landWait2 = 0f;
+                while (!fps.RawIsGrounded && landWait2 < 1.3f)
+                {
+                    landWait2 += Mathf.Min(Time.deltaTime, 0.025f);
+                    yield return null;
+                }
+                Assert.IsTrue(fps.RawIsGrounded, "Player must land cleanly after second sprint-jump.");
+                var trace = new System.Text.StringBuilder(512);
+                float flowAcc = 0f;
+                int lastCur = 0, lastNext = 0;
+                bool lastRaw = false, lastG = false;
+                while (flowAcc < 0.28f)
+                {
+                    float cdt = Mathf.Min(Time.deltaTime, 0.025f);
+                    AnimatorStateInfo c = tpAnim.GetCurrentAnimatorStateInfo(0);
+                    AnimatorStateInfo n = tpAnim.GetNextAnimatorStateInfo(0);
+                    bool inTr = tpAnim.IsInTransition(0);
+                    float trN = inTr ? tpAnim.GetAnimatorTransitionInfo(0).normalizedTime : -1f;
+                    if (flowAcc == 0f || c.shortNameHash != lastCur || n.shortNameHash != lastNext || fps.RawIsGrounded != lastRaw || fps.IsGrounded != lastG)
+                    {
+                        trace.AppendLine($"t={flowAcc:F3} dt={Time.deltaTime:F3} cur={c.shortNameHash}({c.normalizedTime:F2}) next={n.shortNameHash} inTr={inTr} tr={trN:F2} raw={fps.RawIsGrounded} g={fps.IsGrounded} ag={tpAnim.GetBool("IsGrounded")} am={tpAnim.GetFloat("MoveSpeed"):F2} vy={fps.VerticalVelocity:F2}");
+                        lastCur = c.shortNameHash;
+                        lastNext = n.shortNameHash;
+                        lastRaw = fps.RawIsGrounded;
+                        lastG = fps.IsGrounded;
+                    }
+                    flowAcc += cdt;
+                    yield return null;
+                }
+                Assert.IsTrue(fps.IsGrounded, "Player must stay grounded flowing back into sprint after landing.");
+                Assert.Greater(fps.HorizontalVelocity.magnitude, 5.5f, $"Player must flow smoothly back into sprint after landing, got speed={fps.HorizontalVelocity.magnitude:F2}");
+                AnimatorStateInfo flowCur = tpAnim.GetCurrentAnimatorStateInfo(0);
+                AnimatorStateInfo flowNext = tpAnim.GetNextAnimatorStateInfo(0);
+                bool flowTr = tpAnim.IsInTransition(0);
+                float flowTrN = flowTr ? tpAnim.GetAnimatorTransitionInfo(0).normalizedTime : -1f;
+                trace.AppendLine($"END t={flowAcc:F3} cur={flowCur.shortNameHash}({flowCur.normalizedTime:F2}) next={flowNext.shortNameHash} inTr={flowTr} tr={flowTrN:F2} spd={tpAnim.speed:F2}");
+                Assert.IsTrue(flowCur.IsName("StandingLocomotion") || flowNext.IsName("StandingLocomotion"),
+                    $"Anim_Land must interrupt immediately into StandingLocomotion when sprinting continuously.\n{trace}");
+                FrameSideProfile();
+                CaptureCameraPng(mainCam, "v20_f5_land_sprint_flow.png");
+                fps.ClearSyntheticInput();
             }
             finally
             {
-                if (previewCam != null) previewCam.enabled = prevPreviewCamEnabled;
+                if (fps != null) fps.ClearSyntheticInput();
+                if (player != null) player.enabled = prevPlayerEnabled;
+                if (fps != null) fps.TeleportTo(origPlayerPos);
+                if (mainCam != null)
+                {
+                    mainCam.transform.position = origMainCamPos;
+                    mainCam.transform.rotation = origMainCamRot;
+                }
+                if (previewCam != null)
+                {
+                    previewCam.transform.localPosition = origPreviewPos;
+                    previewCam.transform.localRotation = origPreviewRot;
+                    previewCam.enabled = prevPreviewCamEnabled;
+                }
                 session.RestoreCharacterAppearance(origAppearance);
                 charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
             }

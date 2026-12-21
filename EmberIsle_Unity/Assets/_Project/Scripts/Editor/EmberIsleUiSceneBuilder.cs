@@ -67,7 +67,8 @@ namespace EmberIsle.Editor
             UiSpriteSet sprites,
             GameObject masterCharFbx = null,
             RuntimeAnimatorController survivor3PCtrl = null,
-            Cubemap studioCubemap = null)
+            Cubemap studioCubemap = null,
+            GameFeelConfigSO feelConfig = null)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -83,7 +84,7 @@ namespace EmberIsle.Editor
                 hairMeshes, hairMatsPerStyle,
                 facialHairMeshes, facialHairMatsPerStyle,
                 accessoryMeshes, accessoryMatsPerStyle,
-                masterCharFbx, survivor3PCtrl, studioCubemap);
+                masterCharFbx, survivor3PCtrl, studioCubemap, feelConfig);
 
             // 2. EventSystem (New Input System)
             var esGo = new GameObject("EventSystem");
@@ -830,28 +831,36 @@ namespace EmberIsle.Editor
             BloodMoonAlertBanner bmBannerCtrl = canvasGo.AddComponent<BloodMoonAlertBanner>();
             bmBannerCtrl.Configure(timeEv, bmBanner.rectTransform, bmCg, bmGlowTrim, bmTitle, bmSub);
 
-            // 13. Diegetic World-Space 3D Badge Canvas
-            var wbCanvasGo = new GameObject("EmberIsle_WorldBadge_Canvas");
-            Canvas wbCanvas = wbCanvasGo.AddComponent<Canvas>();
-            wbCanvas.renderMode = RenderMode.WorldSpace;
-            wbCanvasGo.transform.localScale = Vector3.one * 0.0045f;
-            RectTransform wbRt = wbCanvasGo.GetComponent<RectTransform>();
-            wbRt.sizeDelta = new Vector2(460f, 130f);
-            CanvasGroup wbCg = wbCanvasGo.AddComponent<CanvasGroup>();
+            // 13. Screen-Space Overlay Projected World Badge (renders ABOVE all 3D geometry, BELOW modal panels!)
+            Image wbPlate = CreateGlassPanel(canvasGo.transform, "WorldBadgeCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(310f, 82f), modalBg, sprites);
+            wbPlate.raycastTarget = false;
+            wbPlate.transform.SetSiblingIndex(2); // Right after EdgeVignette & Crosshair -> under all modals & HUD alerts!
+            CanvasGroup wbCg = wbPlate.gameObject.AddComponent<CanvasGroup>();
+            wbCg.alpha = 0f;
+            wbCg.blocksRaycasts = false;
+            wbCg.interactable = false;
 
-            Image wbPlate = CreateGlassPanel(wbCanvasGo.transform, "BadgePlate", Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, modalBg, sprites);
-            Image wbAccent = CreatePanel(wbPlate.transform, "Accent", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(4f, 0f), new Vector2(8f, 0f), new Color(1f, 0.65f, 0.24f, 1f), sprites.whiteFill);
-            Text wbTitle = CreateText(wbPlate.transform, "Title", "Station", 24, TextAnchor.UpperLeft, Color.white, font);
-            wbTitle.rectTransform.offsetMin = new Vector2(22f, 52f);
-            wbTitle.rectTransform.offsetMax = new Vector2(-16f, -12f);
-            Text wbSub = CreateText(wbPlate.transform, "Subtitle", "Status", 18, TextAnchor.MiddleLeft, new Color(0.80f, 0.90f, 0.96f), font);
-            wbSub.rectTransform.offsetMin = new Vector2(22f, 26f);
-            wbSub.rectTransform.offsetMax = new Vector2(-16f, -48f);
-            Image wbTrack = CreatePanel(wbPlate.transform, "ProgressTrack", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(4f, 14f), new Vector2(-36f, 12f), new Color(0.03f, 0.05f, 0.08f, 0.95f), sprites.whiteFill);
+            Image wbAccent = CreatePanel(wbPlate.transform, "Accent", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(3f, 0f), new Vector2(6f, 0f), new Color(1f, 0.65f, 0.24f, 1f), sprites.whiteFill);
+            wbAccent.raycastTarget = false;
+            Text wbTitle = CreateText(wbPlate.transform, "Title", "Station", 17, TextAnchor.UpperLeft, Color.white, font);
+            wbTitle.fontStyle = FontStyle.Bold;
+            wbTitle.raycastTarget = false;
+            wbTitle.rectTransform.offsetMin = new Vector2(16f, 34f);
+            wbTitle.rectTransform.offsetMax = new Vector2(-12f, -8f);
+            Text wbSub = CreateText(wbPlate.transform, "Subtitle", "Status", 12, TextAnchor.MiddleLeft, new Color(0.80f, 0.90f, 0.96f), font);
+            wbSub.raycastTarget = false;
+            wbSub.rectTransform.offsetMin = new Vector2(16f, 18f);
+            wbSub.rectTransform.offsetMax = new Vector2(-12f, -32f);
+            Image wbTrack = CreatePanel(wbPlate.transform, "ProgressTrack", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(2f, 9f), new Vector2(-28f, 7f), new Color(0.03f, 0.05f, 0.08f, 0.95f), sprites.whiteFill);
+            wbTrack.raycastTarget = false;
             Image wbFill = CreateFillBar(wbTrack.transform, new Color(1f, 0.65f, 0.24f, 1f), sprites);
+            wbFill.raycastTarget = false;
 
-            DiegeticWorldBadgeController wbCtrl = wbCanvasGo.AddComponent<DiegeticWorldBadgeController>();
-            wbCtrl.Configure(worldBadgeEv, wbCanvasGo.transform, wbCg, wbAccent, wbFill, wbTrack.gameObject, wbTitle, wbSub);
+            DiegeticWorldBadgeController wbCtrl = canvasGo.AddComponent<DiegeticWorldBadgeController>();
+            wbCtrl.Configure(
+                worldBadgeEv, wbPlate.transform, wbCg, wbAccent, wbFill, wbTrack.gameObject, wbTitle, wbSub,
+                wbPlate.rectTransform, canvasGo.GetComponent<RectTransform>(), canvas,
+                new[] { invPanelImg.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject });
 
             // 14. Clean Edit-Mode State: Hide all modal overlays until opened at runtime
             invPanelImg.gameObject.SetActive(false);
@@ -918,7 +927,8 @@ namespace EmberIsle.Editor
             Mesh[] accessoryMeshes, Material[][] accessoryMatsPerStyle,
             GameObject masterCharFbx = null,
             RuntimeAnimatorController survivor3PCtrl = null,
-            Cubemap studioCubemap = null)
+            Cubemap studioCubemap = null,
+            GameFeelConfigSO feelConfig = null)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);
@@ -953,6 +963,7 @@ namespace EmberIsle.Editor
             GameObject[] facialRoots;
             GameObject[] accRoots;
             GameObject[] outfitDetailRoots = null;
+            HairSpringBone studioHairSpring = null;
 
             if (masterCharFbx != null)
             {
@@ -975,6 +986,7 @@ namespace EmberIsle.Editor
 
                 EmberIsleAssetImporter.CollectCharacterVariantGroups(
                     charGo.transform, out bodyRoots, out hairRoots, out facialRoots, out accRoots, out outfitDetailRoots);
+                studioHairSpring = EmberIsleAssetImporter.WireHairSpringBone(charGo.transform, feelConfig, charGo.transform, isStudio: true);
             }
             else
             {
@@ -1040,7 +1052,7 @@ namespace EmberIsle.Editor
             }
 
             CharacterPreviewStageController ctrl = studioGo.AddComponent<CharacterPreviewStageController>();
-            ctrl.Configure(profile, pivotGo.transform, cam, bodyRoots, hairRoots, facialRoots, accRoots, outfitDetailRoots);
+            ctrl.Configure(profile, pivotGo.transform, cam, bodyRoots, hairRoots, facialRoots, accRoots, outfitDetailRoots, studioHairSpring);
             return ctrl;
         }
 

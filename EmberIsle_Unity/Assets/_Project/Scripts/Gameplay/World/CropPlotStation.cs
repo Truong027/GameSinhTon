@@ -178,7 +178,7 @@ namespace EmberIsle.Gameplay
                 snapshot = new WorldBadgeSnapshot
                 {
                     visible = true,
-                    worldPosition = transform.position + Vector3.up * 1.15f,
+                    worldPosition = transform.position + Vector3.up * 1.30f,
                     title = "Crop Plot",
                     subtitle = "Hold Seed & Press [E] to Plant",
                     progress = 0f,
@@ -198,7 +198,7 @@ namespace EmberIsle.Gameplay
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 1.25f,
+                worldPosition = transform.position + Vector3.up * 1.30f,
                 title = cropName,
                 subtitle = sub,
                 progress = _growth.Progress,

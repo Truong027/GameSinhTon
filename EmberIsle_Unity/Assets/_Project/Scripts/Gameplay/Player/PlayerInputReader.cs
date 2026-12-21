@@ -8,6 +8,7 @@ namespace EmberIsle.Gameplay
         public Vector2 Move { get; private set; }
         public Vector2 LookDelta { get; private set; }
         public bool SprintHeld { get; private set; }
+        public bool CrouchHeld { get; private set; }
         public bool JumpPressed { get; private set; }
         public bool JumpHeld { get; private set; }
         public bool PrimaryPressed { get; private set; }
@@ -56,6 +57,7 @@ namespace EmberIsle.Gameplay
             LookDelta = look;
 
             SprintHeld = (kb != null && kb.leftShiftKey.isPressed) || (pad != null && pad.leftStickButton.isPressed);
+            CrouchHeld = (kb != null && (kb.cKey.isPressed || kb.leftCtrlKey.isPressed)) || (pad != null && pad.buttonEast.isPressed);
             JumpPressed = (kb != null && kb.spaceKey.wasPressedThisFrame) || (pad != null && pad.buttonSouth.wasPressedThisFrame);
             JumpHeld = (kb != null && kb.spaceKey.isPressed) || (pad != null && pad.buttonSouth.isPressed);
             PrimaryPressed = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (pad != null && pad.rightTrigger.wasPressedThisFrame);

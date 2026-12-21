@@ -216,7 +216,10 @@ namespace EmberIsle.Gameplay
             float speedRatio = _fps.HorizontalVelocity.magnitude / 8f;
             TickEnvironmentAndVitals(dt);
             _viewmodelRig?.TickVisuals(dt, _input.LookDelta, speedRatio);
-            _characterSync?.TickThirdPersonMotion(dt, speedRatio, _fps.IsSprinting);
+            Vector3 hairWind = _weather != null
+                ? new Vector3(1.8f + _weather.RainIntensity * 3.6f + _weather.AshIntensity * 2.4f, 0f, 0.9f + _weather.MistIntensity * 1.4f)
+                : new Vector3(1.4f, 0f, 0.6f);
+            _characterSync?.TickThirdPersonMotion(dt, speedRatio, _fps.IsSprinting, _fps.IsGrounded, _fps.HorizontalVelocity, hairWind, _fps.IsCrouching, _fps.VerticalVelocity, _fps.ConsumeJustJumped());
         }
 
         private void HandleHotbarSelection()
@@ -303,6 +306,7 @@ namespace EmberIsle.Gameplay
             float cooldown = item != null && item.useCooldown > 0f ? item.useCooldown : 0.42f;
             _actionCooldownTimer = cooldown;
             _viewmodelRig?.TriggerSwing();
+            _characterSync?.TriggerThirdPersonSwing();
 
             if (!Vitals.TryConsumeStamina(6f))
             {
@@ -354,6 +358,7 @@ namespace EmberIsle.Gameplay
             Inventory.ConsumeDurability(SelectedHotbarIndex, 2f);
             _actionCooldownTimer = bow.useCooldown > 0f ? bow.useCooldown : 0.65f;
             _viewmodelRig?.TriggerSwing();
+            _characterSync?.TriggerThirdPersonSwing();
             _sfx?.PlaySfx(SfxKind.BowShot, transform.position, 0.8f);
 
             if (_arrowPool != null && _cameraTransform != null)

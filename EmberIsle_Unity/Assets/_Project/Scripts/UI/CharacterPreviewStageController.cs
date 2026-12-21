@@ -14,14 +14,17 @@ namespace EmberIsle.UI
         [SerializeField] private GameObject[] _facialHairRoots;
         [SerializeField] private GameObject[] _accessoryRoots;
         [SerializeField] private GameObject[] _outfitDetailRoots;
+        [SerializeField] private HairSpringBone _hairSpringBone;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
         private readonly List<Renderer> _bodyRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _hairRenderers = new List<Renderer>(8);
         private readonly List<Renderer> _facialRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _accessoryRenderers = new List<Renderer>(4);
         private readonly List<Renderer> _outfitDetailRenderers = new List<Renderer>(4);
         private MaterialPropertyBlock _mpb;
+        private Animator _previewAnimator;
 
         public void Configure(
             CharacterProfileSO profile,
@@ -31,7 +34,8 @@ namespace EmberIsle.UI
             GameObject[] hairRoots,
             GameObject[] facialHairRoots,
             GameObject[] accessoryRoots,
-            GameObject[] outfitDetailRoots = null)
+            GameObject[] outfitDetailRoots = null,
+            HairSpringBone hairSpringBone = null)
         {
             _profile = profile;
             _turntablePivot = turntablePivot;
@@ -41,14 +45,33 @@ namespace EmberIsle.UI
             _facialHairRoots = facialHairRoots;
             _accessoryRoots = accessoryRoots;
             _outfitDetailRoots = outfitDetailRoots;
+            _hairSpringBone = hairSpringBone;
+            _previewAnimator = GetComponentInChildren<Animator>(true);
+            ForceStudioIdlePose();
             CacheRenderers();
             if (_previewCamera != null) _previewCamera.enabled = false;
+            if (_hairSpringBone != null)
+            {
+                _hairSpringBone.SetWind(new Vector3(1.6f, 0f, 0.7f));
+                _hairSpringBone.SetSimulationEnabled(false);
+            }
         }
 
         private void Awake()
         {
             _mpb = new MaterialPropertyBlock();
+            _previewAnimator = GetComponentInChildren<Animator>(true);
+            ForceStudioIdlePose();
             CacheRenderers();
+        }
+
+        private void ForceStudioIdlePose()
+        {
+            if (_previewAnimator == null) _previewAnimator = GetComponentInChildren<Animator>(true);
+            if (_previewAnimator != null && _previewAnimator.runtimeAnimatorController != null)
+            {
+                _previewAnimator.SetBool(IsGroundedHash, true);
+            }
         }
 
         private void CacheRenderers()
@@ -78,6 +101,8 @@ namespace EmberIsle.UI
         public void SetCameraEnabled(bool active)
         {
             if (_previewCamera != null) _previewCamera.enabled = active;
+            if (_hairSpringBone != null) _hairSpringBone.SetSimulationEnabled(active);
+            if (active) ForceStudioIdlePose();
         }
 
         public void RotateBy(float deltaYaw)
@@ -91,6 +116,7 @@ namespace EmberIsle.UI
         public void ApplyAppearance(CharacterAppearanceData data)
         {
             if (_profile == null) return;
+            ForceStudioIdlePose();
             data = _profile.Sanitize(data);
             if (_mpb == null) _mpb = new MaterialPropertyBlock();
 

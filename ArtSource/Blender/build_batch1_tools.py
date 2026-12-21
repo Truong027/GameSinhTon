@@ -22,7 +22,7 @@ ART_OUT = r"E:\GameNew\EmberIsle_Unity\Assets\_Project\Art\Meshes\Items"
 BLEND_OUT = r"E:\GameNew\ArtSource\Blender"
 PREVIEW_DIR = os.environ.get(
     "EMBERISLE_BLENDER_PREVIEW_DIR",
-    r"C:\Users\ongth\.gemini\antigravity\brain\af2dbdbd-4806-455a-8ed4-5edebb56fb04\scratch\blender_previews",
+    r"E:\GameNew\.local_scratch\blender_previews",
 )
 
 
@@ -200,6 +200,8 @@ def add_ergo_haft(bm: bmesh.types.BMesh, z_bot: float, z_top: float, wood_idx: i
 
 
 def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: str) -> None:
+    # Rotate 180 deg around Z so Blender -Y blades/bow-belly export to Unity +Z forward (with bakeAxisConversion=True)
+    bmesh.ops.rotate(bm, verts=bm.verts, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(math.pi, 3, "Z"))
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()

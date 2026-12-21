@@ -322,9 +322,38 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: FPArmature|FP_Grip_Bow
-      takeName: FPArmature|FP_Grip_Bow
-      internalID: -551284332082417286
+      name: FPArmature|FP_Grip_BowHold
+      takeName: FPArmature|FP_Grip_BowHold
+      internalID: 8717694315034627552
+      firstFrame: 0
+      lastFrame: 24
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: FPArmature|FP_Grip_Grip
+      takeName: FPArmature|FP_Grip_Grip
+      internalID: -7005751878881181371
       firstFrame: 0
       lastFrame: 24
       wrapMode: 0
@@ -380,9 +409,38 @@ ModelImporter:
       maskSource: {instanceID: 0}
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
-      name: FPArmature|FP_Grip_Tool
-      takeName: FPArmature|FP_Grip_Tool
-      internalID: -4540413713168594619
+      name: FPArmature|FP_Grip_Pinch
+      takeName: FPArmature|FP_Grip_Pinch
+      internalID: -8771313119809543767
+      firstFrame: 0
+      lastFrame: 24
+      wrapMode: 0
+      orientationOffsetY: 0
+      level: 0
+      cycleOffset: 0
+      loop: 0
+      hasAdditiveReferencePose: 0
+      loopTime: 1
+      loopBlend: 0
+      loopBlendOrientation: 0
+      loopBlendPositionY: 0
+      loopBlendPositionXZ: 0
+      keepOriginalOrientation: 0
+      keepOriginalPositionY: 1
+      keepOriginalPositionXZ: 0
+      heightFromFeet: 0
+      mirror: 0
+      bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000u
+      curves: []
+      events: []
+      transformMask: []
+      maskType: 3
+      maskSource: {instanceID: 0}
+      additiveReferencePoseFrame: 0
+    - serializedVersion: 16
+      name: FPArmature|FP_Grip_TwoHanded
+      takeName: FPArmature|FP_Grip_TwoHanded
+      internalID: -7896424499310684780
       firstFrame: 0
       lastFrame: 24
       wrapMode: 0

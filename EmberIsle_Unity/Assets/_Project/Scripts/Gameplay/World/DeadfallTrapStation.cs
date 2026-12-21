@@ -116,7 +116,7 @@ namespace EmberIsle.Gameplay
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 1.55f,
+                worldPosition = transform.position + Vector3.up * 2.15f,
                 title = "Deadfall Trap",
                 subtitle = sub,
                 progress = (float)_model.RemainingCharges / _model.MaxCharges,

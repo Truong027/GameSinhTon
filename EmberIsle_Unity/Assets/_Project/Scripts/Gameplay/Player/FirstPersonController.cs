@@ -4,7 +4,7 @@ using EmberIsle.Core;
 
 namespace EmberIsle.Gameplay
 {
-    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider))]
     public sealed class FirstPersonController : MonoBehaviour
     {
         [Header("References")]
@@ -14,40 +14,104 @@ namespace EmberIsle.Gameplay
 
         private static readonly RaycastHit[] SurfaceHits = new RaycastHit[4];
         private static readonly RaycastHit[] BoomHits = new RaycastHit[6];
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+        private static readonly RaycastHit[] StepHits = new RaycastHit[6];
+        private static readonly Collider[] ClearanceHits = new Collider[8];
 
-        private CharacterController _cc;
+        private const float StandingHeight = 1.85f;
+        private const float CrouchingHeight = 1.25f;
+        private const float MaxStepHeight = 0.38f;
+        private const float SlopeMinNormalY = 0.57f; // ~55 deg max walkable slope
+
+        private Rigidbody _rb;
+        private CapsuleCollider _capsule;
         private PlayerInputReader _input;
         private ISfxService _sfx;
         private Camera _mainCamera;
 
+        private float _yawDeg;
         private float _pitch;
         private float _verticalVelocity;
+        private float _preImpactVy;
         private float _coyoteTimer;
         private float _jumpBufferTimer;
+        private float _groundedGraceTimer;
+        private float _postJumpIgnoreGroundTimer;
         private float _moveBlend;
         private Vector3 _smoothedWishDir;
+        private Vector3 _groundNormal = Vector3.up;
         private float _bobTimer;
         private float _footstepAccum;
         private float _landDipTimer = -1f;
         private float _currentBoomDist;
+        private float _crouchOffset;
         private bool _wasGrounded = true;
         private bool _hadCameraOffset;
+        private bool _justJumped;
         private Vector3 _basePivotLocalPos;
+
+        // Cached Update() input consumed cleanly in FixedUpdate()
+        private Vector2 _cachedMoveInput;
+        private bool _cachedSprintHeld;
+        private bool _cachedCrouchHeld;
+        private bool _cachedJumpHeld;
+        private bool _cachedCanSprint = true;
+
+        // Optional synthetic input override for automated PlayMode physics tests
+        private bool _useSyntheticInput;
+        private Vector2 _synMove;
+        private bool _synSprint;
+        private bool _synCrouch;
+        private bool _synJumpHeld;
+        private bool _synJumpPending;
 
         public bool ControlsLocked { get; set; }
         public bool IsSprinting { get; private set; }
+        public bool IsCrouching { get; private set; }
         public bool IsInWater { get; private set; }
         public bool IsSwimming { get; private set; }
         public bool IsCameraUnderwater { get; private set; }
         public CameraViewMode CurrentViewMode { get; private set; } = CameraViewMode.FirstPerson;
-        public float YawDegrees => transform.eulerAngles.y;
+        public float YawDegrees => _yawDeg;
         public Vector3 HorizontalVelocity { get; private set; }
+        public bool RawIsGrounded { get; private set; } = true;
+        public bool IsGrounded { get; private set; } = true;
+        public float VerticalVelocity => _verticalVelocity;
+        public Rigidbody Body => _rb;
+
+        public bool ConsumeJustJumped()
+        {
+            bool v = _justJumped;
+            _justJumped = false;
+            return v;
+        }
+
+        public void SetSyntheticInput(Vector2 move, bool sprint, bool jumpPressed, bool crouch = false, bool jumpHeld = false)
+        {
+            _useSyntheticInput = true;
+            _synMove = Vector2.ClampMagnitude(move, 1f);
+            _synSprint = sprint;
+            _synCrouch = crouch;
+            _synJumpHeld = jumpHeld;
+            if (jumpPressed) _synJumpPending = true;
+        }
+
+        public void ClearSyntheticInput()
+        {
+            _useSyntheticInput = false;
+            _synMove = Vector2.zero;
+            _synSprint = false;
+            _synCrouch = false;
+            _synJumpHeld = false;
+            _synJumpPending = false;
+        }
 
         public void SetYaw(float yawDeg)
         {
-            Vector3 e = transform.eulerAngles;
-            e.y = yawDeg;
-            transform.eulerAngles = e;
+            _yawDeg = yawDeg;
+            Quaternion q = Quaternion.Euler(0f, _yawDeg, 0f);
+            transform.rotation = q;
+            if (_rb != null) _rb.rotation = q;
         }
 
         public void Configure(Transform cameraPivot, GameFeelConfigSO feelConfig, CinemachineImpulseSource impulseSource)
@@ -64,9 +128,22 @@ namespace EmberIsle.Gameplay
 
         private void Awake()
         {
-            _cc = GetComponent<CharacterController>();
+            _rb = GetComponent<Rigidbody>();
+            _capsule = GetComponent<CapsuleCollider>();
             _input = GetComponent<PlayerInputReader>();
             _sfx = FindAnyObjectByType<AudioManager>();
+            _yawDeg = transform.eulerAngles.y;
+
+            if (_rb != null)
+            {
+                _rb.useGravity = false;
+                _rb.interpolation = RigidbodyInterpolation.Interpolate;
+                _rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+                _rb.constraints = RigidbodyConstraints.FreezeRotation;
+                _rb.linearDamping = 0f;
+                _rb.angularDamping = 0.05f;
+            }
+
             if (_cameraPivot != null)
             {
                 _basePivotLocalPos = _cameraPivot.localPosition;
@@ -89,53 +166,169 @@ namespace EmberIsle.Gameplay
 
         public void TickMovement(float deltaTime, bool canSprint)
         {
-            if (_cc == null || _input == null) return;
+            if (_rb == null || _capsule == null) return;
             deltaTime = Mathf.Min(deltaTime, 0.05f);
+
+            _cachedCanSprint = canSprint;
+
+            if (ControlsLocked)
+            {
+                _cachedMoveInput = Vector2.zero;
+                _cachedSprintHeld = false;
+                _cachedCrouchHeld = false;
+                _cachedJumpHeld = false;
+                IsSprinting = false;
+                return;
+            }
+
+            if (_useSyntheticInput)
+            {
+                _cachedMoveInput = _synMove;
+                _cachedSprintHeld = _synSprint;
+                _cachedCrouchHeld = _synCrouch;
+                _cachedJumpHeld = _synJumpHeld;
+                if (_synJumpPending)
+                {
+                    float bufferWindow = _feelConfig != null ? _feelConfig.jumpBufferTime : 0.12f;
+                    _jumpBufferTimer = bufferWindow;
+                    _synJumpPending = false;
+                }
+            }
+            else if (_input != null)
+            {
+                float sensitivity = _feelConfig != null ? _feelConfig.lookSensitivity : 0.14f;
+                Vector2 look = _input.LookDelta * sensitivity;
+                _yawDeg += look.x;
+                _pitch = Mathf.Clamp(_pitch - look.y, -82f, 82f);
+                transform.rotation = Quaternion.Euler(0f, _yawDeg, 0f);
+                if (_cameraPivot != null)
+                {
+                    _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                }
+
+                _cachedMoveInput = _input.Move;
+                _cachedSprintHeld = _input.SprintHeld;
+                _cachedCrouchHeld = _input.CrouchHeld;
+                _cachedJumpHeld = _input.JumpHeld;
+
+                if (_input.JumpPressed)
+                {
+                    float bufferWindow = _feelConfig != null ? _feelConfig.jumpBufferTime : 0.12f;
+                    _jumpBufferTimer = bufferWindow;
+                }
+            }
+
+            bool hasInput = _cachedMoveInput.sqrMagnitude > 0.01f;
+            UpdateHeadBobAndFootsteps(deltaTime, hasInput);
+        }
+
+        private void FixedUpdate()
+        {
+            if (_rb == null || _capsule == null) return;
+            float fdt = Time.fixedDeltaTime;
+
+            // Keep physics body yaw aligned with Update() look direction without fighting interpolation
+            _rb.MoveRotation(Quaternion.Euler(0f, _yawDeg, 0f));
+
+            float waterLevel = IslandTopology.WaterLevel;
+            Vector3 rbPos = _rb.position;
+            IsInWater = rbPos.y < waterLevel + 0.15f;
+            IsSwimming = rbPos.y < waterLevel - 0.58f;
+            IsCameraUnderwater = _cameraPivot != null && _cameraPivot.position.y < waterLevel - 0.04f;
+
+            float gravity = _feelConfig != null ? _feelConfig.gravity : -22f;
+            float coyoteWindow = _feelConfig != null ? _feelConfig.coyoteTime : 0.12f;
+            float groundedGrace = _feelConfig != null ? Mathf.Max(0.11f, _feelConfig.groundedGraceTime) : 0.11f;
+
+            if (_postJumpIgnoreGroundTimer > 0f)
+            {
+                _postJumpIgnoreGroundTimer = Mathf.Max(0f, _postJumpIgnoreGroundTimer - fdt);
+            }
+            if (_jumpBufferTimer > 0f)
+            {
+                _jumpBufferTimer = Mathf.Max(0f, _jumpBufferTimer - fdt);
+            }
+
+            bool hitGround = (_postJumpIgnoreGroundTimer <= 0f) && !IsSwimming && CheckGrounded(rbPos, out _groundNormal);
+            RawIsGrounded = hitGround;
 
             if (ControlsLocked)
             {
                 IsSprinting = false;
                 HorizontalVelocity = Vector3.zero;
-                _verticalVelocity += (_feelConfig != null ? _feelConfig.gravity : -22f) * deltaTime;
-                if (_cc.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
-                _cc.Move(new Vector3(0f, _verticalVelocity, 0f) * deltaTime);
-                UpdateCameraBoomAndImpulse(deltaTime, immediate: false);
+                if (hitGround)
+                {
+                    _verticalVelocity = 0f;
+                    _rb.linearVelocity = Vector3.zero;
+                    _groundedGraceTimer = groundedGrace;
+                    _coyoteTimer = coyoteWindow;
+                    IsGrounded = true;
+                }
+                else
+                {
+                    _groundedGraceTimer = Mathf.Max(0f, _groundedGraceTimer - fdt);
+                    IsGrounded = _groundedGraceTimer > 0f;
+                    _verticalVelocity = Mathf.Clamp(_rb.linearVelocity.y + gravity * fdt, -28f, 14f);
+                    _rb.linearVelocity = new Vector3(0f, _verticalVelocity, 0f);
+                }
+                _wasGrounded = hitGround;
                 return;
             }
 
-            float sensitivity = _feelConfig != null ? _feelConfig.lookSensitivity : 0.14f;
-            Vector2 look = _input.LookDelta * sensitivity;
-            transform.Rotate(Vector3.up * look.x);
-            _pitch = Mathf.Clamp(_pitch - look.y, -82f, 82f);
-            if (_cameraPivot != null)
+            if (hitGround)
             {
-                _cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+                if (!_wasGrounded && _preImpactVy < -7.2f)
+                {
+                    _landDipTimer = 0f;
+                    TriggerImpulse(_feelConfig != null ? _feelConfig.landImpulseStrength : 0.14f);
+                    PlaySurfaceFootstep();
+                }
+                _groundedGraceTimer = groundedGrace;
+                _coyoteTimer = coyoteWindow;
+                IsGrounded = true;
             }
+            else
+            {
+                _groundedGraceTimer = Mathf.Max(0f, _groundedGraceTimer - fdt);
+                _coyoteTimer = Mathf.Max(0f, _coyoteTimer - fdt);
+                IsGrounded = _groundedGraceTimer > 0f;
+            }
+            _wasGrounded = hitGround;
 
-            Vector2 moveInput = _input.Move;
+            Vector2 moveInput = _cachedMoveInput;
             bool hasInput = moveInput.sqrMagnitude > 0.01f;
 
-            float waterLevel = IslandTopology.WaterLevel;
-            IsInWater = transform.position.y < waterLevel + 0.15f;
-            IsSwimming = transform.position.y < waterLevel - 0.58f;
-            IsCameraUnderwater = _cameraPivot != null && _cameraPivot.position.y < waterLevel - 0.04f;
+            bool wantsCrouch = !IsSwimming && _cachedCrouchHeld;
+            if (!wantsCrouch && IsCrouching && !CanStandUp(rbPos))
+            {
+                wantsCrouch = true;
+            }
+            IsCrouching = wantsCrouch;
+            IsSprinting = !IsCrouching && hasInput && _cachedSprintHeld && _cachedCanSprint && moveInput.y > 0.1f;
 
-            IsSprinting = hasInput && _input.SprintHeld && canSprint && moveInput.y > 0.1f;
+            float targetHeight = IsCrouching ? CrouchingHeight : StandingHeight;
+            float crouchLerp = 1f - Mathf.Exp(-12f * fdt);
+            _capsule.height = Mathf.Lerp(_capsule.height, targetHeight, crouchLerp);
+            Vector3 capCenter = _capsule.center;
+            capCenter.y = _capsule.height * 0.5f;
+            _capsule.center = capCenter;
+            _crouchOffset = Mathf.Lerp(_crouchOffset, IsCrouching ? -0.48f : 0f, crouchLerp);
 
-            float accelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.accelDuration) : 0.14f;
-            float decelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.decelDuration) : 0.11f;
+            float accelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.accelDuration) : 0.12f;
+            float decelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.decelDuration) : 0.10f;
             _moveBlend = hasInput
-                ? Mathf.MoveTowards(_moveBlend, 1f, deltaTime / accelDuration)
-                : Mathf.MoveTowards(_moveBlend, 0f, deltaTime / decelDuration);
+                ? Mathf.MoveTowards(_moveBlend, 1f, fdt / accelDuration)
+                : Mathf.MoveTowards(_moveBlend, 0f, fdt / decelDuration);
 
             AnimationCurve curve = hasInput
                 ? (_feelConfig != null ? _feelConfig.accelerationCurve : null)
                 : (_feelConfig != null ? _feelConfig.decelerationCurve : null);
-            float curveFactor = curve != null ? curve.Evaluate(_moveBlend) : _moveBlend;
+            float curveFactor = curve != null && curve.length >= 2 ? curve.Evaluate(_moveBlend) : _moveBlend;
 
             float targetSpeed = IsSprinting
-                ? (_feelConfig != null ? _feelConfig.sprintSpeed : 9f)
+                ? (_feelConfig != null ? _feelConfig.sprintSpeed : 9.0f)
                 : (_feelConfig != null ? _feelConfig.walkSpeed : 5.6f);
+            if (IsCrouching) targetSpeed *= (_feelConfig != null ? _feelConfig.crouchSpeedMultiplier : 0.55f);
             if (IsSwimming) targetSpeed *= 0.68f;
             else if (IsInWater) targetSpeed *= 0.85f;
 
@@ -144,74 +337,196 @@ namespace EmberIsle.Gameplay
                 Transform aimBasis = _cameraPivot != null ? _cameraPivot : transform;
                 Vector3 swimDir = (transform.right * moveInput.x + aimBasis.forward * moveInput.y);
                 if (swimDir.sqrMagnitude > 1f) swimDir.Normalize();
-                HorizontalVelocity = new Vector3(swimDir.x, 0f, swimDir.z) * (targetSpeed * curveFactor);
+                Vector3 horizSwim = new Vector3(swimDir.x, 0f, swimDir.z) * (targetSpeed * curveFactor);
 
                 float surfaceTargetY = waterLevel - 0.68f;
-                float buoyancy = Mathf.Clamp((surfaceTargetY - transform.position.y) * 3.5f, -3.5f, 4.2f);
+                float buoyancy = Mathf.Clamp((surfaceTargetY - rbPos.y) * 3.5f, -3.5f, 4.2f);
                 float verticalSwim = swimDir.y * targetSpeed * curveFactor;
-                if (_input.JumpHeld) verticalSwim = Mathf.Max(verticalSwim, 3.2f);
-                _verticalVelocity = Mathf.Clamp(Mathf.Lerp(_verticalVelocity, buoyancy + verticalSwim, deltaTime * 5f), -12f, 6f);
+                if (_cachedJumpHeld) verticalSwim = Mathf.Max(verticalSwim, 3.2f);
+                _verticalVelocity = Mathf.Clamp(Mathf.Lerp(_verticalVelocity, buoyancy + verticalSwim, fdt * 5f), -12f, 6f);
+                _preImpactVy = _verticalVelocity;
 
-                _cc.Move((HorizontalVelocity + new Vector3(0f, _verticalVelocity, 0f)) * deltaTime);
-                UpdateHeadBobAndFootsteps(deltaTime, hasInput);
-                UpdateCameraBoomAndImpulse(deltaTime, immediate: false);
+                HorizontalVelocity = horizSwim;
+                _rb.linearVelocity = new Vector3(horizSwim.x, _verticalVelocity, horizSwim.z);
                 return;
             }
 
             Vector3 wishDir = (transform.right * moveInput.x + transform.forward * moveInput.y);
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
-            float dirSmooth = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.directionSmoothTime) : 0.08f;
+            float dirSmooth = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.directionSmoothTime) : 0.07f;
+            float smoothRate = hitGround ? dirSmooth : dirSmooth * 1.85f;
             _smoothedWishDir = hasInput
-                ? Vector3.Lerp(_smoothedWishDir, wishDir, 1f - Mathf.Exp(-deltaTime / dirSmooth))
-                : Vector3.Lerp(_smoothedWishDir, Vector3.zero, 1f - Mathf.Exp(-deltaTime / (dirSmooth * 1.3f)));
-            HorizontalVelocity = _smoothedWishDir * (targetSpeed * curveFactor);
+                ? Vector3.Lerp(_smoothedWishDir, wishDir, 1f - Mathf.Exp(-fdt / smoothRate))
+                : Vector3.Lerp(_smoothedWishDir, Vector3.zero, 1f - Mathf.Exp(-fdt / (smoothRate * 1.25f)));
 
-            // Coyote time & jump input buffering
-            float coyoteWindow = _feelConfig != null ? _feelConfig.coyoteTime : 0.14f;
-            float bufferWindow = _feelConfig != null ? _feelConfig.jumpBufferTime : 0.14f;
+            Vector3 desiredHoriz = _smoothedWishDir * (targetSpeed * curveFactor);
+            _preImpactVy = _rb.linearVelocity.y;
 
-            float preImpactVy = _verticalVelocity;
-            if (_cc.isGrounded)
-            {
-                if (!_wasGrounded && preImpactVy < -7.2f)
-                {
-                    _landDipTimer = 0f;
-                    TriggerImpulse(_feelConfig != null ? _feelConfig.landImpulseStrength : 0.14f);
-                    PlaySurfaceFootstep();
-                }
-                _coyoteTimer = coyoteWindow;
-                if (_verticalVelocity < 0f) _verticalVelocity = -2.2f;
-            }
-            else
-            {
-                _coyoteTimer -= deltaTime;
-            }
-            _wasGrounded = _cc.isGrounded;
-
-            if (_input.JumpPressed)
-            {
-                _jumpBufferTimer = bufferWindow;
-            }
-            else
-            {
-                _jumpBufferTimer -= deltaTime;
-            }
-
-            float gravity = _feelConfig != null ? _feelConfig.gravity : -22f;
+            // Jump Execution (Coyote Time + Input Buffer)
             if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
             {
                 float jumpHeight = _feelConfig != null ? _feelConfig.jumpHeight : 1.45f;
                 _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
+                _groundedGraceTimer = 0f;
+                _postJumpIgnoreGroundTimer = 0.12f;
+                RawIsGrounded = false;
+                IsGrounded = false;
+                _wasGrounded = false;
+                _justJumped = true;
+
+                HorizontalVelocity = desiredHoriz;
+                _rb.linearVelocity = new Vector3(desiredHoriz.x, _verticalVelocity, desiredHoriz.z);
+                return;
             }
 
-            _verticalVelocity = Mathf.Clamp(_verticalVelocity + gravity * deltaTime, -28f, 14f);
-            Vector3 motion = HorizontalVelocity + new Vector3(0f, _verticalVelocity, 0f);
-            _cc.Move(motion * deltaTime);
+            Vector3 finalVel;
+            if (hitGround)
+            {
+                if (desiredHoriz.sqrMagnitude < 0.0004f)
+                {
+                    // Prevent passive downhill sliding on slopes when idle
+                    finalVel = Vector3.zero;
+                    _verticalVelocity = 0f;
+                }
+                else
+                {
+                    Vector3 slopeDir = Vector3.ProjectOnPlane(desiredHoriz, _groundNormal);
+                    if (slopeDir.sqrMagnitude > 0.0001f)
+                    {
+                        slopeDir.Normalize();
+                        finalVel = slopeDir * desiredHoriz.magnitude;
+                    }
+                    else
+                    {
+                        finalVel = desiredHoriz;
+                    }
 
-            UpdateHeadBobAndFootsteps(deltaTime, hasInput);
-            UpdateCameraBoomAndImpulse(deltaTime, immediate: false);
+                    // Prevent crest micro-hop at sprint speed while maintaining smooth uphill climb and firm downhill adhesion
+                    float stickDown = slopeDir.y > 0.05f ? 1.5f : 4.2f;
+                    finalVel.y -= stickDown;
+
+                    // Subtle low-step assist (<= 0.38m) for built floors/foundations
+                    if (TryStepUp(rbPos, desiredHoriz.normalized, fdt))
+                    {
+                        finalVel.y = Mathf.Max(finalVel.y, 2.2f);
+                    }
+                    _verticalVelocity = finalVel.y;
+                }
+            }
+            else
+            {
+                float curVy = _rb.linearVelocity.y;
+                if (curVy < -28f) curVy = -28f;
+                _verticalVelocity = Mathf.Clamp(curVy + gravity * fdt, -28f, 14f);
+                finalVel = new Vector3(desiredHoriz.x, _verticalVelocity, desiredHoriz.z);
+            }
+
+            _rb.linearVelocity = finalVel;
+            HorizontalVelocity = new Vector3(finalVel.x, 0f, finalVel.z);
+        }
+
+        private void LateUpdate()
+        {
+            if (!_useSyntheticInput)
+            {
+                transform.rotation = Quaternion.Euler(0f, _yawDeg, 0f);
+            }
+            UpdateCameraBoomAndImpulse(Time.deltaTime, immediate: false);
+        }
+
+        private bool CheckGrounded(Vector3 pos, out Vector3 bestNormal)
+        {
+            bestNormal = Vector3.up;
+            float r = _capsule.radius * 0.78f;
+            float startOffset = 0.90f;
+            float extraReach = _wasGrounded ? 0.28f : 0.14f;
+            float castDist = (startOffset - r) + extraReach;
+            Vector3 origin = pos + Vector3.up * startOffset;
+
+            int count = Physics.SphereCastNonAlloc(origin, r, Vector3.down, GroundHits, castDist, ~0, QueryTriggerInteraction.Ignore);
+            float closest = float.MaxValue;
+            bool found = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = GroundHits[i];
+                if (hit.collider == null || hit.collider == _capsule || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.normal.y < SlopeMinNormalY) continue;
+                if (hit.point.y > pos.y + 0.35f) continue;
+                if (hit.distance < closest)
+                {
+                    closest = hit.distance;
+                    bestNormal = hit.normal;
+                    found = true;
+                }
+            }
+
+            if (found) return true;
+
+            // Fallback center raycast for narrow terrain creases
+            int rayCount = Physics.RaycastNonAlloc(origin, Vector3.down, GroundHits, startOffset + extraReach, ~0, QueryTriggerInteraction.Ignore);
+            closest = float.MaxValue;
+            for (int i = 0; i < rayCount; i++)
+            {
+                RaycastHit hit = GroundHits[i];
+                if (hit.collider == null || hit.collider == _capsule || hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.normal.y < SlopeMinNormalY) continue;
+                if (hit.point.y > pos.y + 0.35f) continue;
+                if (hit.distance < closest)
+                {
+                    closest = hit.distance;
+                    bestNormal = hit.normal;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private bool TryStepUp(Vector3 pos, Vector3 moveDir, float fdt)
+        {
+            float probeDist = _capsule.radius + Mathf.Max(0.10f, 5.0f * fdt);
+            Vector3 lowOrigin = pos + Vector3.up * 0.10f;
+            int lowHits = Physics.RaycastNonAlloc(lowOrigin, moveDir, StepHits, probeDist, ~0, QueryTriggerInteraction.Ignore);
+            bool hitLow = false;
+            for (int i = 0; i < lowHits; i++)
+            {
+                Collider col = StepHits[i].collider;
+                if (col == null || col == _capsule || col.transform.IsChildOf(transform)) continue;
+                if (StepHits[i].normal.y < 0.35f)
+                {
+                    hitLow = true;
+                    break;
+                }
+            }
+            if (!hitLow) return false;
+
+            Vector3 highOrigin = pos + Vector3.up * (MaxStepHeight + 0.08f);
+            int highHits = Physics.RaycastNonAlloc(highOrigin, moveDir, StepHits, probeDist + 0.08f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < highHits; i++)
+            {
+                Collider col = StepHits[i].collider;
+                if (col == null || col == _capsule || col.transform.IsChildOf(transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private bool CanStandUp(Vector3 pos)
+        {
+            float r = _capsule.radius * 0.85f;
+            Vector3 p0 = pos + Vector3.up * (CrouchingHeight - r);
+            Vector3 p1 = pos + Vector3.up * (StandingHeight - r);
+            int count = Physics.OverlapCapsuleNonAlloc(p0, p1, r, ClearanceHits, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider col = ClearanceHits[i];
+                if (col == null || col == _capsule || col.transform.IsChildOf(transform)) continue;
+                return false;
+            }
+            return true;
         }
 
         public void TriggerImpulse(float strength)
@@ -230,7 +545,7 @@ namespace EmberIsle.Gameplay
             float bestGroundY = float.NegativeInfinity;
             for (int i = 0; i < hits.Length; i++)
             {
-                if (hits[i].collider == null || hits[i].collider == _cc || hits[i].collider.transform.IsChildOf(transform)) continue;
+                if (hits[i].collider == null || hits[i].collider == _capsule || hits[i].collider.transform.IsChildOf(transform)) continue;
                 if (hits[i].point.y > bestGroundY) bestGroundY = hits[i].point.y;
             }
             if (bestGroundY > float.NegativeInfinity && position.y < bestGroundY + 0.06f)
@@ -238,11 +553,27 @@ namespace EmberIsle.Gameplay
                 position.y = bestGroundY + 0.06f;
             }
 
-            bool wasEnabled = _cc.enabled;
-            _cc.enabled = false;
+            if (_rb != null)
+            {
+                _rb.linearVelocity = Vector3.zero;
+                _rb.angularVelocity = Vector3.zero;
+                _rb.position = position;
+            }
             transform.position = position;
+            HorizontalVelocity = Vector3.zero;
             _verticalVelocity = 0f;
-            _cc.enabled = wasEnabled;
+            _preImpactVy = 0f;
+            _postJumpIgnoreGroundTimer = 0f;
+            _groundedGraceTimer = _feelConfig != null ? _feelConfig.groundedGraceTime : 0.08f;
+
+            float waterLevel = IslandTopology.WaterLevel;
+            IsInWater = position.y < waterLevel + 0.15f;
+            IsSwimming = position.y < waterLevel - 0.58f;
+            IsCameraUnderwater = _cameraPivot != null && _cameraPivot.position.y < waterLevel - 0.04f;
+            IsGrounded = !IsSwimming;
+            RawIsGrounded = !IsSwimming;
+
+            Physics.SyncTransforms();
             UpdateCameraBoomAndImpulse(0.02f, immediate: true);
         }
 
@@ -264,7 +595,7 @@ namespace EmberIsle.Gameplay
                 }
             }
 
-            if ((_cc.isGrounded || IsSwimming) && hasInput)
+            if ((IsGrounded || IsSwimming) && hasInput)
             {
                 float freq = (_feelConfig != null ? _feelConfig.headBobFrequency : 9.5f) * (IsSprinting ? 1.35f : 1f) * (IsSwimming ? 0.55f : 1f);
                 float amp = (_feelConfig != null ? _feelConfig.headBobAmplitude : 0.042f) * (IsSwimming ? 0.65f : 1f)
@@ -272,10 +603,10 @@ namespace EmberIsle.Gameplay
                 _bobTimer += deltaTime * freq;
                 _cameraPivot.localPosition = _basePivotLocalPos + new Vector3(
                     Mathf.Cos(_bobTimer * 0.5f) * amp * 0.6f,
-                    Mathf.Sin(_bobTimer) * amp + landDipY,
+                    Mathf.Sin(_bobTimer) * amp + landDipY + _crouchOffset,
                     0f);
 
-                _footstepAccum += deltaTime * (IsSwimming ? 1.3f : (IsSprinting ? 2.8f : 1.85f));
+                _footstepAccum += deltaTime * (IsSwimming ? 1.3f : (IsSprinting ? 2.8f : (IsCrouching ? 1.25f : 1.85f)));
                 if (_footstepAccum >= 1f)
                 {
                     _footstepAccum = 0f;
@@ -284,7 +615,7 @@ namespace EmberIsle.Gameplay
             }
             else
             {
-                Vector3 targetPos = _basePivotLocalPos + new Vector3(0f, landDipY, 0f);
+                Vector3 targetPos = _basePivotLocalPos + new Vector3(0f, landDipY + _crouchOffset, 0f);
                 _cameraPivot.localPosition = Vector3.Lerp(_cameraPivot.localPosition, targetPos, 1f - Mathf.Exp(-12f * deltaTime));
             }
 
@@ -315,7 +646,7 @@ namespace EmberIsle.Gameplay
                 for (int i = 0; i < hitCount; i++)
                 {
                     Collider col = BoomHits[i].collider;
-                    if (col == null || col == _cc || col.transform.IsChildOf(transform)) continue;
+                    if (col == null || col == _capsule || col.transform.IsChildOf(transform)) continue;
                     if (BoomHits[i].distance < clippedDist)
                     {
                         clippedDist = Mathf.Max(0.55f, BoomHits[i].distance - 0.14f);
@@ -394,7 +725,7 @@ namespace EmberIsle.Gameplay
             for (int i = 0; i < hits; i++)
             {
                 Collider col = SurfaceHits[i].collider;
-                if (col == null || col == _cc || col.transform.IsChildOf(transform)) continue;
+                if (col == null || col == _capsule || col.transform.IsChildOf(transform)) continue;
                 if (SurfaceHits[i].distance < closestDist)
                 {
                     closestDist = SurfaceHits[i].distance;

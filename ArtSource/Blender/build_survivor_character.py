@@ -26,7 +26,7 @@ ART_OUT = r"E:\GameNew\EmberIsle_Unity\Assets\_Project\Art\Meshes\Character"
 BLEND_OUT = r"E:\GameNew\ArtSource\Blender"
 PREVIEW_DIR = os.environ.get(
     "EMBERISLE_BLENDER_PREVIEW_DIR",
-    r"C:\Users\ongth\.gemini\antigravity\brain\af2dbdbd-4806-455a-8ed4-5edebb56fb04\scratch\blender_previews",
+    r"E:\GameNew\.local_scratch\blender_previews",
 )
 
 BONE_RENAME = {
@@ -356,15 +356,28 @@ def extract_region_shell(
         f.smooth = True
         f.material_index = 0
     bm.normal_update()
+
+    if solidify_thickness > 0.0005:
+        for v in bm.verts:
+            v.co += v.normal * solidify_thickness
+        bm.normal_update()
+        b_edges = [e for e in bm.edges if e.is_boundary]
+        if b_edges:
+            orig_normals = {v: v.normal.copy() for v in bm.verts}
+            res = bmesh.ops.extrude_edge_only(bm, edges=b_edges)
+            ext_verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+            for v in ext_verts:
+                orig_v = next((e.other_vert(v) for e in v.link_edges if e.other_vert(v) in orig_normals), None)
+                if orig_v is not None:
+                    v.co = orig_v.co - orig_normals[orig_v] * solidify_thickness
+            for g in res["geom"]:
+                if isinstance(g, bmesh.types.BMFace):
+                    g.smooth = True
+                    g.material_index = 0
+            bm.normal_update()
+
     bm.to_mesh(obj.data)
     bm.free()
-
-    set_active(obj)
-    mod = obj.modifiers.new("Solidify", "SOLIDIFY")
-    mod.thickness = solidify_thickness
-    mod.offset = 1.0
-    mod.use_rim = True
-    bpy.ops.object.modifier_apply(modifier=mod.name)
 
     for p in obj.data.polygons:
         p.use_smooth = True
@@ -380,23 +393,33 @@ def extract_region_shell(
 
 
 def build_eyebrows(ref_body: bpy.types.Object, eye_l: Vector, eye_r: Vector, mats: dict[str, bpy.types.Material]) -> bpy.types.Object:
-    """Create natural sculpted eyebrows anchored on brow ridge using Mat_PBR_HairMat."""
+    """Create natural sculpted eyebrows & subtle upper-lash rims using Mat_PBR_HairMat."""
     mesh = bpy.data.meshes.new("Eyebrows_Tmp")
     obj = bpy.data.objects.new("Eyebrows_Tmp", mesh)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(mats["hair"])
     bm = bmesh.new()
     for sign, eye in ((1.0, eye_l), (-1.0, eye_r)):
-        pts = [
-            eye + Vector((-sign * 0.014, -0.028, 0.019)),
-            eye + Vector((0.0, -0.027, 0.023)),
-            eye + Vector((sign * 0.018, -0.018, 0.020)),
-        ]
+        # Smooth 7-point brow ridge projected tightly to forehead
+        brow_start = eye + Vector((-sign * 0.016, -0.026, 0.0175))
+        brow_arch = eye + Vector((sign * 0.002, -0.025, 0.0225))
+        brow_end = eye + Vector((sign * 0.020, -0.016, 0.0185))
         proj = []
-        for p in pts:
+        for i in range(7):
+            t = i / 6.0
+            inv = 1.0 - t
+            p = brow_start * (inv * inv) + brow_arch * (2.0 * inv * t) + brow_end * (t * t)
             ok, loc, nrm, _ = ref_body.closest_point_on_mesh(p)
-            proj.append(loc + nrm.normalized() * 0.0036 if ok else p)
-        add_strand_curve_to_bmesh(bm, proj, [0.0046, 0.0052, 0.0026], 0, 0.48)
+            proj.append(loc + nrm.normalized() * 0.0012 if ok else p)
+        add_strand_curve_to_bmesh(bm, proj, [0.0022, 0.0034, 0.0038, 0.0036, 0.0030, 0.0022, 0.0011], 0, 0.32)
+
+        # Subtle upper-eyelash definition arc so eyes read crisp in portrait close-up
+        lash_pts = [
+            eye + Vector((-sign * 0.011, -0.010, 0.0045)),
+            eye + Vector((0.0, -0.013, 0.0068)),
+            eye + Vector((sign * 0.012, -0.009, 0.0040)),
+        ]
+        add_strand_curve_to_bmesh(bm, lash_pts, [0.0014, 0.0018, 0.0011], 0, 0.50)
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
@@ -620,7 +643,7 @@ def trim_covered_skin(body_obj: bpy.types.Object, pelvis_z: float, collar_z: flo
             to_del.append(f)
             continue
         if pelvis_z + 0.04 < c.z < collar_z - 0.03:
-            is_vneck = (c.y < -0.04 and abs(c.x) < 0.068 and c.z > collar_z - 0.14)
+            is_vneck = (c.y < -0.02 and abs(c.x) < 0.105 and c.z > collar_z - 0.19)
             is_forearm_or_hand = abs(c.x) > sleeve_max_x
             if not is_vneck and not is_forearm_or_hand:
                 to_del.append(f)
@@ -634,12 +657,71 @@ def trim_covered_skin(body_obj: bpy.types.Object, pelvis_z: float, collar_z: flo
     bm.free()
 
 
+def align_body_limbs_to_reference_rig(
+    ref_body: bpy.types.Object,
+    target_body: bpy.types.Object,
+    valid_bones: set[str],
+) -> None:
+    """Translate variant body limb/hand/finger/foot vertices onto the shared reference rig rest pose while preserving torso/head shape."""
+    def compute_centroids(obj: bpy.types.Object) -> dict[str, Vector]:
+        vgs = {vg.index: vg.name for vg in obj.vertex_groups}
+        sums: dict[str, Vector] = {}
+        wsums: dict[str, float] = {}
+        for v in obj.data.vertices:
+            for g in v.groups:
+                if g.weight < 0.25:
+                    continue
+                bn = vgs.get(g.group)
+                if bn not in valid_bones:
+                    continue
+                if bn not in sums:
+                    sums[bn] = Vector((0.0, 0.0, 0.0))
+                    wsums[bn] = 0.0
+                sums[bn] += v.co * g.weight
+                wsums[bn] += g.weight
+        return {bn: sums[bn] / wsums[bn] for bn in sums if wsums[bn] > 1e-4}
+
+    def align_alpha(bn: str) -> float:
+        if bn in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"):
+            return 0.0
+        if bn in ("LeftShoulder", "RightShoulder"):
+            return 0.55
+        if bn in ("LeftUpperArm", "RightUpperArm", "LeftUpperLeg", "RightUpperLeg"):
+            return 0.90
+        return 1.0
+
+    c_ref = compute_centroids(ref_body)
+    c_cur = compute_centroids(target_body)
+    deltas: dict[str, Vector] = {}
+    for bn, p_ref in c_ref.items():
+        if bn in c_cur:
+            a = align_alpha(bn)
+            if a > 0.0:
+                deltas[bn] = (p_ref - c_cur[bn]) * a
+
+    vgs_t = {vg.index: vg.name for vg in target_body.vertex_groups}
+    for v in target_body.data.vertices:
+        disp = Vector((0.0, 0.0, 0.0))
+        wsum = 0.0
+        for g in v.groups:
+            bn = vgs_t.get(g.group)
+            if bn in c_ref:
+                wsum += g.weight
+                if bn in deltas:
+                    disp += deltas[bn] * g.weight
+        if wsum > 1e-4:
+            v.co += disp / wsum
+    target_body.data.update()
+
+
 def build_body_preset(
     preset_idx: int,
     macro_overrides: dict,
     ref_rigged_body: bpy.types.Object | None,
     arm: bpy.types.Object | None,
     mats: dict[str, bpy.types.Material],
+    ref_crown_z: float | None = None,
+    ref_forehead_y: float | None = None,
 ) -> tuple[bpy.types.Object, bpy.types.Object | None, bpy.types.Object, dict]:
     md = TargetService.get_default_macro_info_dict()
     md.update(macro_overrides)
@@ -667,9 +749,42 @@ def build_body_preset(
         eye_l.z -= min_z
         eye_r.z -= min_z
 
+    pelvis_z = arm.data.bones["Hips"].head_local.z
+    neck_z = arm.data.bones["Neck"].head_local.z
+    head_z = arm.data.bones["Head"].head_local.z
+    elbow_x = abs(arm.data.bones["LeftLowerArm"].head_local.x)
+    sleeve_cut_x = elbow_x + 0.015
+
+    # Align skull crown Z & forehead hairline Y across all 4 presets so Hair_0..7 fit flush (< 1 mm gap)
+    cur_crown_z = max(v.co.z for v in human.data.vertices)
+    if ref_crown_z is not None and cur_crown_z > 0.5:
+        s_z = ref_crown_z / cur_crown_z
+        for v in human.data.vertices:
+            v.co.z *= s_z
+        eye_l.z *= s_z
+        eye_r.z *= s_z
+        cur_crown_z = max(v.co.z for v in human.data.vertices)
+
+    fhead_pts = [v.co.y for v in human.data.vertices if v.co.z > head_z + 0.045 and abs(v.co.x) < 0.035]
+    forehead_y = min(fhead_pts) if fhead_pts else -0.10
+    if ref_forehead_y is not None:
+        dy = max(-0.008, min(0.008, ref_forehead_y - forehead_y))
+        if abs(dy) > 1e-4:
+            span = max(0.05, head_z - neck_z)
+            for v in human.data.vertices:
+                if v.co.z > neck_z:
+                    t = min(1.0, (v.co.z - neck_z) / span)
+                    w = t * t * (3.0 - 2.0 * t)
+                    v.co.y += dy * w
+            eye_l.y += dy
+            eye_r.y += dy
+            fhead_pts = [v.co.y for v in human.data.vertices if v.co.z > head_z + 0.045 and abs(v.co.x) < 0.035]
+            forehead_y = min(fhead_pts) if fhead_pts else forehead_y
+
     if ref_rigged_body is not None:
         valid_bones = set(BONE_RENAME.values())
         copy_weights_by_vertex_index(ref_rigged_body, human, valid_bones)
+        align_body_limbs_to_reference_rig(ref_rigged_body, human, valid_bones)
         for mod in list(human.modifiers):
             if mod.type == "ARMATURE":
                 human.modifiers.remove(mod)
@@ -681,16 +796,12 @@ def build_body_preset(
         untrimmed_copy.name = "_RefUntrimmedBody0"
         bpy.context.collection.objects.link(untrimmed_copy)
 
-    pelvis_z = arm.data.bones["Hips"].head_local.z
-    neck_z = arm.data.bones["Neck"].head_local.z
-    head_z = arm.data.bones["Head"].head_local.z
-    elbow_x = abs(arm.data.bones["LeftLowerArm"].head_local.x)
-    sleeve_cut_x = elbow_x + 0.015
-
     landmarks = {
         "pelvis_z": pelvis_z,
         "neck_z": neck_z,
         "head_z": head_z,
+        "crown_z": cur_crown_z,
+        "forehead_y": forehead_y,
         "eye_l": eye_l,
         "eye_r": eye_r,
         "scalp_center": vg_center(human, "scalp"),
@@ -751,14 +862,10 @@ def build_body_preset(
     human.name = f"Body_{preset_idx}"
     human.data.name = f"Mesh_Body_{preset_idx}"
 
+    # Keep MPFB2 anatomical joint edge loops 100% intact (do not decimate shoulders/elbows/wrists/fingers/knees)
     human.data.calc_loop_triangles()
     tri_count = len(human.data.loop_triangles)
-    if tri_count > 19500:
-        ratio = 18500.0 / tri_count
-        set_active(human)
-        dec = human.modifiers.new("DecimateBudget", "DECIMATE")
-        dec.ratio = ratio
-        bpy.ops.object.modifier_apply(modifier=dec.name)
+    print(f"[CharBuild] Body_{preset_idx} crown_z={cur_crown_z:.4f} forehead_y={forehead_y:.4f} tris={tri_count}")
 
     for mod in list(human.modifiers):
         if mod.type == "ARMATURE":
@@ -866,117 +973,756 @@ def add_strand_curve_to_bmesh(bm: bmesh.types.BMesh, points: list[Vector], radii
                 loop[uv_layer].uv = uv
 
 
-def build_hair_variants(ref_body: bpy.types.Object, arm: bpy.types.Object, head_z: float, mats: dict[str, bpy.types.Material]) -> list[bpy.types.Object]:
+def ensure_vg(obj: bpy.types.Object, name: str) -> int:
+    vg = obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+    return vg.index
+
+
+def eval_catmull_rom(pts: list[Vector], total_samples: int) -> list[tuple[Vector, float]]:
+    """Sample smooth Catmull-Rom curve returning (position, t in [0..1])."""
+    n = len(pts)
+    if n < 2:
+        return [(pts[0], 0.0)]
+    ext = [pts[0] + (pts[0] - pts[1])] + list(pts) + [pts[-1] + (pts[-1] - pts[-2])]
+    spans = n - 1
+    out: list[tuple[Vector, float]] = []
+    steps = max(2, total_samples)
+    for i in range(steps + 1):
+        u_global = (i / steps) * spans
+        seg = min(spans - 1, int(u_global))
+        t = u_global - seg
+        p0, p1, p2, p3 = ext[seg], ext[seg + 1], ext[seg + 2], ext[seg + 3]
+        t2 = t * t
+        t3 = t2 * t
+        pos = 0.5 * (
+            (2.0 * p1)
+            + (-p0 + p2) * t
+            + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+            + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3
+        )
+        out.append((pos, i / steps))
+    return out
+
+
+def add_hair_ribbon(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    deform_layer,
+    points: list[Vector],
+    widths: list[float],
+    thicks: list[float],
+    mat_idx: int,
+    head_vg_idx: int,
+    chain_vg_indices: list[int] | None = None,
+    camber: float = 0.24,
+    samples: int = 12,
+    head_ref: bpy.types.Object | None = None,
+) -> None:
+    """Sweep a smooth cambered hair-card ribbon with root->tip UVs and weighted deform bone chain."""
+    sampled = eval_catmull_rom(points, samples)
+    m = len(sampled)
+    if m < 2:
+        return
+
+    def interp_scalar(vals: list[float], t: float) -> float:
+        if len(vals) == 1:
+            return vals[0]
+        f = t * (len(vals) - 1)
+        idx = min(len(vals) - 2, int(f))
+        frac = f - idx
+        return vals[idx] * (1.0 - frac) + vals[idx + 1] * frac
+
+    head_center = head_ref.data.vertices[0].co if False else Vector((0.0, 0.0, points[0].z - 0.08))
+    if head_ref is not None:
+        scalp_v = vg_indices(head_ref, "scalp")
+        if scalp_v:
+            pts_s = [head_ref.data.vertices[idx].co for idx in scalp_v]
+            head_center = sum(pts_s, Vector()) / len(pts_s) - Vector((0.0, 0.0, 0.06))
+
+    rings = []
+    ring_ts = []
+    ring_out_ns = []
+    for i, (pos, t) in enumerate(sampled):
+        tan = (sampled[min(m - 1, i + 1)][0] - sampled[max(0, i - 1)][0]).normalized()
+        out_n = (pos - head_center)
+        out_n = (out_n - tan * out_n.dot(tan))
+        if out_n.length < 1e-4:
+            out_n = Vector((0.0, -1.0, 0.0)).cross(tan)
+            if out_n.length < 1e-4:
+                out_n = Vector((1.0, 0.0, 0.0))
+        out_n.normalize()
+        side = tan.cross(out_n).normalized()
+        out_n = side.cross(tan).normalized()
+
+        w = interp_scalar(widths, t) * 0.5
+        th = max(0.0008, interp_scalar(thicks, t) * 0.5)
+        arch = w * camber
+
+        # Split-edge 5-point smooth convex arch top surface + separate underside strip
+        # (prevents dark edge shading from bleeding onto lit outer hair surface!)
+        p_l = pos - side * w - out_n * (arch * 0.25)
+        p_ml = pos - side * (w * 0.52) + out_n * (th * 0.55 + arch * 0.42)
+        p_top = pos + out_n * (th + arch * 0.58)
+        p_mr = pos + side * (w * 0.52) + out_n * (th * 0.55 + arch * 0.42)
+        p_r = pos + side * w - out_n * (arch * 0.25)
+
+        p_r2 = pos + side * w - out_n * (arch * 0.28 + th * 0.25)
+        p_bot = pos - out_n * (th * 0.90)
+        p_l2 = pos - side * w - out_n * (arch * 0.28 + th * 0.25)
+
+        top_ring = [bm.verts.new(p) for p in (p_l, p_ml, p_top, p_mr, p_r)]
+        bot_ring = [bm.verts.new(p) for p in (p_r2, p_bot, p_l2)]
+        for v in top_ring + bot_ring:
+            dvert = v[deform_layer]
+            if not chain_vg_indices or t <= 0.18:
+                dvert[head_vg_idx] = 1.0
+            else:
+                u = (t - 0.18) / 0.82
+                w_head = max(0.0, 1.0 - u * 2.2)
+                w_chain_total = 1.0 - w_head
+                if w_head > 1e-4:
+                    dvert[head_vg_idx] = w_head
+                nc = len(chain_vg_indices)
+                if nc == 1:
+                    dvert[chain_vg_indices[0]] = w_chain_total
+                else:
+                    pos_c = u * (nc - 1)
+                    i0 = min(nc - 2, int(pos_c))
+                    frac_c = pos_c - i0
+                    dvert[chain_vg_indices[i0]] = w_chain_total * (1.0 - frac_c)
+                    dvert[chain_vg_indices[i0 + 1]] = w_chain_total * frac_c
+        rings.append((top_ring, bot_ring))
+        ring_ts.append(t)
+        ring_out_ns.append(out_n.copy())
+
+    u_top = (0.0, 0.25, 0.50, 0.75, 1.0)
+    u_bot = (1.0, 0.50, 0.0)
+    for i in range(m - 1):
+        t0, t1 = ring_ts[i], ring_ts[i + 1]
+        tr0, br0 = rings[i]
+        tr1, br1 = rings[i + 1]
+        avg_out_n = (ring_out_ns[i] + ring_out_ns[i + 1]).normalized()
+        for s in range(4):
+            f = bm.faces.new((tr0[s], tr0[s + 1], tr1[s + 1], tr1[s]))
+            f.smooth = True
+            f.material_index = mat_idx
+            f.normal_update()
+            if f.normal.dot(avg_out_n) < 0.0:
+                f.normal_flip()
+            for loop, uv in zip(f.loops, [(u_top[s], t0), (u_top[s + 1], t0), (u_top[s + 1], t1), (u_top[s], t1)]):
+                loop[uv_layer].uv = uv
+        for s in range(2):
+            f = bm.faces.new((br0[s], br0[s + 1], br1[s + 1], br1[s]))
+            f.smooth = True
+            f.material_index = mat_idx
+            f.normal_update()
+            if f.normal.dot(avg_out_n) > 0.0:
+                f.normal_flip()
+            for loop, uv in zip(f.loops, [(u_bot[s], t0), (u_bot[s + 1], t0), (u_bot[s + 1], t1), (u_bot[s], t1)]):
+                loop[uv_layer].uv = uv
+
+    # Cap tip/root cleanly
+    f_root = bm.faces.new(list(reversed(rings[0][0])) + [rings[0][1][1]])
+    f_root.smooth = False
+    f_root.material_index = mat_idx
+    f_tip = bm.faces.new(rings[-1][0] + [rings[-1][1][1]])
+    f_tip.smooth = False
+    f_tip.material_index = mat_idx
+
+
+def add_sculpted_hair_shell(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    deform_layer,
+    ref_body: bpy.types.Object,
+    sc: Vector,
+    top_z: float,
+    head_z: float,
+    front_y: float,
+    back_y: float,
+    drop_back: float,
+    drop_side: float,
+    drop_front: float,
+    crown_vol: float,
+    side_vol: float,
+    back_vol: float,
+    wave_amp: float,
+    part_x: float,
+    mat_idx: int,
+    vg_head: int,
+    vgs_back: list[int] | None,
+    vgs_left: list[int] | None,
+    vgs_right: list[int] | None,
+    az_segs: int = 36,
+    v_segs: int = 12,
+    shoulder_clear_y: float = 0.0,
+    shoulder_clear_x: float = 0.0,
+    scallop_amp: float = 0.012,
+    open_face_arc: float = 0.0,
+) -> None:
+    """Build a continuous, gap-free lofted volumetric hair shell with organic grooves, scalloped hem & clean inner lining."""
+    def proj(pt: Vector, out_off: float) -> Vector:
+        ok, loc, nrm, _ = ref_body.closest_point_on_mesh(pt)
+        if not ok:
+            return pt
+        return loc + nrm.normalized() * out_off
+
+    # Build rings from crown apex pole down to scalloped hem (t = 0..1)
+    # Note: Blender -Y = front (face), +Y = back (nape), +X = left
+    outer_rings = []
+    inner_rings = []
+    ring_ts = []
+
+    for iv in range(v_segs + 1):
+        t = iv / float(v_segs)
+        o_ring = []
+        i_ring = []
+        for ia in range(az_segs):
+            ang = (ia / float(az_segs)) * math.tau
+            dx = math.sin(ang)
+            dy = -math.cos(ang)  # -1 at front (ang=0), +1 at back (ang=pi)
+            front_w = max(0.0, -dy)
+            back_w = max(0.0, dy)
+            side_w = abs(dx)
+
+            # Smooth blend of target hem drop around head (forehead hairline stays high above brow!)
+            hem_z = (head_z - drop_side) * (side_w ** 1.3) + (head_z - drop_back) * (back_w ** 1.3)
+            norm_w = (side_w ** 1.3) + (back_w ** 1.3)
+            if norm_w > 1e-4:
+                hem_z /= norm_w
+            else:
+                hem_z = head_z - drop_side
+
+            if front_w > 0.0:
+                # Raise front hairline cleanly above eyebrows so hair NEVER covers eyes or nose
+                f_blend = front_w ** (1.6 if open_face_arc > 0.5 else 2.2)
+                front_hem = head_z - drop_front
+                hem_z = hem_z * (1.0 - f_blend) + front_hem * f_blend
+
+            # Subtle natural scalloped wave along bottom edge (stronger on back/sides, gentle at front)
+            scallop = math.sin(ang * 7.0 + 0.4) * 0.55 + math.cos(ang * 13.0 - 0.8) * 0.45
+            hem_z += scallop * scallop_amp * (1.0 - front_w * 0.85) * (t ** 2)
+
+            # Slight natural organic part indentation near crown top
+            part_dist = abs(dx * 0.075 - part_x)
+            part_dip = -0.0035 * math.exp(-(part_dist / 0.018) ** 2) * (1.0 - t) * max(0.0, 0.35 + front_w * 0.65)
+
+            # Upper dome (t = 0..0.46) hugs skull with rich volume; lower drape (t = 0.46..1.0) hangs outside neck/shoulders
+            vol = (crown_vol * (1.0 - min(1.0, t / 0.5)) + (side_vol * side_w + back_vol * back_w + crown_vol * 0.55 * front_w) * min(1.0, t / 0.5))
+            groove = (math.sin(ang * 14.0 + t * 2.2) * 0.58 + math.sin(ang * 23.0 - t * 3.1) * 0.42) * wave_amp * math.sin(t * math.pi) * (1.0 - front_w * 0.55)
+            # Taper bottom edge slightly inward/thinned so ends feather naturally
+            end_taper = 1.0 - 0.35 * (max(0.0, (t - 0.80) / 0.20) ** 2)
+
+            if t <= 0.48:
+                u = t / 0.48
+                # Polar angle from crown zenith toward equator/hairline
+                z_cur = (top_z + 0.002) * (1.0 - u) + max(head_z + 0.006, hem_z) * u
+                rad_base = 0.008 + 0.095 * math.sin(u * math.pi * 0.52)
+                sample_pt = Vector((sc.x + dx * rad_base, sc.y + dy * rad_base * 1.08, z_cur))
+                out_p = proj(sample_pt, max(0.002, vol * end_taper + groove + part_dip))
+                in_p = proj(sample_pt, max(0.0005, (vol - 0.006) * 0.35))
+            else:
+                u = (t - 0.48) / 0.52
+                z_eq = max(head_z + 0.006, hem_z)
+                sample_eq = Vector((sc.x + dx * 0.102, sc.y + dy * 0.112, z_eq))
+                eq_p = proj(sample_eq, max(0.004, vol + groove * 0.85))
+                z_cur = z_eq * (1.0 - u) + hem_z * u
+                # Flare smoothly over neck/shoulders so tips never stab shoulder blades
+                flare_back = shoulder_clear_y * (u ** 1.35) * back_w
+                flare_side = shoulder_clear_x * (u ** 1.25) * side_w
+                wave_sway = math.sin(u * math.pi * 1.15) * 0.006 * (back_w + side_w * 0.5)
+                out_p = Vector((
+                    eq_p.x + dx * (flare_side + groove * 1.35),
+                    eq_p.y + dy * (flare_back + wave_sway + groove * 0.90),
+                    z_cur,
+                ))
+                # Soft feather inward near tips
+                thick_loc = max(0.0025, 0.0075 * (1.0 - u * 0.72))
+                radial_2d = Vector((dx, dy, 0.0))
+                in_p = out_p - radial_2d * thick_loc
+
+            vo = bm.verts.new(out_p)
+            vi = bm.verts.new(in_p)
+
+            # Smooth cosine-blended bone weights across hair spring chains (zero seam tearing!)
+            for v in (vo, vi):
+                dvert = v[deform_layer]
+                if t <= 0.24 or (not vgs_back and not vgs_left and not vgs_right) or front_w > 0.72:
+                    dvert[vg_head] = 1.0
+                else:
+                    u_ch = min(1.0, max(0.0, (t - 0.24) / 0.76))
+                    w_head = max(0.0, 1.0 - u_ch * 2.1)
+                    w_ch = 1.0 - w_head
+                    if w_head > 1e-4:
+                        dvert[vg_head] = w_head
+                    # Azimuthal blend between Back (+Y), Left (+X), Right (-X)
+                    w_l = max(0.0, dx) ** 1.6 if vgs_left else 0.0
+                    w_r = max(0.0, -dx) ** 1.6 if vgs_right else 0.0
+                    w_b = max(0.0, dy) ** 1.2 if vgs_back else 0.0
+                    w_tot = w_l + w_r + w_b
+                    if w_tot < 1e-4:
+                        dvert[vg_head] = dvert.get(vg_head, 0.0) + w_ch
+                    else:
+                        for vg_chain, cw in ((vgs_left, w_l / w_tot), (vgs_right, w_r / w_tot), (vgs_back, w_b / w_tot)):
+                            if not vg_chain or cw < 1e-4:
+                                continue
+                            nc = len(vg_chain)
+                            pos_c = u_ch * (nc - 1)
+                            i0 = min(nc - 2, int(pos_c))
+                            fc = pos_c - i0
+                            dvert[vg_chain[i0]] = dvert.get(vg_chain[i0], 0.0) + w_ch * cw * (1.0 - fc)
+                            dvert[vg_chain[i0 + 1]] = dvert.get(vg_chain[i0 + 1], 0.0) + w_ch * cw * fc
+
+            o_ring.append(vo)
+            i_ring.append(vi)
+        outer_rings.append(o_ring)
+        inner_rings.append(i_ring)
+        ring_ts.append(t)
+
+    # Cap top crown apex pole cleanly (eliminates dark hole at crown center!)
+    v_pole_o = bm.verts.new(proj(Vector((sc.x, sc.y, top_z + 0.004)), crown_vol))
+    v_pole_o[deform_layer][vg_head] = 1.0
+    for ia in range(az_segs):
+        ian = (ia + 1) % az_segs
+        f_cap = bm.faces.new((v_pole_o, outer_rings[0][ian], outer_rings[0][ia]))
+        f_cap.smooth = True
+        f_cap.material_index = mat_idx
+        f_cap.normal_update()
+        if f_cap.normal.z < 0.0:
+            f_cap.normal_flip()
+        for loop in f_cap.loops:
+            loop[uv_layer].uv = (0.5, 0.0)
+
+    head_norm_center = Vector((sc.x, sc.y, head_z + 0.05))
+    inner_start = v_segs // 2  # Only build inner lining on lower hanging drape (eliminates upper-skull dark seams!)
+    for iv in range(v_segs):
+        t0, t1 = ring_ts[iv], ring_ts[iv + 1]
+        for ia in range(az_segs):
+            ian = (ia + 1) % az_segs
+            u0 = (ia / float(az_segs)) * 4.0
+            u1 = ((ia + 1) / float(az_segs)) * 4.0
+            fo = bm.faces.new((outer_rings[iv][ia], outer_rings[iv][ian], outer_rings[iv + 1][ian], outer_rings[iv + 1][ia]))
+            fo.smooth = True
+            fo.material_index = mat_idx
+            fo.normal_update()
+            radial = fo.calc_center_median() - head_norm_center
+            if fo.normal.dot(radial) < 0.0:
+                fo.normal_flip()
+            for loop, uv in zip(fo.loops, [(u0, t0), (u1, t0), (u1, t1), (u0, t1)]):
+                loop[uv_layer].uv = uv
+
+            if iv >= inner_start:
+                fi = bm.faces.new((inner_rings[iv][ian], inner_rings[iv][ia], inner_rings[iv + 1][ia], inner_rings[iv + 1][ian]))
+                fi.smooth = True
+                fi.material_index = mat_idx
+                fi.normal_update()
+                if fi.normal.dot(radial) > 0.0:
+                    fi.normal_flip()
+                for loop, uv in zip(fi.loops, [(u1, t0), (u0, t0), (u0, t1), (u1, t1)]):
+                    loop[uv_layer].uv = uv
+
+    # Seal bottom hem rim cleanly (non-smooth edge so outer surface never darkens!)
+    for ia in range(az_segs):
+        ian = (ia + 1) % az_segs
+        f_rim = bm.faces.new((outer_rings[-1][ia], outer_rings[-1][ian], inner_rings[-1][ian], inner_rings[-1][ia]))
+        f_rim.smooth = False
+        f_rim.material_index = mat_idx
+
+
+def add_hair_bone_chains(arm: bpy.types.Object, landmarks: dict, scalp_pts: list[Vector]) -> None:
+    """Create 5 symmetric spring-physics hair bone chains (14 bones total) with radial Bone Roll."""
+    sc = sum(scalp_pts, Vector()) / max(1, len(scalp_pts))
+    top_z = max(p.z for p in scalp_pts)
+    back_y = max(p.y for p in scalp_pts)
+    front_y = min(p.y for p in scalp_pts)
+    head_z = landmarks["head_z"]
+    head_center = Vector((0.0, sc.y, head_z))
+
+    chains = {
+        "Hair_Back": [
+            Vector((0.0, back_y - 0.004, head_z + 0.025)),
+            Vector((0.0, back_y + 0.018, head_z - 0.075)),
+            Vector((0.0, back_y + 0.028, head_z - 0.175)),
+            Vector((0.0, back_y + 0.032, head_z - 0.275)),
+        ],
+        "Hair_Left": [
+            Vector((0.078, sc.y + 0.006, head_z + 0.032)),
+            Vector((0.092, sc.y + 0.012, head_z - 0.058)),
+            Vector((0.098, sc.y + 0.016, head_z - 0.148)),
+            Vector((0.100, sc.y + 0.020, head_z - 0.245)),
+        ],
+        "Hair_Right": [
+            Vector((-0.078, sc.y + 0.006, head_z + 0.032)),
+            Vector((-0.092, sc.y + 0.012, head_z - 0.058)),
+            Vector((-0.098, sc.y + 0.016, head_z - 0.148)),
+            Vector((-0.100, sc.y + 0.020, head_z - 0.245)),
+        ],
+        "Hair_Bangs": [
+            Vector((0.0, front_y + 0.016, top_z - 0.022)),
+            Vector((0.0, front_y + 0.006, head_z + 0.058)),
+            Vector((0.0, front_y + 0.006, head_z + 0.014)),
+        ],
+        "Hair_Tail": [
+            Vector((0.0, back_y + 0.018, top_z - 0.048)),
+            Vector((0.0, back_y + 0.070, head_z + 0.012)),
+            Vector((0.0, back_y + 0.086, head_z - 0.105)),
+            Vector((0.0, back_y + 0.082, head_z - 0.220)),
+        ],
+    }
+
+    set_active(arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    head_eb = arm.data.edit_bones["Head"]
+    for prefix, pts in chains.items():
+        parent_eb = head_eb
+        for idx in range(len(pts) - 1):
+            eb = arm.data.edit_bones.new(f"{prefix}_{idx + 1:02d}")
+            eb.head = pts[idx]
+            eb.tail = pts[idx + 1]
+            eb.parent = parent_eb
+            radial = pts[idx] - head_center
+            if radial.length < 1e-4:
+                radial = Vector((0.0, -1.0, 0.0)) if prefix == "Hair_Bangs" else Vector((0.0, 1.0, 0.0))
+            eb.align_roll(radial.normalized())
+            parent_eb = eb
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def fit_mesh_outside_bodies(
+    bm: bmesh.types.BMesh,
+    all_bodies: list[bpy.types.Object] | None,
+    head_center: Vector,
+    min_clearance: float,
+    min_z: float,
+) -> None:
+    """Push any hair vertex above min_z strictly outside the union skull envelope of Body_0..3."""
+    if not all_bodies:
+        return
+    for v in bm.verts:
+        if v.co.z < min_z:
+            continue
+        out_dir = v.co - head_center
+        if out_dir.length < 1e-4:
+            continue
+        out_dir.normalize()
+        push_needed = 0.0
+        for b in all_bodies:
+            ok, loc, nrm, _ = b.closest_point_on_mesh(v.co)
+            if not ok:
+                continue
+            signed = (v.co - loc).dot(out_dir)
+            if signed < min_clearance:
+                need = min_clearance - signed
+                if need > push_needed:
+                    push_needed = need
+        if push_needed > 0.0:
+            v.co += out_dir * push_needed
+
+
+def build_hair_variants(
+    ref_body: bpy.types.Object,
+    arm: bpy.types.Object,
+    head_z: float,
+    mats: dict[str, bpy.types.Material],
+    all_bodies: list[bpy.types.Object] | None = None,
+) -> list[bpy.types.Object]:
     scalp_verts = vg_indices(ref_body, "scalp")
     scalp_pts = [ref_body.data.vertices[i].co for i in scalp_verts] if scalp_verts else [Vector((0, 0, head_z + 0.09))]
     sc = sum(scalp_pts, Vector((0, 0, 0))) / len(scalp_pts)
     top_z = max(p.z for p in scalp_pts)
     back_y = max(p.y for p in scalp_pts)
     front_y = min(p.y for p in scalp_pts)
+    head_center = Vector((sc.x, sc.y, head_z + 0.045))
 
     hair_objs = []
     for style in range(8):
-        if style == 6:
-            mesh = bpy.data.meshes.new(f"Mesh_Hair_{style}")
-            hobj = bpy.data.objects.new(f"Hair_{style}", mesh)
-            bpy.context.collection.objects.link(hobj)
-            hobj.data.materials.append(mats["hair"])
-            bm = bmesh.new()
-        else:
-            hobj = extract_region_shell(
-                ref_body,
-                f"Hair_{style}",
-                mats["hair"],
-                lambda f: any(v.index in scalp_verts for v in f.verts) if scalp_verts else f.calc_center_median().z > head_z + 0.04,
-                solidify_thickness=0.0032 if style in (3, 4) else 0.006,
-                fold_fn=lambda co, st=style: (0.0005 if st == 4 else 0.001) + (0.003 if st == 2 else 0.0),
-                uv_scale=1.6,
-                smooth_borders=10,
-            )
-            bm = bmesh.new()
-            bm.from_mesh(hobj.data)
+        # Solid hair-colored scalp under-cap on ALL 8 styles (incl. Hair_3 buzzcut & Hair_6 mohawk!)
+        # Guarantees zero exposed pale scalp across Body_0..3 from any angle or sprint animation.
+        cap_thick = 0.0050
+        hobj = extract_region_shell(
+            ref_body,
+            f"Hair_{style}",
+            mats["hair"],
+            lambda f: any(v.index in scalp_verts for v in f.verts) if scalp_verts else f.calc_center_median().z > head_z + 0.04,
+            solidify_thickness=cap_thick,
+            fold_fn=lambda co: 0.0036,
+            uv_scale=1.6,
+            smooth_borders=4,
+        )
+        # Lock skull cap 100% to Head so hairline never lifts away from scalp!
+        for vg in list(hobj.vertex_groups):
+            if vg.name != "Head":
+                hobj.vertex_groups.remove(vg)
+        add_single_bone_weight(hobj, "Head", 1.0)
+        bm = bmesh.new()
+        bm.from_mesh(hobj.data)
+        fit_mesh_outside_bodies(bm, all_bodies, head_center, 0.0058, head_z + 0.035)
+        bm.normal_update()
+        # Keep separate reference of outer cap clearance before adding ribbons/shells
+        cap_vert_set = set(bm.verts)
 
         if len(hobj.data.materials) < 2:
             hobj.data.materials.append(mats["leather"])
 
-        if style in (0, 2, 7):  # Short crop / Tousled / Swept fringe
-            locks = 18 if style != 2 else 24
-            for k in range(locks):
-                frac = (k / max(1, locks - 1)) * 2.0 - 1.0
+        uv_layer = bm.loops.layers.uv.verify()
+        deform_layer = bm.verts.layers.deform.verify()
+
+        vg_head = ensure_vg(hobj, "Head")
+        vgs_back = [ensure_vg(hobj, f"Hair_Back_{k:02d}") for k in (1, 2, 3)]
+        vgs_left = [ensure_vg(hobj, f"Hair_Left_{k:02d}") for k in (1, 2, 3)]
+        vgs_right = [ensure_vg(hobj, f"Hair_Right_{k:02d}") for k in (1, 2, 3)]
+        vgs_bangs = [ensure_vg(hobj, f"Hair_Bangs_{k:02d}") for k in (1, 2)]
+        vgs_tail = [ensure_vg(hobj, f"Hair_Tail_{k:02d}") for k in (1, 2, 3)]
+
+        def proj_skull(p: Vector, out_off: float = 0.0025) -> Vector:
+            ok, loc, nrm, _ = ref_body.closest_point_on_mesh(p)
+            return (loc + nrm.normalized() * out_off) if ok else p
+
+        if style == 0:  # Short Crop (continuous 360° sculpted cap + broad overlapping crown locks)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.056, drop_side=0.008, drop_front=-0.106,
+                crown_vol=0.014, side_vol=0.012, back_vol=0.012, wave_amp=0.0022,
+                part_x=0.014, mat_idx=0, vg_head=vg_head, vgs_back=None, vgs_left=None, vgs_right=None,
+                az_segs=32, v_segs=9, scallop_amp=0.004,
+            )
+            for k in range(12):
+                frac = (k / 11.0) * 2.0 - 1.0
                 yaw = frac * 1.45
-                rx = math.sin(yaw) * 0.076
-                ry = -math.cos(yaw) * 0.078 + sc.y
-                p0 = Vector((rx * 0.4, sc.y + 0.01, top_z - 0.006))
-                p1 = Vector((rx * 0.96, ry - 0.022, top_z - 0.028))
-                drop = 0.052 if style == 0 else (0.082 if style == 2 else (0.095 if k < 7 else 0.058))
-                p2 = Vector((rx * 1.12, ry - 0.030, top_z - 0.028 - drop))
-                add_strand_curve_to_bmesh(bm, [p0, p1, p2], [0.025, 0.023, 0.007], 0, 0.40)
-        elif style == 1:  # Tied Bun
+                rx = math.sin(yaw) * 0.068
+                ry = -math.cos(yaw) * 0.072 + sc.y
+                p0 = proj_skull(Vector((rx * 0.30, sc.y - 0.005, top_z - 0.006)), 0.011)
+                p1 = proj_skull(Vector((rx * 0.72, (sc.y + ry) * 0.5, top_z - 0.016)), 0.013)
+                p2 = proj_skull(Vector((rx * 0.94, ry, head_z + 0.066)), 0.010)
+                add_hair_ribbon(bm, uv_layer, deform_layer, [p0, p1, p2], [0.036, 0.044, 0.018], [0.004, 0.005, 0.002], 0, vg_head, None, 0.22, 8, ref_body)
+
+        elif style == 1:  # Tied Bun (continuous 360° combed-back dome + sculpted bun + leather tie + soft temple wisps)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.048, drop_side=0.006, drop_front=-0.106,
+                crown_vol=0.011, side_vol=0.010, back_vol=0.011, wave_amp=0.0014,
+                part_x=0.0, mat_idx=0, vg_head=vg_head, vgs_back=None, vgs_left=None, vgs_right=None,
+                az_segs=32, v_segs=9, scallop_amp=0.002, open_face_arc=1.0,
+            )
+            bun_c = Vector((0.0, back_y + 0.032, sc.z + 0.014))
             for k in range(12):
                 ang = k * (math.tau / 12.0)
                 bx = math.cos(ang) * 0.030
-                bz = math.sin(ang) * 0.030 + sc.z + 0.02
-                add_strand_curve_to_bmesh(
-                    bm,
-                    [Vector((bx * 0.4, back_y - 0.01, bz)), Vector((bx, back_y + 0.036, bz)), Vector((bx * 0.2, back_y + 0.056, bz))],
-                    [0.022, 0.024, 0.011], 0, 0.62,
+                bz = math.sin(ang) * 0.028
+                add_hair_ribbon(
+                    bm, uv_layer, deform_layer,
+                    [proj_skull(Vector((bx * 0.45, back_y - 0.006, sc.z + bz * 0.45)), 0.008), bun_c + Vector((bx, 0.014, bz)), bun_c + Vector((bx * 0.14, 0.036, bz * 0.16))],
+                    [0.034, 0.042, 0.016], [0.009, 0.011, 0.005], 0, vg_head, None, 0.28, 8, ref_body,
                 )
-            add_strand_curve_to_bmesh(bm, [Vector((-0.028, back_y + 0.008, sc.z + 0.02)), Vector((0.0, back_y + 0.016, sc.z + 0.045)), Vector((0.028, back_y + 0.008, sc.z + 0.02))], [0.008, 0.008, 0.008], 1, 0.9)
-        elif style == 4:  # Long Flowing sitting flush on skull & draped cleanly behind shoulders
-            for k in range(24):
-                frac = (k / 23.0) * 2.0 - 1.0
+            add_hair_ribbon(
+                bm, uv_layer, deform_layer,
+                [Vector((-0.028, back_y + 0.009, sc.z + 0.012)), Vector((0.0, back_y + 0.018, sc.z + 0.040)), Vector((0.028, back_y + 0.009, sc.z + 0.012))],
+                [0.010, 0.010, 0.010], [0.006, 0.006, 0.006], 1, vg_head, None, 0.3, 6, ref_body,
+            )
+            for s in (-1.0, 1.0):
+                side_vg = vgs_left if s > 0 else vgs_right
+                b0 = proj_skull(Vector((s * 0.028, sc.y - 0.026, top_z - 0.012)), 0.009)
+                b1 = proj_skull(Vector((s * 0.074, front_y + 0.056, head_z + 0.048)), 0.009)
+                b2 = Vector((s * 0.088, front_y + 0.068, head_z - 0.006))
+                add_hair_ribbon(bm, uv_layer, deform_layer, [b0, b1, b2], [0.018, 0.020, 0.005], [0.003, 0.003, 0.001], 0, vg_head, None, 0.18, 10, ref_body)
+                add_hair_ribbon(
+                    bm, uv_layer, deform_layer,
+                    [bun_c + Vector((s * 0.010, 0.008, -0.012)), bun_c + Vector((s * 0.016, 0.024, -0.072)), bun_c + Vector((s * 0.020, 0.020, -0.140))],
+                    [0.024, 0.026, 0.006], [0.005, 0.004, 0.0015], 0, vg_head, vgs_tail, 0.22, 10, ref_body,
+                )
+
+        elif style == 2:  # Tousled Medium (full 360° volumetric shell down to nape + side-swept tousled locks, ZERO bald back, ZERO bars over eyes!)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.115, drop_side=0.062, drop_front=-0.098,
+                crown_vol=0.018, side_vol=0.020, back_vol=0.018, wave_amp=0.0042,
+                part_x=0.018, mat_idx=0, vg_head=vg_head, vgs_back=vgs_back, vgs_left=vgs_left, vgs_right=vgs_right,
+                az_segs=36, v_segs=12, shoulder_clear_y=0.018, shoulder_clear_x=0.010, scallop_amp=0.012,
+            )
+            # Swept upper crown/side textured wave locks (staying cleanly above eyebrow line!)
+            for k in range(16):
+                frac = (k / 15.0) * 2.0 - 1.0
                 yaw = frac * 2.55
-                sx = math.sin(yaw) * 0.078
-                sy = math.cos(yaw) * 0.084 + sc.y
-                side_push = (0.022 if frac >= 0 else -0.022) if sy < sc.y else 0.0
-                raw_p0 = Vector((sx * 0.24, sc.y - 0.022, top_z - 0.016))
-                raw_p1 = Vector((sx + side_push * 0.50, sy, head_z + 0.020))
-                ok0, loc0, nrm0, _ = ref_body.closest_point_on_mesh(raw_p0)
-                ok1, loc1, nrm1, _ = ref_body.closest_point_on_mesh(raw_p1)
-                p0 = (loc0 + nrm0.normalized() * 0.002) if ok0 else raw_p0
-                p1 = (loc1 + nrm1.normalized() * 0.006) if ok1 else raw_p1
-                p2 = Vector((p1.x * 1.09, max(p1.y, sc.y + 0.012), head_z - 0.14))
-                p3 = Vector((p1.x * 1.05, max(p1.y, sc.y + 0.018), head_z - 0.27))
-                add_strand_curve_to_bmesh(bm, [p0, p1, p2, p3], [0.015, 0.019, 0.016, 0.006], 0, 0.34)
-            # Soft side-swept forehead fringe strands framing the temples
-            for fk in range(6):
-                ffrac = (fk / 5.0) * 2.0 - 1.0
-                side_s = 1.0 if ffrac >= 0 else -1.0
-                f_p0 = Vector((ffrac * 0.018, sc.y - 0.048, top_z - 0.020))
-                f_p1 = Vector((side_s * 0.052 + ffrac * 0.022, front_y + 0.016, head_z + 0.052))
-                f_p2 = Vector((side_s * 0.075, front_y + 0.036, head_z + 0.008))
-                add_strand_curve_to_bmesh(bm, [f_p0, f_p1, f_p2], [0.012, 0.012, 0.005], 0, 0.42)
-        elif style == 5:  # High Ponytail
-            tail_root = Vector((0.0, back_y + 0.012, top_z - 0.045))
-            add_strand_curve_to_bmesh(bm, [Vector((-0.022, back_y + 0.005, top_z - 0.045)), Vector((0.0, back_y + 0.025, top_z - 0.035)), Vector((0.022, back_y + 0.005, top_z - 0.045))], [0.008, 0.008, 0.008], 1, 0.9)
-            for k in range(10):
-                ox = (k - 4.5) * 0.008
-                add_strand_curve_to_bmesh(
-                    bm,
-                    [tail_root + Vector((ox * 0.4, 0.0, 0.0)), tail_root + Vector((ox, 0.048, -0.05)), tail_root + Vector((ox * 1.2, 0.038, -0.18))],
-                    [0.018, 0.022, 0.007], 0, 0.48,
-                )
-        elif style == 6:  # Mohawk Ridge
+                sx = math.sin(yaw) * 0.084
+                sy = math.cos(yaw) * 0.088 + sc.y
+                # Keep front fringe strictly sweeping to sides above brow
+                if sy < sc.y - 0.04:
+                    p0 = proj_skull(Vector((-0.018 + sx * 0.25, sc.y - 0.022, top_z - 0.006)), 0.016)
+                    p1 = proj_skull(Vector((sx * 0.85 + 0.024 * (1.0 if sx >= 0 else -1.0), sy + 0.018, head_z + 0.072)), 0.016)
+                    p2 = proj_skull(Vector((sx * 1.06 + (0.018 if sx >= 0 else -0.018), sy + 0.046, head_z + 0.036)), 0.014)
+                    chain = vgs_left if sx >= 0 else vgs_right
+                else:
+                    p0 = proj_skull(Vector((sx * 0.35, sc.y + 0.006, top_z - 0.008)), 0.015)
+                    p1 = proj_skull(Vector((sx * 0.90, sy, head_z + 0.032)), 0.020)
+                    p2 = Vector((p1.x * 1.06, max(p1.y, sc.y + 0.022) + 0.016, head_z - 0.095 - 0.012 * math.sin(k * 1.7)))
+                    chain = vgs_left if sx > 0.028 else (vgs_right if sx < -0.028 else vgs_back)
+                add_hair_ribbon(bm, uv_layer, deform_layer, [p0, p1, p2], [0.038, 0.046, 0.014], [0.005, 0.006, 0.002], 0, vg_head, chain, 0.22, 10, ref_body)
+
+        elif style == 4:  # Long Flowing Layered Volumetric Hair (seamless dome + full shoulder drape + soft curtain bangs, ZERO helmet seam!)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.255, drop_side=0.175, drop_front=-0.106,
+                crown_vol=0.016, side_vol=0.022, back_vol=0.022, wave_amp=0.0048,
+                part_x=0.0, mat_idx=0, vg_head=vg_head, vgs_back=vgs_back, vgs_left=vgs_left, vgs_right=vgs_right,
+                az_segs=36, v_segs=14, shoulder_clear_y=0.056, shoulder_clear_x=0.026, scallop_amp=0.016, open_face_arc=1.0,
+            )
+            # 16 broad overlapping outer flowing wave locks blended into the shell
+            for k in range(16):
+                frac = (k / 15.0) * 2.0 - 1.0
+                yaw = frac * 2.05
+                sx = math.sin(yaw) * 0.088
+                sy = math.cos(yaw) * 0.092 + sc.y
+                p0 = proj_skull(Vector((sx * 0.22, sc.y - 0.006 + math.cos(yaw) * 0.024, top_z - 0.006)), 0.013)
+                p1 = proj_skull(Vector((sx * 0.80, (sc.y + sy) * 0.52, top_z - 0.028)), 0.021)
+                p2 = proj_skull(Vector((sx * 1.04, sy + 0.006, head_z + 0.014)), 0.024)
+                p3 = Vector((p2.x * 1.12, max(p2.y, sc.y + 0.044) + 0.026, head_z - 0.118))
+                p4 = Vector((p2.x * 1.10, max(p2.y, sc.y + 0.044) + 0.056, head_z - 0.242 - (k % 3) * 0.016))
+                chain = vgs_left if sx > 0.028 else (vgs_right if sx < -0.028 else vgs_back)
+                add_hair_ribbon(bm, uv_layer, deform_layer, [p0, p1, p2, p3, p4], [0.036, 0.050, 0.054, 0.048, 0.010], [0.004, 0.006, 0.007, 0.005, 0.002], 0, vg_head, chain, 0.22, 14, ref_body)
+
+            # Soft symmetric curtain bangs framing temples/cheekbones (starting cleanly at true hairline, clearing eyes completely!)
+            for s in (-1.0, 1.0):
+                side_vg = vgs_left if s > 0 else vgs_right
+                for fk in range(2):
+                    t = float(fk)
+                    f0 = proj_skull(Vector((s * (0.014 + t * 0.014), sc.y - 0.032, head_z + 0.106)), 0.012)
+                    f1 = proj_skull(Vector((s * (0.068 + t * 0.010), front_y + 0.038 + t * 0.014, head_z + 0.072)), 0.014)
+                    f2 = Vector((s * (0.094 + t * 0.006), front_y + 0.062 + t * 0.014, head_z + 0.014))
+                    f3 = Vector((s * (0.102 + t * 0.006), front_y + 0.076 + t * 0.016, head_z - 0.088 - t * 0.024))
+                    add_hair_ribbon(bm, uv_layer, deform_layer, [f0, f1, f2, f3], [0.024, 0.030, 0.028, 0.007], [0.0035, 0.0045, 0.004, 0.0015], 0, vg_head, side_vg, 0.22, 12, ref_body)
+
+        elif style == 5:  # High Ponytail (continuous volumetric dome + cohesive tapered sculpted tail + leather tie + soft wisps)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.052, drop_side=0.008, drop_front=-0.106,
+                crown_vol=0.012, side_vol=0.011, back_vol=0.012, wave_amp=0.0016,
+                part_x=0.0, mat_idx=0, vg_head=vg_head, vgs_back=None, vgs_left=None, vgs_right=None,
+                az_segs=32, v_segs=9, scallop_amp=0.003, open_face_arc=1.0,
+            )
+            tail_root = proj_skull(Vector((0.0, back_y + 0.008, top_z - 0.048)), 0.008)
+            add_hair_ribbon(
+                bm, uv_layer, deform_layer,
+                [Vector((-0.020, back_y + 0.004, top_z - 0.048)), Vector((0.0, back_y + 0.024, top_z - 0.042)), Vector((0.020, back_y + 0.004, top_z - 0.048))],
+                [0.010, 0.011, 0.010], [0.007, 0.007, 0.007], 1, vg_head, None, 0.28, 6, ref_body,
+            )
+            # Cohesive thick central ponytail core + 12 broad overlapping outer strands
+            add_hair_ribbon(
+                bm, uv_layer, deform_layer,
+                [tail_root, tail_root + Vector((0.0, 0.056, -0.028)), tail_root + Vector((0.0, 0.072, -0.125)), tail_root + Vector((0.0, 0.058, -0.235))],
+                [0.036, 0.068, 0.056, 0.014], [0.026, 0.042, 0.032, 0.008], 0, vg_head, vgs_tail, 0.35, 14, ref_body,
+            )
             for k in range(12):
-                t = k / 11.0
-                y = front_y + 0.02 + t * ((back_y - front_y) - 0.02)
-                z = top_z - 0.025 * (t - 0.4) ** 2
-                add_strand_curve_to_bmesh(
-                    bm,
-                    [Vector((0.0, y, z - 0.015)), Vector((0.0, y + 0.008, z + 0.035)), Vector((0.0, y + 0.018, z + 0.072))],
-                    [0.020, 0.016, 0.005], 0, 0.55,
+                ang = (k / 11.0 - 0.5) * 1.9
+                ox = math.sin(ang) * 0.028
+                oz = math.cos(ang) * 0.014 - 0.006
+                p0 = tail_root + Vector((ox * 0.4, 0.002, oz * 0.4))
+                p1 = tail_root + Vector((ox * 1.15, 0.062 + oz * 0.4, -0.030 + oz))
+                p2 = tail_root + Vector((ox * 1.38, 0.078 + oz * 0.3, -0.122))
+                p3 = tail_root + Vector((ox * 1.05, 0.062, -0.242 - (k % 2) * 0.018))
+                add_hair_ribbon(bm, uv_layer, deform_layer, [p0, p1, p2, p3], [0.024, 0.034, 0.028, 0.007], [0.006, 0.007, 0.005, 0.002], 0, vg_head, vgs_tail, 0.25, 12, ref_body)
+            for s in (-1.0, 1.0):
+                side_vg = vgs_left if s > 0 else vgs_right
+                add_hair_ribbon(
+                    bm, uv_layer, deform_layer,
+                    [proj_skull(Vector((s * 0.024, sc.y - 0.030, top_z - 0.012)), 0.008), proj_skull(Vector((s * 0.076, front_y + 0.058, head_z + 0.046)), 0.008), Vector((s * 0.088, front_y + 0.070, head_z - 0.006))],
+                    [0.014, 0.016, 0.004], [0.0025, 0.0022, 0.001], 0, vg_head, None, 0.18, 10, ref_body,
                 )
+
+        elif style == 6:  # Mohawk Ridge (cohesive sculpted central crest)
+            add_hair_ribbon(
+                bm, uv_layer, deform_layer,
+                [proj_skull(Vector((0.0, front_y + 0.028, top_z - 0.018)), 0.009), Vector((0.0, sc.y, top_z + 0.046)), proj_skull(Vector((0.0, back_y - 0.008, head_z + 0.018)), 0.022)],
+                [0.032, 0.046, 0.028], [0.034, 0.056, 0.036], 0, vg_head, None, 0.35, 14, ref_body,
+            )
+            for k in range(10):
+                t = k / 9.0
+                y = front_y + 0.030 + t * ((back_y - front_y) - 0.038)
+                z = top_z - 0.024 * (t - 0.4) ** 2
+                add_hair_ribbon(
+                    bm, uv_layer, deform_layer,
+                    [proj_skull(Vector((0.0, y, z - 0.010)), 0.004), Vector((0.0, y + 0.008, z + 0.044)), Vector((0.0, y + 0.018, z + 0.078))],
+                    [0.030, 0.026, 0.008], [0.010, 0.008, 0.0025], 0, vg_head, None, 0.28, 8, ref_body,
+                )
+
+        elif style == 7:  # Side-Swept Bob / Fringe (full 360° chin-length bob + diagonal brow-clearing fringe, ZERO bald back, ZERO sticks over eyes!)
+            add_sculpted_hair_shell(
+                bm, uv_layer, deform_layer, ref_body, sc, top_z, head_z, front_y, back_y,
+                drop_back=0.105, drop_side=0.072, drop_front=-0.098,
+                crown_vol=0.016, side_vol=0.020, back_vol=0.018, wave_amp=0.0032,
+                part_x=-0.024, mat_idx=0, vg_head=vg_head, vgs_back=vgs_back, vgs_left=vgs_left, vgs_right=vgs_right,
+                az_segs=36, v_segs=12, shoulder_clear_y=0.016, shoulder_clear_x=0.012, scallop_amp=0.008, open_face_arc=1.0,
+            )
+            # Smooth diagonal side-swept fringe curving ABOVE the eyes toward the right temple (-X)
+            for fk in range(3):
+                ft = fk / 2.0
+                p0 = proj_skull(Vector((0.026 - ft * 0.010, sc.y - 0.034, top_z - 0.008)), 0.014)
+                p1 = proj_skull(Vector((0.004 - ft * 0.022, front_y + 0.006 + ft * 0.008, head_z + 0.088 - ft * 0.006)), 0.014)
+                p2 = proj_skull(Vector((-0.056 - ft * 0.018, front_y + 0.028 + ft * 0.012, head_z + 0.068 - ft * 0.010)), 0.015)
+                p3 = Vector((-0.086 - ft * 0.008, front_y + 0.056 + ft * 0.014, head_z + 0.012 - ft * 0.022))
+                add_hair_ribbon(bm, uv_layer, deform_layer, [p0, p1, p2, p3], [0.024, 0.030, 0.028, 0.010], [0.0035, 0.0045, 0.004, 0.0015], 0, vg_head, vgs_right, 0.22, 12, ref_body)
+            # Soft left-side temple bob framing (behind left eye)
+            add_hair_ribbon(
+                bm, uv_layer, deform_layer,
+                [proj_skull(Vector((0.034, sc.y - 0.026, top_z - 0.010)), 0.013), proj_skull(Vector((0.082, front_y + 0.048, head_z + 0.040)), 0.016), Vector((0.092, front_y + 0.062, head_z - 0.068))],
+                [0.026, 0.034, 0.012], [0.004, 0.005, 0.002], 0, vg_head, vgs_left, 0.22, 10, ref_body,
+            )
+
+        # Union-envelope clearance on added outer shell/ribbon vertices so Body_0..3 never poke through!
+        outer_extra_verts = [v for v in bm.verts if v not in cap_vert_set and v.co.z >= head_z + 0.055]
+        if all_bodies and outer_extra_verts:
+            for v in outer_extra_verts:
+                out_dir = v.co - head_center
+                if out_dir.length < 1e-4:
+                    continue
+                out_dir.normalize()
+                push_needed = 0.0
+                for b in all_bodies:
+                    ok, loc, _, _ = b.closest_point_on_mesh(v.co)
+                    if not ok:
+                        continue
+                    signed = (v.co - loc).dot(out_dir)
+                    if signed < 0.0075:
+                        need = 0.0075 - signed
+                        if need > push_needed:
+                            push_needed = need
+                if push_needed > 0.0:
+                    v.co += out_dir * push_needed
+
+        # Hard Crown Weight Lock (v19): strictly lock entire crown/part/upper temples to 100% Head
+        # so HairSpringBone ONLY sways mid-shaft and ends below ear/nape level (zero exposed scalp mid-sprint!).
+        crown_lock_z = head_z + 0.045
+        ramp_low_z = head_z + 0.005
+        for v in bm.verts:
+            dvert = v[deform_layer]
+            if v in cap_vert_set or v.co.z >= crown_lock_z:
+                for k in list(dvert.keys()):
+                    del dvert[k]
+                dvert[vg_head] = 1.0
+            elif v.co.z >= ramp_low_z:
+                ramp = (crown_lock_z - v.co.z) / max(1e-4, crown_lock_z - ramp_low_z)
+                spring_keys = [k for k in dvert.keys() if k != vg_head]
+                if spring_keys:
+                    head_w = dvert.get(vg_head, 0.0)
+                    spring_sum = 0.0
+                    for k in spring_keys:
+                        scaled = dvert[k] * ramp
+                        dvert[k] = scaled
+                        spring_sum += scaled
+                    target_head = max(0.0, 1.0 - spring_sum)
+                    if target_head > 1e-4 or head_w > 1e-4:
+                        dvert[vg_head] = target_head
+                    total_w = sum(dvert.values())
+                    if total_w > 1e-5:
+                        for k in list(dvert.keys()):
+                            dvert[k] /= total_w
 
         bm.normal_update()
         bm.to_mesh(hobj.data)
         bm.free()
         if not hobj.data.uv_layers:
             hobj.data.uv_layers.new(name="UVMap")
-        if style == 6:
-            smart_uv_unwrap(hobj)
         for p in hobj.data.polygons:
             p.use_smooth = True
-        add_single_bone_weight(hobj, "Head", 1.0)
         hobj.modifiers.new("Armature", "ARMATURE").object = arm
         hobj.parent = arm
         hair_objs.append(hobj)
@@ -1126,7 +1872,17 @@ def build_facial_hair_and_accessories(ref_body: bpy.types.Object, arm: bpy.types
             f.smooth = True
             f.material_index = 0
     front_y = -ry_s - 0.018
-    add_strand_curve_to_bmesh(bm, [Vector((-0.024, front_y, neck_z - 0.028)), Vector((-0.030, front_y - 0.016, neck_z - 0.10)), Vector((-0.034, front_y - 0.012, neck_z - 0.20))], [0.024, 0.028, 0.018], 0, 0.28)
+    tail_raw = [
+        Vector((-0.022, front_y - 0.004, neck_z - 0.028)),
+        Vector((-0.026, front_y - 0.018, neck_z - 0.085)),
+        Vector((-0.030, front_y - 0.022, neck_z - 0.145)),
+        Vector((-0.032, front_y - 0.020, neck_z - 0.195)),
+    ]
+    tail_proj = []
+    for p in tail_raw:
+        ok, loc, nrm, _ = ref_body.closest_point_on_mesh(p)
+        tail_proj.append(loc + nrm.normalized() * 0.014 if ok else p)
+    add_strand_curve_to_bmesh(bm, tail_proj, [0.022, 0.026, 0.024, 0.016], 0, 0.28)
     bm.normal_update()
     bm.to_mesh(a3.data)
     bm.free()
@@ -1139,28 +1895,102 @@ def build_facial_hair_and_accessories(ref_body: bpy.types.Object, arm: bpy.types
     return facial, accessories
 
 
-def add_grip_socket_bone(arm: bpy.types.Object) -> None:
+def _bone_head(b) -> Vector:
+    return b.head_local.copy() if hasattr(b, "head_local") else b.head.copy()
+
+
+def _bone_tail(b) -> Vector:
+    return b.tail_local.copy() if hasattr(b, "tail_local") else b.tail.copy()
+
+
+def compute_rest_palm_frame(bones, side: str) -> tuple[Vector, Vector, Vector, Vector]:
+    """Compute exact (palm_center, palm_in, hand_fwd, knuckle_axis) in armature rest space."""
+    hand = bones[f"{side}Hand"]
+    mid = bones.get(f"{side}MiddleProximal")
+    idx = bones.get(f"{side}IndexProximal")
+    pky = bones.get(f"{side}LittleProximal")
+
+    h_head = _bone_head(hand)
+    m_head = _bone_head(mid) if mid else _bone_tail(hand)
+    palm_center = h_head * 0.48 + m_head * 0.52
+
+    if idx and pky:
+        knuckle_axis = (_bone_head(idx) - _bone_head(pky)).normalized()
+        raw_fwd = m_head - h_head
+        hand_fwd = (raw_fwd - knuckle_axis * raw_fwd.dot(knuckle_axis)).normalized()
+        palm_in = hand_fwd.cross(knuckle_axis).normalized()
+        inward_hint = Vector((1.0 if side == "Right" else -1.0, -0.25, -1.0)).normalized()
+        if palm_in.dot(inward_hint) < 0.0:
+            palm_in = -palm_in
+    else:
+        hand_fwd = (_bone_tail(hand) - h_head).normalized()
+        knuckle_axis = Vector((0.0, 0.0, 1.0))
+        palm_in = Vector((1.0 if side == "Right" else -1.0, 0.0, 0.0))
+
+    return palm_center, palm_in, hand_fwd, knuckle_axis
+
+
+def normalize_finger_bone_rolls(arm: bpy.types.Object) -> None:
+    """Align all 30 finger bones so local +X is the exact single anatomical flexion hinge axis."""
     set_active(arm)
     bpy.ops.object.mode_set(mode="EDIT")
-    rhand = arm.data.edit_bones["RightHand"]
-    rmid = arm.data.edit_bones.get("RightMiddleProximal")
-    ridx = arm.data.edit_bones.get("RightIndexProximal")
-    rpky = arm.data.edit_bones.get("RightLittleProximal")
-    palm_center = (rhand.head + rmid.head) * 0.52 if rmid else rhand.tail
-    palm_center.z -= 0.014
-    sock = arm.data.edit_bones.new("RightHand_GripSocket")
-    sock.parent = rhand
-    sock.head = palm_center
-    if ridx and rpky:
-        sock.tail = palm_center + (ridx.head - rpky.head).normalized() * 0.08
-    else:
-        sock.tail = palm_center + Vector((0.0, -0.08, 0.02))
-    if rmid:
-        sock.align_roll((rmid.head - rhand.head).normalized())
+    eb = arm.data.edit_bones
+    for side in ("Left", "Right"):
+        _, palm_in, _, knuckle_axis = compute_rest_palm_frame(eb, side)
+        # Solver-verified: -knuckle_axis wraps Thumb cleanly across dowel front (rad ~0.022m, axial ~-0.027m)
+        thumb_flex = (-knuckle_axis).normalized()
+        for finger in ("Index", "Middle", "Ring", "Little"):
+            for seg in ("Proximal", "Intermediate", "Distal"):
+                b = eb.get(f"{side}{finger}{seg}")
+                if b is not None:
+                    b.align_roll(palm_in)
+        for seg in ("Proximal", "Intermediate", "Distal"):
+            tb = eb.get(f"{side}Thumb{seg}")
+            if tb is not None:
+                tb.align_roll(thumb_flex)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def aim_bone_world_y(arm: bpy.types.Object, pb_name: str, target_dir: Vector, twist_rad: float = 0.0) -> None:
+def add_dual_grip_socket_bones(arm: bpy.types.Object, right_name: str, left_name: str) -> None:
+    normalize_finger_bone_rolls(arm)
+    set_active(arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for side, sock_name in (("Right", right_name), ("Left", left_name)):
+        hand = eb[f"{side}Hand"]
+        palm_center, palm_in, hand_fwd, knuckle_axis = compute_rest_palm_frame(eb, side)
+        print(f"[CharBuild] RestPalm {sock_name} ({side}): palm_in={tuple(round(v, 3) for v in palm_in)}, shaft={tuple(round(v, 3) for v in knuckle_axis)}")
+        sock = eb.new(sock_name)
+        sock.parent = hand
+        sock.head = palm_center + palm_in * 0.024
+        sock.tail = sock.head + knuckle_axis * 0.08
+        sock.align_roll(hand_fwd)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def align_socket_upright(arm: bpy.types.Object, hand_name: str, sock_name: str, desired_up: Vector) -> None:
+    """Twist hand around its forward Y-axis so the child grip socket's +Y axis aligns with desired_up."""
+    bpy.context.view_layer.update()
+    h_pb = arm.pose.bones[hand_name]
+    s_pb = arm.pose.bones[sock_name]
+    fwd = h_pb.matrix.col[1].to_3d().normalized()
+    cur_up = s_pb.matrix.col[1].to_3d()
+    cur_p = cur_up - fwd * cur_up.dot(fwd)
+    des_p = desired_up - fwd * desired_up.dot(fwd)
+    if cur_p.length < 1e-4 or des_p.length < 1e-4:
+        return
+    cur_p.normalize()
+    des_p.normalize()
+    angle = math.atan2(fwd.dot(cur_p.cross(des_p)), max(-1.0, min(1.0, cur_p.dot(des_p))))
+    rot_q = Quaternion(fwd, angle)
+    head_pos = h_pb.matrix.translation.copy()
+    new_m = rot_q.to_matrix().to_4x4() @ h_pb.matrix
+    new_m.translation = head_pos
+    h_pb.matrix = new_m
+    bpy.context.view_layer.update()
+
+
+def aim_bone_world_y(arm: bpy.types.Object, pb_name: str, target_dir: Vector, twist_rad: float = 0.0, update: bool = True) -> None:
     """Rotate pose bone so its world Y-axis (head->tail) aligns exactly with target_dir."""
     pb = arm.pose.bones[pb_name]
     cur_y = (pb.matrix.col[1].to_3d()).normalized()
@@ -1172,33 +2002,96 @@ def aim_bone_world_y(arm: bpy.types.Object, pb_name: str, target_dir: Vector, tw
     new_m = rot_q.to_matrix().to_4x4() @ pb.matrix
     new_m.translation = head_pos
     pb.matrix = new_m
+    if update:
+        bpy.context.view_layer.update()
+
+
+def solve_two_bone_ik_arm(arm: bpy.types.Object, side: str, target_hand_pos: Vector, pole_hint: Vector) -> None:
+    """Exact analytical law-of-cosines 2-bone IK positioning UpperArm + LowerArm toward target_hand_pos."""
+    u_name = f"{side}UpperArm"
+    l_name = f"{side}LowerArm"
+    u_pb = arm.pose.bones[u_name]
+    l_pb = arm.pose.bones[l_name]
+    h_pb = arm.pose.bones[f"{side}Hand"]
+
+    len1 = (arm.data.bones[l_name].head_local - arm.data.bones[u_name].head_local).length
+    len2 = (arm.data.bones[f"{side}Hand"].head_local - arm.data.bones[l_name].head_local).length
+
+    shoulder_pos = (arm.matrix_world @ u_pb.matrix).translation.copy()
+    to_tgt = target_hand_pos - shoulder_pos
+    dist = max(0.08, min(len1 + len2 - 0.004, to_tgt.length))
+    dir_st = to_tgt.normalized()
+
+    pole_dir = pole_hint - shoulder_pos
+    pole_perp = pole_dir - dir_st * pole_dir.dot(dir_st)
+    if pole_perp.length < 1e-4:
+        pole_perp = Vector((-1.0 if side == "Left" else 1.0, 0.0, -1.0)).normalized()
+    else:
+        pole_perp.normalize()
+
+    cos_a = max(-1.0, min(1.0, (len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist)))
+    sin_a = math.sqrt(max(0.0, 1.0 - cos_a * cos_a))
+    elbow_pos = shoulder_pos + dir_st * (len1 * cos_a) + pole_perp * (len1 * sin_a)
+
+    aim_bone_world_y(arm, u_name, elbow_pos - shoulder_pos)
+    elbow_actual = l_pb.matrix.translation.copy()
+    aim_bone_world_y(arm, l_name, target_hand_pos - elbow_actual)
     bpy.context.view_layer.update()
 
 
-def curl_fingers(arm: bpy.types.Object, side: str, curl_rad: float, thumb_rad: float) -> None:
-    """Curl fingers inward toward the palm along the hand's true inward palm normal."""
-    hand_pb = arm.pose.bones[f"{side}Hand"]
-    # For MPFB2 game_engine: RightHand +Z points inward toward palm; LeftHand -Z points inward toward palm
-    palm_in = (hand_pb.matrix.col[2].to_3d()).normalized() if side == "Right" else -(hand_pb.matrix.col[2].to_3d()).normalized()
-    hand_fwd = (hand_pb.matrix.col[1].to_3d()).normalized()
-    for finger in ("Index", "Middle", "Ring", "Little"):
-        for seg, frac in (("Proximal", 0.50), ("Intermediate", 0.95), ("Distal", 1.35)):
-            name = f"{side}{finger}{seg}"
-            if name not in arm.pose.bones:
-                continue
-            target = (hand_fwd * math.cos(curl_rad * frac) + palm_in * math.sin(curl_rad * frac)).normalized()
-            aim_bone_world_y(arm, name, target)
-    thumb_across = (hand_fwd * 0.25 + palm_in * 0.85 + Vector((0.0, 0.0, -0.35))).normalized()
-    for seg, frac in (("Proximal", 0.35), ("Intermediate", 0.78), ("Distal", 1.10)):
-        name = f"{side}Thumb{seg}"
-        if name not in arm.pose.bones:
-            continue
-        target = (hand_fwd * math.cos(thumb_rad * frac) + thumb_across * math.sin(thumb_rad * frac)).normalized()
-        aim_bone_world_y(arm, name, target)
+def curl_fingers_anatomical(arm: bpy.types.Object, side: str, rest_frames: dict, mode: str) -> None:
+    """Single-axis local X anatomical flexion across normalized 15-bone hand rig (no sideways twist)."""
+    if mode == "open":
+        finger_angles = {
+            "Index": (12.0, 18.0, 12.0),
+            "Middle": (14.0, 20.0, 14.0),
+            "Ring": (16.0, 22.0, 15.0),
+            "Little": (18.0, 24.0, 16.0),
+        }
+        thumb_angles = (8.0, 10.0, 6.0)
+    elif mode == "pinch":
+        finger_angles = {
+            "Index": (46.0, 56.0, 30.0),
+            "Middle": (72.0, 78.0, 46.0),
+            "Ring": (74.0, 80.0, 48.0),
+            "Little": (76.0, 82.0, 50.0),
+        }
+        thumb_angles = (30.0, 42.0, 30.0)
+    elif mode == "bow_draw":
+        finger_angles = {
+            "Index": (34.0, 68.0, 42.0),
+            "Middle": (34.0, 68.0, 42.0),
+            "Ring": (34.0, 68.0, 42.0),
+            "Little": (76.0, 82.0, 48.0),
+        }
+        thumb_angles = (12.0, 16.0, 10.0)
+    else:  # "grip" — natural fist wrapping ~0.016m haft cleanly with thumb locking over index/middle
+        finger_angles = {
+            "Index": (68.0, 76.0, 44.0),
+            "Middle": (72.0, 80.0, 48.0),
+            "Ring": (75.0, 82.0, 50.0),
+            "Little": (78.0, 84.0, 52.0),
+        }
+        thumb_angles = (40.0, 56.0, 38.0)
+
+    for seg, seg_idx in (("Proximal", 0), ("Intermediate", 1), ("Distal", 2)):
+        for finger in ("Index", "Middle", "Ring", "Little"):
+            pb = arm.pose.bones.get(f"{side}{finger}{seg}")
+            if pb is not None:
+                pb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), math.radians(finger_angles[finger][seg_idx]))
+        tb = arm.pose.bones.get(f"{side}Thumb{seg}")
+        if tb is not None:
+            tb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), math.radians(thumb_angles[seg_idx]))
+    bpy.context.view_layer.update()
 
 
 def create_3p_animations(arm: bpy.types.Object) -> None:
     bpy.context.scene.render.fps = 24
+    rest_frames = {
+        "Right": compute_rest_palm_frame(arm.data.bones, "Right"),
+        "Left": compute_rest_palm_frame(arm.data.bones, "Left"),
+    }
+
     set_active(arm)
     bpy.ops.object.mode_set(mode="POSE")
     for pb in arm.pose.bones:
@@ -1216,69 +2109,508 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
                 pb.keyframe_insert("location", frame=frame)
             pb.keyframe_insert("rotation_quaternion", frame=frame)
 
-    def pose_arms_down(l_fwd: float, r_fwd: float, elbow_bend: float):
-        # Upper arms hang naturally down along sides with slight outward clearance from hips/pouches
-        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.20, -0.04 - l_fwd, -0.96)))
-        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.20, -0.04 - r_fwd, -0.96)))
-        # Forearms point down + slightly forward (-Y)
-        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.10, -0.18 - elbow_bend - l_fwd * 0.7, -0.95)))
-        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.10, -0.18 - elbow_bend - r_fwd * 0.7, -0.95)))
-        # Hands aligned smoothly with forearms, palms inward toward thighs
-        aim_bone_world_y(arm, "LeftHand", Vector((-0.02, -0.22 - l_fwd * 0.5, -0.97)))
-        aim_bone_world_y(arm, "RightHand", Vector((0.02, -0.22 - r_fwd * 0.5, -0.97)))
-        curl_fingers(arm, "Left", 0.45, 0.30)
-        curl_fingers(arm, "Right", 0.45, 0.30)
+    def smooth_action_fcurves(act: bpy.types.Action) -> None:
+        if act is None:
+            return
+        # Blender 4.x/5.x safe fcurve lookup (supports legacy & layered actions)
+        fcs = getattr(act, "fcurves", None)
+        if fcs is not None:
+            for fc in fcs:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = "AUTO_CLAMPED"
+                    kp.handle_right_type = "AUTO_CLAMPED"
+        layers = getattr(act, "layers", None)
+        if layers is not None:
+            for lyr in layers:
+                for strip in getattr(lyr, "strips", ()):
+                    for cb in getattr(strip, "channelbags", ()):
+                        for fc in getattr(cb, "fcurves", ()):
+                            for kp in fc.keyframe_points:
+                                kp.interpolation = "BEZIER"
+                                kp.handle_left_type = "AUTO_CLAMPED"
+                                kp.handle_right_type = "AUTO_CLAMPED"
 
-    # 1. Anim_Idle (0..48)
+    def pose_arms_swing(l_fwd: float, r_fwd: float, base_bend: float, clavicle_yaw: float = 0.0, l_out: float = 0.11, r_out: float = 0.11):
+        # Athletic natural swing w/ clavicle counter-rotation, elbows tucked closer to torso, dynamic elbow pump & soft wrist lag
+        l_sh = arm.pose.bones.get("LeftShoulder")
+        r_sh = arm.pose.bones.get("RightShoulder")
+        if l_sh is not None:
+            l_sh.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), -clavicle_yaw)
+        if r_sh is not None:
+            r_sh.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), -clavicle_yaw)
+        bpy.context.view_layer.update()
+
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((l_out, -0.06 - l_fwd * 1.15, -0.94 + abs(l_fwd) * 0.22)), update=False)
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-r_out, -0.06 - r_fwd * 1.15, -0.94 + abs(r_fwd) * 0.22)), update=False)
+        bpy.context.view_layer.update()
+
+        # Dynamic elbow bend: bends tightly (~85-105 deg) on forward sprint drive, opens slightly on backswing
+        l_pump = max(0.0, l_fwd) * 0.95 - max(0.0, -l_fwd) * 0.35
+        r_pump = max(0.0, r_fwd) * 0.95 - max(0.0, -r_fwd) * 0.35
+        l_fore_z = max(-0.88, -0.88 + base_bend * 0.85 + l_pump * 0.48)
+        r_fore_z = max(-0.88, -0.88 + base_bend * 0.85 + r_pump * 0.48)
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((-0.06 - max(0.0, l_fwd) * 0.16, -0.22 - base_bend * 0.92 - l_fwd * 0.95, l_fore_z)), update=False)
+        aim_bone_world_y(arm, "RightLowerArm", Vector((0.06 + max(0.0, r_fwd) * 0.16, -0.22 - base_bend * 0.92 - r_fwd * 0.95, r_fore_z)), update=False)
+        bpy.context.view_layer.update()
+
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.06, -0.28 - base_bend * 0.65 - l_fwd * 0.62, min(-0.20, l_fore_z + 0.08))), update=False)
+        aim_bone_world_y(arm, "RightHand", Vector((0.06, -0.28 - base_bend * 0.65 - r_fwd * 0.62, min(-0.20, r_fore_z + 0.08))), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+
+    arm.animation_data_create()
+
+    # 1. Anim_Idle (0..48, 24fps, phase-lagged breathing wave across Spine/Chest/UpperChest + micro weight shift)
     act_idle = bpy.data.actions.new("Anim_Idle")
     act_idle.use_fake_user = True
-    arm.animation_data_create()
     arm.animation_data.action = act_idle
-    for f in (0, 24, 48):
+    for f in range(0, 49, 4):
         clear_pose()
-        breath = 0.025 if f == 24 else 0.0
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), -breath)
-        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.010 if f == 24 else 0.0)
+        ph = (f / 48.0) * math.tau
+        breath = 0.5 - 0.5 * math.cos(ph)
+        breath_u = 0.5 - 0.5 * math.cos(ph - 0.35)
+        shift = math.sin(ph * 0.5)
+        arm.pose.bones["Hips"].location = (shift * 0.014, 0.0, -breath * 0.010)
+        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 1, 0), shift * 0.025) @ Quaternion((0, 0, 1), shift * 0.018)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.014 + breath * 0.012) @ Quaternion((0, 1, 0), -shift * 0.014) @ Quaternion((0, 0, 1), -shift * 0.012)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), -breath * 0.036) @ Quaternion((0, 1, 0), -shift * 0.012) @ Quaternion((0, 0, 1), -shift * 0.010)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), -breath_u * 0.026) @ Quaternion((0, 1, 0), -shift * 0.008)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), 0.022 * breath_u) @ Quaternion((0, 1, 0), shift * 0.006)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), 0.014 * breath_u) @ Quaternion((0, 0, 1), math.sin(ph - 0.25) * 0.026) @ Quaternion((0, 1, 0), shift * 0.008)
         bpy.context.view_layer.update()
-        pose_arms_down(0.0, 0.0, 0.04 + breath * 0.3)
+        pose_arms_swing(0.03 * shift, -0.03 * shift, 0.08 + breath * 0.04, 0.012 * shift, 0.12, 0.12)
         key_all(f)
+    smooth_action_fcurves(act_idle)
 
-    # 2. Anim_Walk (0..24)
-    act_walk = bpy.data.actions.new("Anim_Walk")
-    act_walk.use_fake_user = True
-    arm.animation_data.action = act_walk
-    for f, phase in ((0, 0.0), (6, 0.25), (12, 0.5), (18, 0.75), (24, 1.0)):
-        clear_pose()
-        s = math.sin(phase * math.tau)
-        c = math.cos(phase * math.tau)
-        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.025 * abs(c))
-        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), s * 0.06)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((0, 0, 1), -s * 0.04)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.06, -s * 0.42, -0.92)))
-        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.06, s * 0.42, -0.92)))
-        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, max(0.06, -c * 0.45) - s * 0.2, -0.92)))
-        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, max(0.06, c * 0.45) + s * 0.2, -0.92)))
-        pose_arms_down(-s * 0.32, s * 0.32, 0.14)
-        key_all(f)
+    # 2. Fluid Directional Locomotion (strong pelvic twist/roll, multi-bone spine counter-rotation & counter-roll, toe push-off & heel kick)
+    def set_toes(side: str, toe_flex: float):
+        tb = arm.pose.bones.get(f"{side}Toes")
+        if tb is not None:
+            tb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), toe_flex)
 
-    # 3. Anim_Sprint (0..18)
-    act_sprint = bpy.data.actions.new("Anim_Sprint")
-    act_sprint.use_fake_user = True
-    arm.animation_data.action = act_sprint
-    for f, phase in ((0, 0.0), (5, 0.25), (9, 0.5), (14, 0.75), (18, 1.0)):
+    def build_directional_stride(
+        act_name: str,
+        frames: int,
+        fwd_sign: float,
+        lat_sign: float,
+        stride_amp: float,
+        hip_drop: float,
+        knee_swing: float,
+        crouch_z: float,
+        spine_lean: float,
+        arm_bend: float,
+        pelvis_yaw: float = 0.13,
+        pelvis_roll: float = 0.065,
+        arm_amp: float = 0.85,
+        heel_kick_boost: float = 0.0,
+        pitch_pulse_amp: float = 0.025,
+    ):
+        act = bpy.data.actions.new(act_name)
+        act.use_fake_user = True
+        arm.animation_data.action = act
+        yaw_scale = max(0.35, abs(fwd_sign))
+        for f in range(0, frames + 1):
+            clear_pose()
+            ph = (f / float(frames)) * math.tau
+            s = math.sin(ph)
+            c = math.cos(ph)
+            c2 = math.cos(ph * 2.0)
+            s_lag = math.sin(ph - 0.22)
+            s_head = math.sin(ph - 0.32)
+            pulse = pitch_pulse_amp * (0.5 - 0.5 * c2)
+            # Dynamic vertical bounce w/ brief spring apex during high-amplitude sprint
+            bounce = -hip_drop * (0.5 - 0.5 * c2)
+            if heel_kick_boost > 0.1:
+                bounce += 0.022 * max(0.0, -c2)
+            bob = bounce + crouch_z
+            arm.pose.bones["Hips"].location = (s * 0.028 + lat_sign * c * 0.024, 0.0, bob)
+            arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), s * pelvis_yaw * yaw_scale) @ Quaternion((0, 1, 0), c * pelvis_roll)
+            arm.pose.bones["Spine"].rotation_quaternion = (
+                Quaternion((1, 0, 0), spine_lean * 0.43 + pulse * 0.50)
+                @ Quaternion((0, 0, 1), -s * pelvis_yaw * 0.42 * yaw_scale)
+                @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.42)
+            )
+            arm.pose.bones["Chest"].rotation_quaternion = (
+                Quaternion((1, 0, 0), spine_lean * 0.35 + pulse * 0.35)
+                @ Quaternion((0, 0, 1), -s * pelvis_yaw * 0.56 * yaw_scale)
+                @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.36)
+            )
+            uch = arm.pose.bones.get("UpperChest")
+            if uch is not None:
+                uch.rotation_quaternion = (
+                    Quaternion((1, 0, 0), spine_lean * 0.22 + pulse * 0.15)
+                    @ Quaternion((0, 0, 1), -s_lag * pelvis_yaw * 0.34 * yaw_scale)
+                    @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.22)
+                )
+            nk = arm.pose.bones.get("Neck")
+            if nk is not None:
+                nk.rotation_quaternion = (
+                    Quaternion((1, 0, 0), -(spine_lean + pulse * 0.5) * 0.42)
+                    @ Quaternion((0, 0, 1), s_head * pelvis_yaw * 0.38 * yaw_scale)
+                    @ Quaternion((0, 1, 0), c * pelvis_roll * 0.25)
+                )
+            arm.pose.bones["Head"].rotation_quaternion = (
+                Quaternion((1, 0, 0), -(spine_lean + pulse * 0.5) * 0.52)
+                @ Quaternion((0, 0, 1), s_head * pelvis_yaw * 0.48 * yaw_scale)
+                @ Quaternion((0, 1, 0), c * pelvis_roll * 0.20)
+            )
+            bpy.context.view_layer.update()
+
+            l_fwd = -s * stride_amp * fwd_sign
+            r_fwd = s * stride_amp * fwd_sign
+            l_lat = 0.048 + max(0.0, s) * 0.24 * lat_sign - max(0.0, -s) * 0.10 * lat_sign
+            r_lat = -0.048 - max(0.0, -s) * 0.24 * lat_sign + max(0.0, s) * 0.10 * lat_sign
+            z_thigh = -0.86 if crouch_z >= -0.15 else -0.52
+            aim_bone_world_y(arm, "LeftUpperLeg", Vector((l_lat, l_fwd, z_thigh)), update=False)
+            aim_bone_world_y(arm, "RightUpperLeg", Vector((r_lat, r_fwd, z_thigh)), update=False)
+            bpy.context.view_layer.update()
+
+            # Weight-acceptance shock-absorbing knee flex + snappy passing knee lift / sprint rear heel kick
+            l_load = max(0.0, s) * 0.24 if fwd_sign >= 0 else max(0.0, -s) * 0.20
+            r_load = max(0.0, -s) * 0.24 if fwd_sign >= 0 else max(0.0, s) * 0.20
+            l_kick = max(0.0, -s) * heel_kick_boost
+            r_kick = max(0.0, s) * heel_kick_boost
+            crouch_knee = 0.78 if crouch_z < -0.15 else 0.0
+            l_knee = max(0.08, -c * knee_swing) + l_load + l_kick + crouch_knee
+            r_knee = max(0.08, c * knee_swing) + r_load + r_kick + crouch_knee
+            z_shin = -0.84 if crouch_z >= -0.15 else -0.58
+            aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.025, l_knee + l_fwd * 0.28, z_shin)), update=False)
+            aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.025, r_knee + r_fwd * 0.28, z_shin)), update=False)
+            bpy.context.view_layer.update()
+
+            # Heel-strike dorsiflexion (+18 deg) -> flat contact -> toe-off plantarflexion (-22 deg)
+            l_pitch = -0.26 + c * 0.26 + s * 0.36 * fwd_sign
+            r_pitch = -0.26 - c * 0.26 - s * 0.36 * fwd_sign
+            aim_bone_world_y(arm, "LeftFoot", Vector((0.0, -0.88 + c * 0.22, l_pitch)), update=False)
+            aim_bone_world_y(arm, "RightFoot", Vector((0.0, -0.88 - c * 0.22, r_pitch)), update=False)
+            set_toes("Left", max(-0.25, min(0.60, -c * 0.38 - s * 0.24)))
+            set_toes("Right", max(-0.25, min(0.60, c * 0.38 + s * 0.24)))
+            bpy.context.view_layer.update()
+
+            clav_twist = s * (0.09 if heel_kick_boost < 0.1 else 0.16) * fwd_sign
+            pose_arms_swing(-s * stride_amp * arm_amp * fwd_sign, s * stride_amp * arm_amp * fwd_sign, arm_bend, clav_twist, 0.11, 0.11)
+            key_all(f)
+        smooth_action_fcurves(act)
+
+    # Brisk fluid walk (20f @ 24fps) & energetic athletic sprint (14f @ 24fps, ~20 deg natural forward lean!)
+    build_directional_stride("Anim_Walk", 20, 1.0, 0.0, 0.48, 0.032, 0.64, 0.0, 0.12, 0.22, pelvis_yaw=0.14, pelvis_roll=0.070, arm_amp=0.90, heel_kick_boost=0.0, pitch_pulse_amp=0.025)
+    build_directional_stride("Anim_Sprint", 14, 1.0, 0.0, 0.78, 0.068, 1.06, 0.0, 0.35, 0.88, pelvis_yaw=0.24, pelvis_roll=0.105, arm_amp=1.10, heel_kick_boost=0.58, pitch_pulse_amp=0.048)
+    build_directional_stride("Anim_WalkBack", 22, -1.0, 0.0, 0.40, 0.024, 0.48, 0.0, -0.05, 0.22, pelvis_yaw=0.11, pelvis_roll=0.055, arm_amp=0.72, pitch_pulse_amp=0.018)
+    build_directional_stride("Anim_StrafeLeft", 20, 0.15, 1.0, 0.34, 0.026, 0.44, 0.0, 0.07, 0.26, pelvis_yaw=0.09, pelvis_roll=0.080, arm_amp=0.70, pitch_pulse_amp=0.020)
+    build_directional_stride("Anim_StrafeRight", 20, 0.15, -1.0, 0.34, 0.026, 0.44, 0.0, 0.07, 0.26, pelvis_yaw=0.09, pelvis_roll=0.080, arm_amp=0.70, pitch_pulse_amp=0.020)
+
+    # Anim_Jump (0..14, keyed every frame: 2f quick anticipation dip -> chest lift & arm drive -> mid-air tuck matching Anim_Fall f0)
+    act_jump = bpy.data.actions.new("Anim_Jump")
+    act_jump.use_fake_user = True
+    arm.animation_data.action = act_jump
+    for f in range(0, 15):
         clear_pose()
-        s = math.sin(phase * math.tau)
-        c = math.cos(phase * math.tau)
-        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.045 * abs(c))
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.16)
+        uch = arm.pose.bones.get("UpperChest")
+        nk = arm.pose.bones.get("Neck")
+        if f <= 2:
+            coil = math.sin((f / 2.0) * math.pi * 0.5)
+            hips_z = -0.075 * coil
+            hips_pitch = 0.06 * coil
+            hips_yaw = -0.04 * coil
+            sp_x = 0.14 * coil
+            ch_x = 0.10 * coil
+            uch_x = 0.05 * coil
+            nk_x = -0.10 * coil
+            hd_x = -0.14 * coil
+            l_thigh = Vector((0.08, -0.34 * coil, -0.84))
+            r_thigh = Vector((-0.08, -0.26 * coil, -0.86))
+            l_shin = Vector((0.03, 0.48 * coil + 0.08, -0.80))
+            r_shin = Vector((-0.03, 0.42 * coil + 0.08, -0.82))
+            l_toe = 0.16 * coil
+            r_toe = 0.12 * coil
+            l_uarm = Vector((0.18 + 0.06 * coil, 0.24 * coil, -0.90))
+            r_uarm = Vector((-0.18 - 0.06 * coil, 0.22 * coil, -0.90))
+            l_larm = Vector((0.10, -0.26 * coil, -0.78))
+            r_larm = Vector((-0.10, -0.24 * coil, -0.78))
+        elif f <= 7:
+            u = (f - 2.0) / 5.0
+            s_u = u * u * (3.0 - 2.0 * u)
+            ext = math.sin(u * math.pi)
+            hips_z = -0.075 + 0.155 * s_u
+            hips_pitch = 0.06 * (1.0 - s_u) - 0.04 * ext
+            hips_yaw = -0.04 - 0.06 * s_u
+            sp_x = 0.14 * (1.0 - s_u) - 0.05 * ext
+            ch_x = 0.10 * (1.0 - s_u) - 0.09 * ext
+            uch_x = 0.05 * (1.0 - s_u) - 0.07 * ext
+            nk_x = -0.10 * (1.0 - s_u) + 0.05 * ext
+            hd_x = -0.14 * (1.0 - s_u) + 0.04 * ext
+            l_thigh = Vector((0.08, -0.34 - 0.46 * s_u, -0.84 + 0.36 * s_u))
+            r_thigh = Vector((-0.08, -0.26 + 0.56 * s_u, -0.86 - 0.04 * s_u))
+            l_shin = Vector((0.04, 0.56 + 0.38 * s_u, -0.80 + 0.24 * s_u))
+            r_shin = Vector((-0.04, 0.50 - 0.34 * s_u, -0.82 - 0.08 * s_u))
+            l_toe = 0.16 * (1.0 - s_u) + 0.10 * s_u
+            r_toe = 0.12 * (1.0 - s_u) - 0.38 * s_u
+            l_uarm = Vector((0.24 + 0.18 * s_u, 0.24 - 0.84 * s_u, -0.90 + 1.48 * s_u))
+            r_uarm = Vector((-0.24 - 0.18 * s_u, 0.22 - 0.68 * s_u, -0.90 + 1.38 * s_u))
+            l_larm = Vector((0.10 + 0.16 * s_u, -0.26 - 0.40 * s_u, -0.78 + 1.40 * s_u))
+            r_larm = Vector((-0.10 - 0.16 * s_u, -0.24 - 0.38 * s_u, -0.78 + 1.32 * s_u))
+        else:
+            u = (f - 7.0) / 7.0
+            s_u = u * u * (3.0 - 2.0 * u)
+            hips_z = 0.08 * (1.0 - s_u)
+            hips_pitch = 0.0
+            hips_yaw = -0.10 * (1.0 - s_u)
+            sp_x = 0.10 * s_u
+            ch_x = 0.07 * s_u
+            uch_x = 0.04 * s_u
+            nk_x = -0.05 * s_u
+            hd_x = -0.09 * s_u
+            l_thigh = Vector((0.08 + 0.03 * s_u, -0.80 + 0.44 * s_u, -0.48 - 0.36 * s_u))
+            r_thigh = Vector((-0.08 - 0.03 * s_u, 0.30 - 0.22 * s_u, -0.90 + 0.02 * s_u))
+            l_shin = Vector((0.04, 0.94 - 0.36 * s_u, -0.56 - 0.22 * s_u))
+            r_shin = Vector((-0.04, 0.16 + 0.14 * s_u, -0.90 + 0.02 * s_u))
+            l_toe = 0.10 * (1.0 - s_u)
+            r_toe = -0.38 * (1.0 - s_u)
+            l_uarm = Vector((0.42 + 0.22 * s_u, -0.60 + 0.16 * s_u, 0.58 - 0.28 * s_u))
+            r_uarm = Vector((-0.42 - 0.22 * s_u, -0.46 + 0.06 * s_u, 0.48 - 0.14 * s_u))
+            l_larm = Vector((0.26 + 0.20 * s_u, -0.66 + 0.08 * s_u, 0.62 - 0.12 * s_u))
+            r_larm = Vector((-0.26 - 0.20 * s_u, -0.62 + 0.04 * s_u, 0.54 - 0.04 * s_u))
+
+        arm.pose.bones["Hips"].location = (0.0, 0.0, hips_z)
+        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), hips_yaw) @ Quaternion((1, 0, 0), hips_pitch)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), sp_x)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), ch_x)
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), uch_x)
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), nk_x)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), hd_x)
         bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.06, -s * 0.65, -0.78)))
-        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.06, s * 0.65, -0.78)))
-        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, max(0.15, -c * 0.75), -0.70)))
-        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, max(0.15, c * 0.75), -0.70)))
-        pose_arms_down(-s * 0.55, s * 0.55, 0.55)
+        aim_bone_world_y(arm, "LeftUpperLeg", l_thigh, update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", r_thigh, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", l_shin, update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", r_shin, update=False)
+        bpy.context.view_layer.update()
+        set_toes("Left", l_toe)
+        set_toes("Right", r_toe)
+        aim_bone_world_y(arm, "LeftUpperArm", l_uarm, update=False)
+        aim_bone_world_y(arm, "RightUpperArm", r_uarm, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerArm", l_larm, update=False)
+        aim_bone_world_y(arm, "RightLowerArm", r_larm, update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
         key_all(f)
+    smooth_action_fcurves(act_jump)
+
+    # Anim_Fall (0..20, keyed every frame, seamless looping airborne balance w/ soft curved spine & staggered flexed knees)
+    act_fall = bpy.data.actions.new("Anim_Fall")
+    act_fall.use_fake_user = True
+    arm.animation_data.action = act_fall
+    for f in range(0, 21):
+        clear_pose()
+        ph = (f / 20.0) * math.tau
+        sway = math.sin(ph)
+        sway_lag = math.sin(ph - 0.55)
+        sway_tip = math.sin(ph - 1.10)
+        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 1, 0), sway * 0.025) @ Quaternion((0, 0, 1), sway * 0.030)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.10 + sway * 0.025) @ Quaternion((0, 1, 0), -sway_lag * 0.035) @ Quaternion((0, 0, 1), -sway * 0.025)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.07 + sway_lag * 0.022) @ Quaternion((0, 1, 0), -sway_lag * 0.028) @ Quaternion((0, 0, 1), -sway_lag * 0.025)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.04 + sway_tip * 0.018) @ Quaternion((0, 1, 0), -sway_tip * 0.022)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.05) @ Quaternion((0, 1, 0), sway_tip * 0.020)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.09) @ Quaternion((0, 0, 1), sway_tip * 0.030)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.11, -0.36 + sway * 0.06, -0.84)), update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.11, 0.08 - sway * 0.06, -0.88)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, 0.58 + sway * 0.06, -0.78)), update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, 0.30 - sway * 0.06, -0.88)), update=False)
+        bpy.context.view_layer.update()
+        # Arms lifted ~45 deg out/forward with soft floating counter-balance wave
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.64, -0.44 + sway_lag * 0.08, 0.30 + sway * 0.06)), update=False)
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.64, -0.40 - sway_lag * 0.08, 0.34 - sway * 0.06)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.46, -0.58 + sway_tip * 0.06, 0.50)), update=False)
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.46, -0.58 - sway_tip * 0.06, 0.50)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+        key_all(f)
+    smooth_action_fcurves(act_fall)
+
+    # Anim_Land (0..12, keyed every frame, sequential spine shock-absorption -> cosine elastic rebound)
+    act_land = bpy.data.actions.new("Anim_Land")
+    act_land.use_fake_user = True
+    arm.animation_data.action = act_land
+
+    def eval_land_squash(t_val: float) -> float:
+        if t_val <= 0.30:
+            return math.sin((t_val / 0.30) * math.pi * 0.5)
+        u_rec = min(1.0, (t_val - 0.30) / 0.70)
+        return 0.5 * (1.0 + math.cos(u_rec * math.pi))
+
+    for f in range(0, 13):
+        clear_pose()
+        t = f / 12.0
+        squash = eval_land_squash(t)
+        squash_lag = eval_land_squash(max(0.0, t - 0.08))
+        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.19 * squash)
+        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((1, 0, 0), 0.06 * squash)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.21 * squash)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.15 * squash_lag)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.09 * squash_lag)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.14 * squash_lag)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.19 * squash_lag)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.10, -0.58 * squash - 0.05, -0.82)), update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.10, -0.52 * squash - 0.05, -0.82)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, 0.74 * squash + 0.06, -0.78)), update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, 0.68 * squash + 0.06, -0.78)), update=False)
+        bpy.context.view_layer.update()
+        pose_arms_swing(-0.24 * squash, -0.20 * squash, 0.30 * squash, 0.0, 0.16 + 0.28 * squash_lag, 0.16 + 0.28 * squash_lag)
+        key_all(f)
+    smooth_action_fcurves(act_land)
+
+    # Anim_AttackSwing (0..18, non-looping diagonal slash)
+    act_atk = bpy.data.actions.new("Anim_AttackSwing")
+    act_atk.use_fake_user = True
+    arm.animation_data.action = act_atk
+    for f in range(0, 19, 2):
+        clear_pose()
+        t = f / 18.0
+        if t < 0.32:
+            w = t / 0.32
+            twist = -0.34 * w
+            r_up = Vector((-0.34, 0.08 * w, -0.58 + 0.72 * w))
+            r_lo = Vector((-0.14, -0.60, 0.45 * w))
+        elif t < 0.58:
+            s = (t - 0.32) / 0.26
+            twist = -0.34 + 0.78 * s
+            r_up = Vector((-0.34 + 0.44 * s, -0.78 * s, 0.14 - 0.62 * s))
+            r_lo = Vector((-0.14 + 0.30 * s, -0.86, 0.45 - 0.75 * s))
+        else:
+            r = (t - 0.58) / 0.42
+            twist = 0.44 * (1.0 - r)
+            r_up = Vector((0.10 - 0.28 * r, -0.78 * (1.0 - r) - 0.22 * r, -0.48 - 0.48 * r))
+            r_lo = Vector((0.16 - 0.22 * r, -0.86 + 0.08 * r, -0.30 - 0.32 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((0, 0, 1), twist * 0.55)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((0, 0, 1), twist * 0.45)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "RightHand", Vector((-0.06, -0.88, -0.32)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_atk)
+
+    # Anim_CrouchIdle (0..36, looping low stealth stance w/ soft breathing spine wave)
+    act_crouch_idle = bpy.data.actions.new("Anim_CrouchIdle")
+    act_crouch_idle.use_fake_user = True
+    arm.animation_data.action = act_crouch_idle
+    for f in range(0, 37, 4):
+        clear_pose()
+        ph = (f / 36.0) * math.tau
+        br = 0.5 - 0.5 * math.cos(ph)
+        br_u = 0.5 - 0.5 * math.cos(ph - 0.35)
+        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.36 - br * 0.012)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.16 + br * 0.012)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.08 + br * 0.022)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.05 - br_u * 0.018)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.11 + br_u * 0.012)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.16 + br_u * 0.010)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.08, -0.66, -0.62)), update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.08, -0.58, -0.68)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.03, 0.72, -0.66)), update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.03, 0.68, -0.70)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftFoot", Vector((0.0, -0.94, -0.18)), update=False)
+        aim_bone_world_y(arm, "RightFoot", Vector((0.0, -0.94, -0.18)), update=False)
+        bpy.context.view_layer.update()
+        pose_arms_swing(0.08, 0.06, 0.34)
+        key_all(f)
+    smooth_action_fcurves(act_crouch_idle)
+
+    build_directional_stride("Anim_CrouchWalk", 24, 1.0, 0.0, 0.32, 0.020, 0.42, -0.34, 0.28, 0.36, pelvis_yaw=0.10, pelvis_roll=0.055, pitch_pulse_amp=0.022)
+
+    # 4. Five 3P Grip Clips (keyed on arm/finger bones for RightHandGrip / LeftHandGrip override AvatarMask layers)
+    arm_bone_names = [
+        pb.name for pb in arm.pose.bones
+        if pb.name.startswith(("LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand", "LeftThumb", "LeftIndex", "LeftMiddle", "LeftRing", "LeftLittle",
+                              "RightShoulder", "RightUpperArm", "RightLowerArm", "RightHand", "RightThumb", "RightIndex", "RightMiddle", "RightRing", "RightLittle"))
+    ]
+
+    def build_3p_grip_action(act_name: str, pose_fn) -> None:
+        act = bpy.data.actions.new(act_name)
+        act.use_fake_user = True
+        arm.animation_data.action = act
+        clear_pose()
+        pose_fn()
+        for f in (0, 24):
+            for bname in arm_bone_names:
+                arm.pose.bones[bname].keyframe_insert("rotation_quaternion", frame=f)
+
+    def pose_3p_open():
+        pose_arms_swing(0.0, 0.0, 0.08)
+
+    def pose_3p_carry(r_mode: str):
+        # Right forearm horizontal forward so held tools/axes/swords stand upright (U-Up.y > 0.88, U-Fwd.z > 0.90)
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.18, -0.26, -0.94)))
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.06, -0.92, -0.34)))
+        aim_bone_world_y(arm, "RightHand", Vector((-0.04, -0.98, -0.05)))
+        align_socket_upright(arm, "RightHand", "RightHand_GripSocket", Vector((0.0, 0.0, 1.0)))
+        curl_fingers_anatomical(arm, "Right", rest_frames, r_mode)
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.18, -0.05, -0.97)))
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.06, -0.22, -0.96)))
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.02, -0.24, -0.97)))
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+
+    def pose_3p_bow():
+        # Left arm (+X) extended holding bow nearly upright (~12 deg right cant); Right arm (-X) draws string
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.06, -0.95, 0.14)))
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.04, -0.97, 0.16)))
+        aim_bone_world_y(arm, "LeftHand", Vector((0.04, -0.96, 0.20)))
+        align_socket_upright(arm, "LeftHand", "LeftHand_GripSocket", Vector((-0.20, 0.0, 0.98)))
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.50, -0.62, -0.25)))
+        aim_bone_world_y(arm, "RightLowerArm", Vector((0.46, -0.50, 0.56)))
+        aim_bone_world_y(arm, "RightHand", Vector((-0.06, -0.92, 0.26)))
+        curl_fingers_anatomical(arm, "Right", rest_frames, "bow_draw")
+
+    def pose_3p_twohanded():
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.18, -0.30, -0.93)))
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.08, -0.84, -0.45)))
+        aim_bone_world_y(arm, "RightHand", Vector((0.02, -0.88, -0.40)))
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        rs_pb = arm.pose.bones["RightHand_GripSocket"]
+        ls_tgt = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.24
+        solve_two_bone_ik_arm(arm, "Left", ls_tgt, Vector((0.42, -0.15, -0.55)))
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.02, -0.92, -0.30)))
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+
+    build_3p_grip_action("3P_Grip_Open", pose_3p_open)
+    build_3p_grip_action("3P_Grip_Grip", lambda: pose_3p_carry("grip"))
+    build_3p_grip_action("3P_Grip_Pinch", lambda: pose_3p_carry("pinch"))
+    build_3p_grip_action("3P_Grip_BowHold", pose_3p_bow)
+    build_3p_grip_action("3P_Grip_TwoHanded", pose_3p_twohanded)
 
     arm.animation_data.action = act_idle
     bpy.context.scene.frame_set(0)
@@ -1298,7 +2630,7 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     strip_mpfb_helpers_and_bake(h)
 
     elbow_x = abs(arm.data.bones["LeftLowerArm"].head_local.x)
-    bicep_min_x = abs(arm.data.bones["LeftUpperArm"].head_local.x) + 0.06
+    bicep_min_x = abs(arm.data.bones["LeftUpperArm"].head_local.x) + 0.02
     sleeve_max_x = elbow_x + 0.02
 
     sleeves = extract_region_shell(
@@ -1330,7 +2662,7 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     wraps = extract_region_shell(
         h, "FP_WristWraps", mats["leather"],
         is_wrist_wrap_face,
-        solidify_thickness=0.005, fold_fn=lambda co: 0.003, uv_scale=2.2, smooth_borders=14,
+        solidify_thickness=0.0045, fold_fn=lambda co: 0.003, uv_scale=2.2, smooth_borders=14,
     )
 
     bm = bmesh.new()
@@ -1371,30 +2703,13 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     for eb in list(arm.data.edit_bones):
         if eb.name not in keep_arm_bones:
             arm.data.edit_bones.remove(eb)
-    rhand = arm.data.edit_bones["RightHand"]
-    rmid = arm.data.edit_bones.get("RightMiddleProximal")
-    ridx = arm.data.edit_bones.get("RightIndexProximal")
-    rpky = arm.data.edit_bones.get("RightLittleProximal")
-    palm_center = (rhand.head + (rmid.head if rmid else rhand.tail)) * 0.50
-    # Compute exact palm-inward normal from hand -> index x hand -> pinky
-    if ridx and rpky:
-        v_idx = ridx.head - rhand.head
-        v_pky = rpky.head - rhand.head
-        palm_in_rest = v_idx.cross(v_pky).normalized()
-        # Ensure it points inward (+X/+Z toward chest in rest pose)
-        if palm_in_rest.x < 0:
-            palm_in_rest = -palm_in_rest
-        shaft_dir = (ridx.head - rpky.head).normalized()
-    else:
-        palm_in_rest = Vector((0.6, 0.0, 0.8)).normalized()
-        shaft_dir = Vector((0.0, -0.4, 0.9)).normalized()
-    sock = arm.data.edit_bones.new("ViewmodelHandSocket")
-    sock.parent = rhand
-    sock.head = palm_center + palm_in_rest * 0.022
-    sock.tail = sock.head + shaft_dir * 0.08
-    if rmid:
-        sock.align_roll((rmid.head - rhand.head).normalized())
     bpy.ops.object.mode_set(mode="OBJECT")
+
+    add_dual_grip_socket_bones(arm, "ViewmodelHandSocket", "ViewmodelLeftHandSocket")
+    rest_frames = {
+        "Right": compute_rest_palm_frame(arm.data.bones, "Right"),
+        "Left": compute_rest_palm_frame(arm.data.bones, "Left"),
+    }
 
     for mod in list(h.modifiers):
         if mod.type == "ARMATURE":
@@ -1402,9 +2717,8 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     h.modifiers.new("Armature", "ARMATURE").object = arm
     h.parent = arm
 
-    # Compute exact world-space shift so UpperChest sits right behind & below FPCam at (0,0,0) looking -Y
     chest_rest = arm.data.bones["UpperChest"].head_local.copy()
-    target_chest = Vector((0.0, 0.08, -0.29))
+    target_chest = Vector((0.0, 0.15, -0.34))
     world_delta = target_chest - chest_rest
 
     bpy.context.scene.render.fps = 24
@@ -1413,75 +2727,100 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
 
-    def set_fp_pose(r_el_dir, r_fa_dir, r_hd_dir, l_el_dir, l_fa_dir, l_hd_dir, f_curl, t_curl):
+    def reset_fp_base():
         for pb in arm.pose.bones:
             pb.location = (0.0, 0.0, 0.0)
             pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
         bpy.context.view_layer.update()
-        # Translate Hips in world space via pose matrix!
         hips_pb = arm.pose.bones["Hips"]
         hm = hips_pb.matrix.copy()
         hm.translation += world_delta
         hips_pb.matrix = hm
         bpy.context.view_layer.update()
 
-        aim_bone_world_y(arm, "RightUpperArm", r_el_dir)
-        aim_bone_world_y(arm, "RightLowerArm", r_fa_dir)
-        aim_bone_world_y(arm, "RightHand", r_hd_dir)
-        aim_bone_world_y(arm, "LeftUpperArm", l_el_dir)
-        aim_bone_world_y(arm, "LeftLowerArm", l_fa_dir)
-        aim_bone_world_y(arm, "LeftHand", l_hd_dir)
-        curl_fingers(arm, "Right", f_curl, t_curl)
-        curl_fingers(arm, "Left", 0.35, 0.25)
+    def set_fp_dirs(r_el, r_fa, r_hd, l_el, l_fa, l_hd, r_mode, l_mode):
+        reset_fp_base()
+        aim_bone_world_y(arm, "RightUpperArm", r_el)
+        aim_bone_world_y(arm, "RightLowerArm", r_fa)
+        aim_bone_world_y(arm, "RightHand", r_hd)
+        aim_bone_world_y(arm, "LeftUpperArm", l_el)
+        aim_bone_world_y(arm, "LeftLowerArm", l_fa)
+        aim_bone_world_y(arm, "LeftHand", l_hd)
+        curl_fingers_anatomical(arm, "Right", rest_frames, r_mode)
+        curl_fingers_anatomical(arm, "Left", rest_frames, l_mode)
 
     arm.animation_data_create()
 
-    # FP_Grip_Open (0)
-    act_open = bpy.data.actions.new("FP_Grip_Open")
-    act_open.use_fake_user = True
-    arm.animation_data.action = act_open
-    set_fp_pose(
-        Vector((0.12, -0.55, -0.82)), Vector((-0.05, -0.94, 0.32)), Vector((-0.10, -0.92, 0.36)),
-        Vector((-0.14, -0.50, -0.85)), Vector((0.08, -0.92, 0.28)), Vector((0.12, -0.90, 0.30)),
-        0.42, 0.30,
-    )
-    for pb in arm.pose.bones:
-        pb.keyframe_insert("location", frame=0)
-        pb.keyframe_insert("rotation_quaternion", frame=0)
-        pb.keyframe_insert("location", frame=24)
-        pb.keyframe_insert("rotation_quaternion", frame=24)
+    def make_fp_action(name: str, builder_fn):
+        act = bpy.data.actions.new(name)
+        act.use_fake_user = True
+        arm.animation_data.action = act
+        builder_fn()
+        for f in (0, 24):
+            for pb in arm.pose.bones:
+                pb.keyframe_insert("location", frame=f)
+                pb.keyframe_insert("rotation_quaternion", frame=f)
+        return act
 
-    # FP_Grip_Tool (1) — right hand brought into lower-right foreground gripping tool upright (+Z Blender / +Y Unity)
-    act_tool = bpy.data.actions.new("FP_Grip_Tool")
-    act_tool.use_fake_user = True
-    arm.animation_data.action = act_tool
-    set_fp_pose(
-        Vector((0.12, -0.68, -0.72)), Vector((-0.14, -0.88, 0.44)), Vector((-0.08, -0.86, 0.48)),
-        Vector((-0.14, -0.45, -0.88)), Vector((0.10, -0.88, 0.22)), Vector((0.12, -0.85, 0.25)),
-        1.48, 1.05,
+    # 0: FP_Grip_Open
+    make_fp_action(
+        "FP_Grip_Open",
+        lambda: set_fp_dirs(
+            Vector((0.12, -0.55, -0.82)), Vector((-0.05, -0.94, 0.32)), Vector((-0.10, -0.92, 0.36)),
+            Vector((-0.14, -0.50, -0.85)), Vector((0.08, -0.92, 0.28)), Vector((0.12, -0.90, 0.30)),
+            "open", "open",
+        ),
     )
-    for pb in arm.pose.bones:
-        pb.keyframe_insert("location", frame=0)
-        pb.keyframe_insert("rotation_quaternion", frame=0)
-        pb.keyframe_insert("location", frame=24)
-        pb.keyframe_insert("rotation_quaternion", frame=24)
 
-    # FP_Grip_Bow (2)
-    act_bow = bpy.data.actions.new("FP_Grip_Bow")
-    act_bow.use_fake_user = True
-    arm.animation_data.action = act_bow
-    set_fp_pose(
-        Vector((0.15, -0.65, -0.74)), Vector((-0.16, -0.88, 0.42)), Vector((-0.15, -0.86, 0.46)),
-        Vector((-0.05, -0.86, -0.48)), Vector((0.25, -0.92, 0.32)), Vector((0.20, -0.92, 0.36)),
-        0.95, 0.78,
+    # 1: FP_Grip_Grip (Axe / Pickaxe / Sword / Torch — tight 5-finger palm wrap)
+    act_grip = make_fp_action(
+        "FP_Grip_Grip",
+        lambda: set_fp_dirs(
+            Vector((0.12, -0.68, -0.72)), Vector((-0.14, -0.88, 0.44)), Vector((-0.08, -0.86, 0.48)),
+            Vector((-0.14, -0.45, -0.88)), Vector((0.10, -0.88, 0.22)), Vector((0.12, -0.85, 0.25)),
+            "grip", "open",
+        ),
     )
-    for pb in arm.pose.bones:
-        pb.keyframe_insert("location", frame=0)
-        pb.keyframe_insert("rotation_quaternion", frame=0)
-        pb.keyframe_insert("location", frame=24)
-        pb.keyframe_insert("rotation_quaternion", frame=24)
 
-    arm.animation_data.action = act_tool
+    # 2: FP_Grip_Pinch (Knife / Food / Seed / Small Relic)
+    make_fp_action(
+        "FP_Grip_Pinch",
+        lambda: set_fp_dirs(
+            Vector((0.10, -0.64, -0.76)), Vector((-0.16, -0.88, 0.42)), Vector((-0.14, -0.82, 0.54)),
+            Vector((-0.14, -0.45, -0.88)), Vector((0.10, -0.88, 0.22)), Vector((0.12, -0.85, 0.25)),
+            "pinch", "open",
+        ),
+    )
+
+    # 3: FP_Grip_BowHold (Left arm +X holds Bow stave in ViewmodelLeftHandSocket; Right arm -X draws string)
+    def build_fp_bowhold():
+        reset_fp_base()
+        solve_two_bone_ik_arm(arm, "Left", Vector((0.16, -0.54, -0.14)), Vector((0.42, -0.26, -0.58)))
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.04, -0.94, 0.30)))
+        align_socket_upright(arm, "LeftHand", "ViewmodelLeftHandSocket", Vector((-0.20, 0.0, 0.98)))
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        solve_two_bone_ik_arm(arm, "Right", Vector((-0.14, -0.32, -0.16)), Vector((-0.44, -0.24, -0.56)))
+        aim_bone_world_y(arm, "RightHand", Vector((0.10, -0.90, 0.28)))
+        curl_fingers_anatomical(arm, "Right", rest_frames, "bow_draw")
+
+    make_fp_action("FP_Grip_BowHold", build_fp_bowhold)
+
+    # 4: FP_Grip_TwoHanded (Right grips base shaft; Left IK +X reaches +18cm up shaft and wraps cleanly)
+    def build_fp_twohanded():
+        set_fp_dirs(
+            Vector((0.06, -0.74, -0.66)), Vector((-0.12, -0.90, 0.40)), Vector((-0.08, -0.88, 0.46)),
+            Vector((0.12, -0.66, -0.74)), Vector((-0.06, -0.90, 0.42)), Vector((-0.06, -0.88, 0.44)),
+            "grip", "open",
+        )
+        rs_pb = arm.pose.bones["ViewmodelHandSocket"]
+        ls_target = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.18
+        solve_two_bone_ik_arm(arm, "Left", ls_target, Vector((0.38, -0.24, -0.64)))
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.06, -0.90, 0.34)))
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+
+    make_fp_action("FP_Grip_TwoHanded", build_fp_twohanded)
+
+    arm.animation_data.action = act_grip
     bpy.context.scene.frame_set(0)
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -1571,19 +2910,31 @@ def render_previews(arm: bpy.types.Object, bodies: list[bpy.types.Object], hairs
     scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_char_male_34.png")
     bpy.ops.render.render(write_still=True)
 
-    aim_cam((1.25, 2.15, 1.12), (0.0, 0.0, 0.92))
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_char_male_back.png")
-    bpy.ops.render.render(write_still=True)
-
-    set_visibility(2, 4, 0, 3, 0)
-    aim_cam((0.75, -2.40, 1.08), (0.0, 0.0, 0.92))
+    set_visibility(2, 4, 0, 0, 0)
+    aim_cam((0.75, -2.45, 1.06), (0.0, 0.0, 0.90))
     scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_char_female_34.png")
     bpy.ops.render.render(write_still=True)
 
-    set_visibility(0, 2, 2, 2, 2)
-    aim_cam((-0.26, -0.72, 1.62), (0.0, -0.05, 1.56))
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_char_face_closeup.png")
+    # Female Head & Hair Close-ups (Front & Side on Hair_4, Side on Hair_5)
+    aim_cam((0.0, -0.68, 1.59), (0.0, -0.02, 1.55))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_female_head_front.png")
     bpy.ops.render.render(write_still=True)
+
+    aim_cam((0.68, -0.08, 1.59), (0.0, 0.02, 1.55))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_female_head_side.png")
+    bpy.ops.render.render(write_still=True)
+
+    set_visibility(2, 5, 0, 0, 0)
+    aim_cam((0.72, 0.06, 1.59), (0.0, 0.04, 1.55))
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_female_ponytail_side.png")
+    bpy.ops.render.render(write_still=True)
+
+    # v19 Elevated Crown & Nape Inspection Renders on Female Body_2
+    for h_idx in (3, 4, 5, 7):
+        set_visibility(2, h_idx, 0, 0, 0)
+        aim_cam((0.32, 0.46, 1.98), (0.0, -0.02, 1.62))
+        scene.render.filepath = os.path.join(PREVIEW_DIR, f"blender_v19_crown_hair{h_idx}.png")
+        bpy.ops.render.render(write_still=True)
 
 
 def render_fp_preview(arm: bpy.types.Object) -> None:
@@ -1608,27 +2959,53 @@ def render_fp_preview(arm: bpy.types.Object) -> None:
     lobj.location = (0.2, 0.2, 0.4)
     lobj.rotation_euler = (Vector((0.2, -0.45, -0.2)) - lobj.location).to_track_quat("-Z", "Y").to_euler()
 
-    # Temporary grip dowel inside ViewmodelHandSocket to inspect finger wrap
-    bpy.context.view_layer.update()
-    sock_pb = arm.pose.bones.get("ViewmodelHandSocket")
-    if sock_pb:
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.017, depth=0.42, location=(0, 0, 0))
-        dowel = bpy.context.active_object
-        # Orient cylinder Z along ViewmodelHandSocket Y (shaft axis)
-        rot_y_to_z = Quaternion((1, 0, 0), math.radians(90.0)).to_matrix().to_4x4()
-        dowel.matrix_world = arm.matrix_world @ sock_pb.matrix @ rot_y_to_z
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.017, depth=0.46, location=(0, 0, 0))
+    dowel = bpy.context.active_object
+    rot_y_to_z = Quaternion((1, 0, 0), math.radians(90.0)).to_matrix().to_4x4()
+
+    def attach_dowel(sock_name: str):
+        bpy.context.view_layer.update()
+        spb = arm.pose.bones.get(sock_name)
+        if spb:
+            dowel.matrix_world = arm.matrix_world @ spb.matrix @ rot_y_to_z
 
     cam_data = bpy.data.cameras.new("FPCam")
-    cam_data.lens = 20.0
-    cam_data.clip_start = 0.05
+    cam_data.lens = 22.0
+    cam_data.clip_start = 0.04
     cam = bpy.data.objects.new("FPCam", cam_data)
     bpy.context.collection.objects.link(cam)
-    cam.location = (0.0, 0.0, 0.0)
-    # Camera local -Z points toward -Y (world forward), local +Y points +Z (world up)
-    cam.rotation_euler = Vector((0.0, -1.0, 0.0)).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
 
+    # 1. FP_Grip_Grip camera view + close-up on fist wrapping cylinder
+    arm.animation_data.action = bpy.data.actions["FP_Grip_Grip"]
+    scene.frame_set(0)
+    attach_dowel("ViewmodelHandSocket")
+    cam.location = (0.0, 0.0, 0.0)
+    cam.rotation_euler = Vector((0.0, -1.0, 0.0)).to_track_quat("-Z", "Y").to_euler()
     scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_fp_arms.png")
+    bpy.ops.render.render(write_still=True)
+
+    spb_r = arm.pose.bones["ViewmodelHandSocket"]
+    r_pos = (arm.matrix_world @ spb_r.matrix).translation
+    cam.location = r_pos + Vector((-0.18, -0.18, 0.06))
+    cam.rotation_euler = (r_pos - cam.location).to_track_quat("-Z", "Y").to_euler()
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_fp_grip_closeup.png")
+    bpy.ops.render.render(write_still=True)
+
+    # 2. FP_Grip_TwoHanded
+    arm.animation_data.action = bpy.data.actions["FP_Grip_TwoHanded"]
+    scene.frame_set(0)
+    attach_dowel("ViewmodelHandSocket")
+    cam.location = (0.0, 0.0, 0.0)
+    cam.rotation_euler = Vector((0.0, -1.0, 0.0)).to_track_quat("-Z", "Y").to_euler()
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_fp_twohanded.png")
+    bpy.ops.render.render(write_still=True)
+
+    # 3. FP_Grip_BowHold
+    arm.animation_data.action = bpy.data.actions["FP_Grip_BowHold"]
+    scene.frame_set(0)
+    attach_dowel("ViewmodelLeftHandSocket")
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_fp_bowhold.png")
     bpy.ops.render.render(write_still=True)
 
 
@@ -1639,29 +3016,89 @@ def main() -> int:
     presets = [
         {"gender": 1.0, "muscle": 0.58, "weight": 0.45, "height": 0.50, "age": 0.55},
         {"gender": 1.0, "muscle": 0.94, "weight": 0.68, "height": 0.51, "age": 0.58},
-        {"gender": 0.0, "muscle": 0.38, "weight": 0.36, "height": 0.62, "age": 0.45, "cupsize": 0.46},
-        {"gender": 0.0, "muscle": 0.78, "weight": 0.52, "height": 0.62, "age": 0.48, "cupsize": 0.52},
+        {"gender": 0.0, "muscle": 0.40, "weight": 0.38, "height": 0.58, "age": 0.38, "cupsize": 0.48},
+        {"gender": 0.0, "muscle": 0.72, "weight": 0.50, "height": 0.58, "age": 0.42, "cupsize": 0.54},
     ]
 
     bodies: list[bpy.types.Object] = []
     untrimmed_body0 = None
     arm = None
     landmarks = {}
+    ref_crown_z = None
+    ref_forehead_y = None
 
     for idx, macro in enumerate(presets):
-        body, ref0, arm, lm = build_body_preset(idx, macro, untrimmed_body0, arm, mats)
+        body, ref0, arm, lm = build_body_preset(idx, macro, untrimmed_body0, arm, mats, ref_crown_z, ref_forehead_y)
         bodies.append(body)
         if idx == 0:
             untrimmed_body0 = ref0
             landmarks = lm
+            ref_crown_z = lm["crown_z"]
+            ref_forehead_y = lm["forehead_y"]
+
+    # Sanity-check finger rest-pose alignment across all 4 bodies (< 0.025m from shared rig bones)
+    check_bones = ("RightIndexProximal", "RightIndexDistal", "RightThumbDistal", "LeftIndexProximal", "LeftIndexDistal")
+    for b_obj in bodies:
+        vgs_b = {vg.index: vg.name for vg in b_obj.vertex_groups}
+        for bn in check_bones:
+            pts = [v.co for v in b_obj.data.vertices for g in v.groups if vgs_b.get(g.group) == bn and g.weight > 0.5]
+            if not pts:
+                continue
+            rc = sum(pts, Vector((0.0, 0.0, 0.0))) / len(pts)
+            dist = (rc - arm.data.bones[bn].head_local).length
+            print(f"[CharBuild] FingerAlign {b_obj.name} {bn}: {dist:.4f}m")
+            if dist >= 0.025:
+                raise RuntimeError(f"Finger alignment failed on {b_obj.name} {bn}: {dist:.4f}m >= 0.025m")
+
+    scalp_pts = [untrimmed_body0.data.vertices[i].co for i in vg_indices(untrimmed_body0, "scalp")]
+    add_hair_bone_chains(arm, landmarks, scalp_pts)
+    add_dual_grip_socket_bones(arm, "RightHand_GripSocket", "LeftHand_GripSocket")
 
     details = build_outfit_details(untrimmed_body0, arm, landmarks["pelvis_z"], landmarks["neck_z"], mats)
-    hairs = build_hair_variants(untrimmed_body0, arm, landmarks["head_z"], mats)
+    hairs = build_hair_variants(untrimmed_body0, arm, landmarks["head_z"], mats, bodies)
     facials, accs = build_facial_hair_and_accessories(untrimmed_body0, arm, landmarks, mats)
+
+    # v19 Build-Time Zero Scalp Exposure & Crown Weight Lock Assertions across ALL Body_0..3 x Hair_0..7
+    h_z = landmarks["head_z"]
+    h_ctr = Vector((0.0, -0.04, h_z + 0.05))
+    scalp_set = set(vg_indices(untrimmed_body0, "scalp"))
+    audit_errors = []
+    for ho in hairs:
+        vgs_h = {vg.index: vg.name for vg in ho.vertex_groups}
+        non_head = 0
+        for v in ho.data.vertices:
+            if v.co.z >= h_z + 0.048:
+                for g in v.groups:
+                    if vgs_h.get(g.group) != "Head" and g.weight > 0.001:
+                        non_head += 1
+                        break
+        max_poke = 0.0
+        pokes = 0
+        worst_pt = None
+        for b_obj in bodies:
+            for v in b_obj.data.vertices:
+                if v.co.z <= h_z + 0.110 or v.co.y <= -0.085:
+                    continue
+                ok, loc, _, _ = ho.closest_point_on_mesh(v.co)
+                if not ok:
+                    continue
+                od = (v.co - h_ctr).normalized()
+                diff = (v.co - loc).dot(od)
+                if diff > 0.0012:
+                    pokes += 1
+                    if diff > max_poke:
+                        max_poke = diff
+                        worst_pt = (b_obj.name, tuple(round(c, 4) for c in v.co), tuple(round(c, 4) for c in loc))
+        print(f"[CharBuild] CrownAudit {ho.name}: non_head_crown={non_head}, scalp_pokes={pokes}, max_poke={max_poke:.4f}m worst={worst_pt}")
+        if non_head > 0:
+            audit_errors.append(f"{ho.name} has {non_head} non-Head weighted vertices above crown lock!")
+        if pokes > 0:
+            audit_errors.append(f"{ho.name} exposes {pokes} scalp vertices (max_poke={max_poke:.4f}m) across Body_0..3: {worst_pt}")
+    if audit_errors:
+        raise RuntimeError("\n".join(audit_errors))
 
     bpy.data.objects.remove(untrimmed_body0, do_unlink=True)
 
-    add_grip_socket_bone(arm)
     create_3p_animations(arm)
 
     all_meshes = bodies + details + hairs + facials + accs
@@ -1693,11 +3130,11 @@ def main() -> int:
         bake_anim=True,
         bake_anim_use_all_actions=True,
         bake_anim_use_nla_strips=False,
-        bake_anim_simplify_factor=0.2,
+        bake_anim_simplify_factor=0.1,
         mesh_smooth_type="FACE",
     )
 
-    print(f"[CharBuild] Exported CHAR_Survivor_Master.fbx with {len(bodies)} bodies ({len(bodies[0].data.loop_triangles)} tris on Body_0), {len(hairs)} hairs, {len(facials)} facials, {len(accs)} accs, {len(details)} details.")
+    print(f"[CharBuild] Exported CHAR_Survivor_Master.fbx with {len(bodies)} bodies ({len(bodies[0].data.loop_triangles)} tris on Body_0), {len(hairs)} hairs, {len(facials)} facials, {len(accs)} accs, {len(details)} details, {len(arm.data.bones)} bones.")
     render_previews(arm, bodies, hairs, facials, accs, details)
 
     fp_arm = build_fp_arms_asset(landmarks["pelvis_z"])

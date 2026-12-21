@@ -11,6 +11,8 @@
 
 # IDE & build artifacts
 .vs/
+*.blend1
+*.blend2
 *.csproj
 *.unityproj
 *.sln
@@ -32,3 +34,7 @@ unity_build.log
 unity_tests.log
 editmode_results.xml
 playmode_results.xml
+
+# Local relocated caches & scratch previews/logs
+/_LocalCaches/
+/.local_scratch/

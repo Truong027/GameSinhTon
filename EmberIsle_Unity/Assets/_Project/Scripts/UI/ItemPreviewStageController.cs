@@ -49,10 +49,23 @@ namespace EmberIsle.UI
             _spawnedPreview = Instantiate(source, _turntablePivot, false);
             _spawnedPreview.transform.localPosition = Vector3.zero;
             _spawnedPreview.transform.localRotation = Quaternion.Euler(14f, 25f, 0f);
-            _spawnedPreview.transform.localScale = Vector3.one * 1.45f;
+            _spawnedPreview.transform.localScale = Vector3.one;
 
             foreach (Collider col in _spawnedPreview.GetComponentsInChildren<Collider>()) col.enabled = false;
             foreach (Rigidbody rb in _spawnedPreview.GetComponentsInChildren<Rigidbody>()) Destroy(rb);
+
+            // Auto-fit and center bounds inside turntable viewport so long axes/bows/spears never crop!
+            if (TryComputePreviewBounds(_spawnedPreview, out Bounds rawBounds))
+            {
+                float maxDim = Mathf.Max(rawBounds.size.x, Mathf.Max(rawBounds.size.y, rawBounds.size.z));
+                float maxExtent = Mathf.Max(0.01f, maxDim);
+                float fitScale = Mathf.Clamp(0.62f / maxExtent, 0.25f, 2.2f);
+                _spawnedPreview.transform.localScale = Vector3.one * fitScale;
+                if (TryComputePreviewBounds(_spawnedPreview, out Bounds scaledBounds))
+                {
+                    _spawnedPreview.transform.position += (_turntablePivot.position - scaledBounds.center);
+                }
+            }
 
             if (item.useVisualTint)
             {
@@ -78,6 +91,28 @@ namespace EmberIsle.UI
             {
                 _turntablePivot.Rotate(Vector3.up, 38f * Time.unscaledDeltaTime, Space.World);
             }
+        }
+
+        private static bool TryComputePreviewBounds(GameObject root, out Bounds bounds)
+        {
+            bounds = default;
+            bool hasBounds = false;
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null || r is ParticleSystemRenderer || !r.enabled) continue;
+                if (!hasBounds)
+                {
+                    bounds = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    bounds.Encapsulate(r.bounds);
+                }
+            }
+            return hasBounds;
         }
     }
 

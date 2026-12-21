@@ -1,10 +1,11 @@
 using System.Collections.Generic;
+using EmberIsle.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
-using EmberIsle.Core;
 
 namespace EmberIsle.Gameplay
 {
+    [DefaultExecutionOrder(100)]
     public sealed class CharacterAppearanceSync : MonoBehaviour
     {
         [SerializeField] private CharacterProfileSO _profile;
@@ -20,9 +21,22 @@ namespace EmberIsle.Gameplay
         [SerializeField] private GameObject[] _outfitDetailRoots;
         [SerializeField] private Animator _thirdPersonAnimator;
         [SerializeField] private Transform _thirdPersonHandSocket;
+        [SerializeField] private Transform _thirdPersonLeftHandSocket;
+        [SerializeField] private HairSpringBone _hairSpringBone;
+        [SerializeField] private HumanoidFootIkDriver _footIkDriver;
+        [SerializeField] private GameFeelConfigSO _feelConfig;
+        [SerializeField] private TorchLightFlicker _torchFlicker;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int MoveSpeedHash = Animator.StringToHash("MoveSpeed");
+        private static readonly int MoveXHash = Animator.StringToHash("MoveX");
+        private static readonly int MoveZHash = Animator.StringToHash("MoveZ");
+        private static readonly int IsGroundedHash = Animator.StringToHash("IsGrounded");
+        private static readonly int IsCrouchingHash = Animator.StringToHash("IsCrouching");
+        private static readonly int VerticalVelHash = Animator.StringToHash("VerticalVel");
+        private static readonly int AttackTriggerHash = Animator.StringToHash("Attack");
+        private static readonly int RightGripPoseHash = Animator.StringToHash("RightGripPose");
+        private static readonly int LeftGripPoseHash = Animator.StringToHash("LeftGripPose");
         private int _skinSubmeshIndex = -1;
         private int _sleeveSubmeshIndex = -1;
         private int _leatherSubmeshIndex = -1;
@@ -40,7 +54,28 @@ namespace EmberIsle.Gameplay
         private GameObject _thirdPersonHeldVisual;
         private Vector3 _baseAvatarLocalPos;
         private float _strideTimer;
+        private int _rightGripPose;
+        private int _leftGripPose;
+        private float _targetRightLayerWeight;
+        private float _targetLeftLayerWeight;
+        private float _torsoPitchLean;
+        private float _torsoPitchVel;
+        private float _torsoRollLean;
+        private float _torsoRollVel;
+        private float _turnBankRoll;
+        private float _turnBankVel;
+        private float _attackLayerWeight;
+        private float _attackLayerVel;
+        private float _attackLayerTimer;
+        private Transform _spineBone;
+        private Transform _chestBone;
+        private Transform _upperChestBone;
+        private Transform _neckBone;
+        private float _prevYawDeg;
+        private bool _hasPrevYaw;
         private GameSessionManager _session;
+
+        public float CurrentAttackLayerWeight => _attackLayerWeight;
 
         public void Configure(
             CharacterProfileSO profile,
@@ -55,7 +90,12 @@ namespace EmberIsle.Gameplay
             GameObject[] accessoryRoots,
             Transform thirdPersonHandSocket,
             GameObject[] outfitDetailRoots = null,
-            Animator thirdPersonAnimator = null)
+            Animator thirdPersonAnimator = null,
+            Transform thirdPersonLeftHandSocket = null,
+            HairSpringBone hairSpringBone = null,
+            HumanoidFootIkDriver footIkDriver = null,
+            GameFeelConfigSO feelConfig = null,
+            TorchLightFlicker torchFlicker = null)
         {
             _profile = profile;
             _profileEvent = profileEvent;
@@ -68,9 +108,15 @@ namespace EmberIsle.Gameplay
             _facialHairRoots = facialHairRoots;
             _accessoryRoots = accessoryRoots;
             _thirdPersonHandSocket = thirdPersonHandSocket;
+            _thirdPersonLeftHandSocket = thirdPersonLeftHandSocket;
             _outfitDetailRoots = outfitDetailRoots;
             _thirdPersonAnimator = thirdPersonAnimator;
+            _hairSpringBone = hairSpringBone;
+            _footIkDriver = footIkDriver;
+            _feelConfig = feelConfig;
+            _torchFlicker = torchFlicker;
             CacheAllRenderers();
+            CacheHumanoidSpineBones();
         }
 
         private void Awake()
@@ -82,6 +128,22 @@ namespace EmberIsle.Gameplay
                 _baseAvatarLocalPos = _thirdPersonAvatarRoot.transform.localPosition;
             }
             CacheAllRenderers();
+            CacheHumanoidSpineBones();
+        }
+
+        private void CacheHumanoidSpineBones()
+        {
+            _spineBone = null;
+            _chestBone = null;
+            _upperChestBone = null;
+            _neckBone = null;
+            if (_thirdPersonAnimator != null && _thirdPersonAnimator.isHuman)
+            {
+                _spineBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Spine);
+                _chestBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Chest);
+                _upperChestBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.UpperChest);
+                _neckBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Neck);
+            }
         }
 
         private void OnEnable()
@@ -169,10 +231,22 @@ namespace EmberIsle.Gameplay
             {
                 _thirdPersonHeldVisual.SetActive(!isFp);
             }
+            if (_hairSpringBone != null)
+            {
+                _hairSpringBone.SetSimulationEnabled(!isFp);
+            }
+            if (_torchFlicker != null)
+            {
+                _torchFlicker.SetPerspective(isFp);
+            }
         }
 
         public void SetThirdPersonEquippedItem(ItemDataSO item)
         {
+            ItemGripPose grip = ItemGripResolver.Resolve(item);
+            ApplyGripTargets(grip);
+            ApplyGripToThirdPersonAnimator(1f);
+
             if (_equippedItem == item && _thirdPersonHeldVisual != null)
             {
                 _thirdPersonHeldVisual.SetActive(_currentMode != CameraViewMode.FirstPerson);
@@ -186,29 +260,160 @@ namespace EmberIsle.Gameplay
                 _thirdPersonHeldVisual = null;
             }
 
-            if (item != null && item.viewmodelPrefab != null && _thirdPersonHandSocket != null)
+            Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _thirdPersonLeftHandSocket != null)
+                ? _thirdPersonLeftHandSocket
+                : _thirdPersonHandSocket;
+
+            if (item != null && item.viewmodelPrefab != null && activeSocket != null)
             {
-                _thirdPersonHeldVisual = Instantiate(item.viewmodelPrefab, _thirdPersonHandSocket, false);
+                _thirdPersonHeldVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
                 _thirdPersonHeldVisual.transform.localPosition = Vector3.zero;
                 _thirdPersonHeldVisual.transform.localRotation = Quaternion.identity;
                 if (item.useVisualTint)
                 {
-                    ApplyTintToHierarchy(_thirdPersonHeldVisual, item.visualTint);
+                    if (_mpb == null) _mpb = new MaterialPropertyBlock();
+                    ApplyTintToHierarchy(_thirdPersonHeldVisual, item.visualTint, _mpb);
                 }
                 _thirdPersonHeldVisual.SetActive(_currentMode != CameraViewMode.FirstPerson);
             }
         }
 
-        public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting)
+        private void ApplyGripTargets(ItemGripPose grip)
         {
+            switch (grip)
+            {
+                case ItemGripPose.Grip:
+                    _rightGripPose = 1;
+                    _leftGripPose = 0;
+                    _targetRightLayerWeight = 1f;
+                    _targetLeftLayerWeight = 0f;
+                    break;
+                case ItemGripPose.Pinch:
+                    _rightGripPose = 2;
+                    _leftGripPose = 0;
+                    _targetRightLayerWeight = 1f;
+                    _targetLeftLayerWeight = 0f;
+                    break;
+                case ItemGripPose.BowHold:
+                    _rightGripPose = 3;
+                    _leftGripPose = 3;
+                    _targetRightLayerWeight = 1f;
+                    _targetLeftLayerWeight = 1f;
+                    break;
+                case ItemGripPose.TwoHanded:
+                    _rightGripPose = 4;
+                    _leftGripPose = 4;
+                    _targetRightLayerWeight = 1f;
+                    _targetLeftLayerWeight = 1f;
+                    break;
+                default:
+                    _rightGripPose = 0;
+                    _leftGripPose = 0;
+                    _targetRightLayerWeight = 0f;
+                    _targetLeftLayerWeight = 0f;
+                    break;
+            }
+        }
+
+        private void ApplyGripToThirdPersonAnimator(float blendAlpha)
+        {
+            if (_thirdPersonAnimator == null || _thirdPersonAnimator.runtimeAnimatorController == null) return;
+            _thirdPersonAnimator.SetInteger(RightGripPoseHash, _rightGripPose);
+            _thirdPersonAnimator.SetInteger(LeftGripPoseHash, _leftGripPose);
+            if (_thirdPersonAnimator.layerCount > 1)
+            {
+                float curR = _thirdPersonAnimator.GetLayerWeight(1);
+                _thirdPersonAnimator.SetLayerWeight(1, Mathf.Lerp(curR, _targetRightLayerWeight, blendAlpha));
+            }
+            if (_thirdPersonAnimator.layerCount > 2)
+            {
+                float curL = _thirdPersonAnimator.GetLayerWeight(2);
+                _thirdPersonAnimator.SetLayerWeight(2, Mathf.Lerp(curL, _targetLeftLayerWeight, blendAlpha));
+            }
+        }
+
+        public void TriggerThirdPersonSwing()
+        {
+            if (_thirdPersonAnimator != null && _thirdPersonAnimator.isActiveAndEnabled && _thirdPersonAnimator.runtimeAnimatorController != null)
+            {
+                _attackLayerTimer = 0.72f;
+                _thirdPersonAnimator.SetTrigger(AttackTriggerHash);
+            }
+        }
+
+        public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting, bool isGrounded = true, Vector3 worldVelocity = default, Vector3 worldWind = default, bool isCrouching = false, float verticalVelocity = 0f, bool justJumped = false)
+        {
+            if (_footIkDriver != null) _footIkDriver.SetMotionState(isGrounded, moveSpeedRatio, justJumped);
+            if (_hairSpringBone != null) _hairSpringBone.SetWind(worldWind);
+
             if (_thirdPersonAvatarRoot == null) return;
 
             if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
             {
+                float safeDt = Mathf.Max(0.0001f, dt);
                 float clampedSpeed = isSprinting ? Mathf.Max(0.85f, moveSpeedRatio) : Mathf.Clamp(moveSpeedRatio * 0.6f, 0f, 0.65f);
-                _thirdPersonAnimator.SetFloat(MoveSpeedHash, clampedSpeed, 0.10f, dt);
-                _thirdPersonAvatarRoot.transform.localPosition = _baseAvatarLocalPos;
-                _thirdPersonAvatarRoot.transform.localRotation = Quaternion.identity;
+                Transform refParent = _thirdPersonAvatarRoot.transform.parent != null
+                    ? _thirdPersonAvatarRoot.transform.parent
+                    : _thirdPersonAvatarRoot.transform;
+                Vector3 localVel = refParent.InverseTransformDirection(worldVelocity);
+                float moveX = Mathf.Clamp(localVel.x / 5.6f, -1.2f, 1.2f);
+                float moveZ = Mathf.Clamp(localVel.z / 5.6f, -1.2f, 1.65f);
+
+                _thirdPersonAnimator.SetFloat(MoveSpeedHash, clampedSpeed, 0.08f, safeDt);
+                _thirdPersonAnimator.SetFloat(MoveXHash, moveX, 0.07f, safeDt);
+                _thirdPersonAnimator.SetFloat(MoveZHash, moveZ, 0.07f, safeDt);
+                _thirdPersonAnimator.SetBool(IsGroundedHash, isGrounded);
+                _thirdPersonAnimator.SetBool(IsCrouchingHash, isCrouching);
+                _thirdPersonAnimator.SetFloat(VerticalVelHash, verticalVelocity);
+                ApplyGripToThirdPersonAnimator(1f - Mathf.Exp(-14f * safeDt));
+
+                // Dynamically gate UpperBodyAttack (Layer 3) to 0 when not swinging so Spine/Chest stay free
+                if (_attackLayerTimer > 0f) _attackLayerTimer = Mathf.Max(0f, _attackLayerTimer - safeDt);
+                bool attackActive = _attackLayerTimer > 0.14f;
+                if (_thirdPersonAnimator.layerCount > 3)
+                {
+                    AnimatorStateInfo atkState = _thirdPersonAnimator.GetCurrentAnimatorStateInfo(3);
+                    if (atkState.IsName("AttackSwing") && atkState.normalizedTime < 0.85f) attackActive = true;
+                    float atkTarget = attackActive ? 1f : 0f;
+                    float atkSmooth = attackActive ? 0.045f : 0.10f;
+                    _attackLayerWeight = Mathf.SmoothDamp(_attackLayerWeight, atkTarget, ref _attackLayerVel, atkSmooth, Mathf.Infinity, safeDt);
+                    if (!attackActive && _attackLayerWeight < 0.005f) _attackLayerWeight = 0f;
+                    _thirdPersonAnimator.SetLayerWeight(3, _attackLayerWeight);
+                }
+
+                float maxPitch = _feelConfig != null ? _feelConfig.maxTorsoPitchLeanDeg : 4.5f;
+                float maxRoll = _feelConfig != null ? _feelConfig.maxTorsoRollLeanDeg : 6.5f;
+                float maxBank = _feelConfig != null ? _feelConfig.maxTurnBankDeg : 5.5f;
+                float leanSmoothTime = _feelConfig != null ? Mathf.Max(0.03f, _feelConfig.torsoLeanSmoothTime) : 0.11f;
+                float curveT = Mathf.Clamp01(moveSpeedRatio);
+                if (_feelConfig != null && _feelConfig.torsoLeanCurve != null && _feelConfig.torsoLeanCurve.length >= 2)
+                {
+                    curveT = _feelConfig.torsoLeanCurve.Evaluate(curveT);
+                }
+
+                float fwdFactor = Mathf.Clamp(localVel.z / 7.5f, -0.6f, 1f);
+                float latFactor = Mathf.Clamp(localVel.x / 5.5f, -1f, 1f);
+
+                float tgtPitch = (_currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
+                    ? maxPitch * curveT * (isSprinting ? 1f : 0.45f) * fwdFactor
+                    : 0f;
+                float tgtRoll = (_currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
+                    ? -maxRoll * curveT * latFactor
+                    : 0f;
+
+                float tgtTurnBank = 0f;
+                float curYaw = refParent.eulerAngles.y;
+                if (_hasPrevYaw && safeDt > 0.0001f && _currentMode != CameraViewMode.FirstPerson)
+                {
+                    float yawRate = Mathf.DeltaAngle(_prevYawDeg, curYaw) / safeDt;
+                    tgtTurnBank = Mathf.Clamp(-yawRate * 0.030f * curveT, -maxBank, maxBank);
+                }
+                _prevYawDeg = curYaw;
+                _hasPrevYaw = true;
+
+                _torsoPitchLean = Mathf.SmoothDamp(_torsoPitchLean, tgtPitch, ref _torsoPitchVel, leanSmoothTime, Mathf.Infinity, safeDt);
+                _torsoRollLean = Mathf.SmoothDamp(_torsoRollLean, tgtRoll, ref _torsoRollVel, leanSmoothTime, Mathf.Infinity, safeDt);
+                _turnBankRoll = Mathf.SmoothDamp(_turnBankRoll, tgtTurnBank, ref _turnBankVel, leanSmoothTime * 0.9f, Mathf.Infinity, safeDt);
                 return;
             }
 
@@ -227,6 +432,43 @@ namespace EmberIsle.Gameplay
                 _thirdPersonAvatarRoot.transform.localPosition = Vector3.Lerp(_thirdPersonAvatarRoot.transform.localPosition, _baseAvatarLocalPos, 1f - Mathf.Exp(-10f * dt));
                 _thirdPersonAvatarRoot.transform.localRotation = Quaternion.Slerp(_thirdPersonAvatarRoot.transform.localRotation, Quaternion.identity, 1f - Mathf.Exp(-10f * dt));
             }
+        }
+
+        private void LateUpdate()
+        {
+            // Applied strictly after Animator + OnAnimatorIK (order 100) and before HairSpringBone (order 200).
+            // Keep avatar root upright so Foot IK feet remain planted flat; distribute banking lean across spine bones.
+            if (_thirdPersonAvatarRoot != null && _thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
+            {
+                _thirdPersonAvatarRoot.transform.localPosition = _baseAvatarLocalPos;
+                _thirdPersonAvatarRoot.transform.localRotation = Quaternion.identity;
+
+                if (_currentMode != CameraViewMode.FirstPerson && _spineBone != null)
+                {
+                    float pitch = _torsoPitchLean;
+                    float roll = _torsoRollLean + _turnBankRoll;
+                    if (Mathf.Abs(pitch) > 0.01f || Mathf.Abs(roll) > 0.01f)
+                    {
+                        Transform refParent = _thirdPersonAvatarRoot.transform.parent != null
+                            ? _thirdPersonAvatarRoot.transform.parent
+                            : _thirdPersonAvatarRoot.transform;
+                        Vector3 axisRight = refParent.right;
+                        Vector3 axisFwd = refParent.forward;
+
+                        ApplySpineLean(_spineBone, axisRight, axisFwd, pitch * 0.35f, roll * 0.35f);
+                        ApplySpineLean(_chestBone, axisRight, axisFwd, pitch * 0.40f, roll * 0.40f);
+                        ApplySpineLean(_upperChestBone, axisRight, axisFwd, pitch * 0.25f, roll * 0.25f);
+                        ApplySpineLean(_neckBone, axisRight, axisFwd, -pitch * 0.35f, -roll * 0.25f);
+                    }
+                }
+            }
+        }
+
+        private static void ApplySpineLean(Transform bone, Vector3 axisRight, Vector3 axisFwd, float pitchDeg, float rollDeg)
+        {
+            if (bone == null) return;
+            Quaternion delta = Quaternion.AngleAxis(pitchDeg, axisRight) * Quaternion.AngleAxis(rollDeg, axisFwd);
+            bone.rotation = delta * bone.rotation;
         }
 
         public void ApplyAppearance(CharacterAppearanceData data)
@@ -315,9 +557,8 @@ namespace EmberIsle.Gameplay
             }
         }
 
-        private static void ApplyTintToHierarchy(GameObject root, Color tint)
+        private static void ApplyTintToHierarchy(GameObject root, Color tint, MaterialPropertyBlock mpb)
         {
-            var mpb = new MaterialPropertyBlock();
             Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < rends.Length; i++)
             {

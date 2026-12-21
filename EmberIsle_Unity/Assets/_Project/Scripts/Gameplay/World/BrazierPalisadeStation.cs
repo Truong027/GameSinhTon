@@ -99,7 +99,7 @@ namespace EmberIsle.Gameplay
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 2.25f,
+                worldPosition = transform.position + Vector3.up * 2.55f,
                 title = "Brazier Palisade",
                 subtitle = IsWarmthActive ? $"Lit ({_fuelRemainingSeconds:0}s) · Fire Perimeter" : "Unlit — Add Wood/Sticks",
                 progress = Mathf.Clamp01(_fuelRemainingSeconds / 180f),

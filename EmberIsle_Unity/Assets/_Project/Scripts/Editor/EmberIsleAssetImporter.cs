@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using EmberIsle.Core;
 
 namespace EmberIsle.Editor
 {
@@ -17,6 +18,9 @@ namespace EmberIsle.Editor
         public const string PropsFolder = "Assets/_Project/Art/Meshes/Items";
         public const string Survivor3PControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller";
         public const string FpArmsControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_FPArms.controller";
+        public const string RightHandMaskPath = "Assets/_Project/Art/Meshes/Character/Mask_Survivor_RightHand.mask";
+        public const string LeftHandMaskPath = "Assets/_Project/Art/Meshes/Character/Mask_Survivor_LeftHand.mask";
+        public const string UpperBodyAttackMaskPath = "Assets/_Project/Art/Meshes/Character/Mask_Survivor_UpperBody.mask";
 
         private static readonly string[] RequiredMasterBones =
         {
@@ -86,6 +90,11 @@ namespace EmberIsle.Editor
                 importer.isReadable = false;
                 changed = true;
             }
+            if (importer.optimizeGameObjects)
+            {
+                importer.optimizeGameObjects = false;
+                changed = true;
+            }
             if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription)
             {
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
@@ -99,7 +108,13 @@ namespace EmberIsle.Editor
 
             if (RemapPbrMaterials(importer, pbrMats)) changed = true;
 
-            var loopClips = new HashSet<string>(StringComparer.Ordinal) { "Anim_Idle", "Anim_Walk", "Anim_Sprint" };
+            var loopClips = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "Anim_Idle", "Anim_Walk", "Anim_Sprint",
+                "Anim_WalkBack", "Anim_StrafeLeft", "Anim_StrafeRight",
+                "Anim_Fall", "Anim_CrouchIdle", "Anim_CrouchWalk",
+                "3P_Grip_Open", "3P_Grip_Grip", "3P_Grip_Pinch", "3P_Grip_BowHold", "3P_Grip_TwoHanded"
+            };
             if (ConfigureLoopClips(importer, loopClips)) changed = true;
 
             if (changed)
@@ -249,6 +264,11 @@ namespace EmberIsle.Editor
                 importer.importTangents = ModelImporterTangents.CalculateMikk;
                 changed = true;
             }
+            if (importer.optimizeGameObjects)
+            {
+                importer.optimizeGameObjects = false;
+                changed = true;
+            }
             if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription)
             {
                 importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
@@ -262,7 +282,10 @@ namespace EmberIsle.Editor
 
             if (RemapPbrMaterials(importer, pbrMats)) changed = true;
 
-            var loopClips = new HashSet<string>(StringComparer.Ordinal) { "FP_Grip_Open", "FP_Grip_Tool", "FP_Grip_Bow" };
+            var loopClips = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "FP_Grip_Open", "FP_Grip_Grip", "FP_Grip_Pinch", "FP_Grip_BowHold", "FP_Grip_TwoHanded"
+            };
             if (ConfigureLoopClips(importer, loopClips)) changed = true;
 
             if (changed)
@@ -293,29 +316,283 @@ namespace EmberIsle.Editor
                 AssetDatabase.DeleteAsset(Survivor3PControllerPath);
             }
 
+            AvatarMask rightMask = BuildHandAvatarMask(RightHandMaskPath, isRight: true);
+            AvatarMask leftMask = BuildHandAvatarMask(LeftHandMaskPath, isRight: false);
+            AvatarMask upperMask = BuildUpperBodyAvatarMask(UpperBodyAttackMaskPath);
+
             AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(Survivor3PControllerPath);
             ctrl.AddParameter("MoveSpeed", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("MoveX", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("MoveZ", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter(new AnimatorControllerParameter
+            {
+                name = "IsGrounded",
+                type = AnimatorControllerParameterType.Bool,
+                defaultBool = true
+            });
+            ctrl.AddParameter("IsCrouching", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("VerticalVel", AnimatorControllerParameterType.Float);
+            ctrl.AddParameter("RightGripPose", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("LeftGripPose", AnimatorControllerParameterType.Int);
+            ctrl.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
 
             AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
-            AnimatorState locoState = ctrl.CreateBlendTreeInController("Locomotion", out BlendTree tree, 0);
-            locoState.name = "Locomotion";
+            AnimatorState locoState = ctrl.CreateBlendTreeInController("StandingLocomotion", out BlendTree tree, 0);
+            locoState.name = "StandingLocomotion";
             sm.defaultState = locoState;
 
-            tree.name = "LocomotionTree";
-            tree.blendType = BlendTreeType.Simple1D;
-            tree.blendParameter = "MoveSpeed";
+            tree.name = "StandingLocomotion2D";
+            tree.blendType = BlendTreeType.FreeformDirectional2D;
+            tree.blendParameter = "MoveX";
+            tree.blendParameterY = "MoveZ";
             tree.useAutomaticThresholds = false;
 
             AnimationClip idle = FindClip(clips, "Anim_Idle");
             AnimationClip walk = FindClip(clips, "Anim_Walk") ?? idle;
             AnimationClip sprint = FindClip(clips, "Anim_Sprint") ?? walk;
-            if (idle != null) tree.AddChild(idle, 0.0f);
-            if (walk != null) tree.AddChild(walk, 0.5f);
-            if (sprint != null) tree.AddChild(sprint, 1.0f);
+            AnimationClip walkBack = FindClip(clips, "Anim_WalkBack") ?? walk;
+            AnimationClip strafeLeft = FindClip(clips, "Anim_StrafeLeft") ?? walk;
+            AnimationClip strafeRight = FindClip(clips, "Anim_StrafeRight") ?? walk;
+            AnimationClip jump = FindClip(clips, "Anim_Jump") ?? idle;
+            AnimationClip fall = FindClip(clips, "Anim_Fall") ?? jump;
+            AnimationClip crouchIdle = FindClip(clips, "Anim_CrouchIdle") ?? idle;
+            AnimationClip crouchWalk = FindClip(clips, "Anim_CrouchWalk") ?? crouchIdle;
+            AnimationClip attackSwing = FindClip(clips, "Anim_AttackSwing") ?? idle;
+            AnimationClip land = FindClip(clips, "Anim_Land") ?? idle;
+
+            if (idle != null) tree.AddChild(idle, new Vector2(0f, 0f));
+            if (walk != null) tree.AddChild(walk, new Vector2(0f, 1.0f));
+            if (sprint != null) tree.AddChild(sprint, new Vector2(0f, 1.60f));
+            if (walkBack != null) tree.AddChild(walkBack, new Vector2(0f, -0.85f));
+            if (strafeLeft != null) tree.AddChild(strafeLeft, new Vector2(-0.85f, 0f));
+            if (strafeRight != null) tree.AddChild(strafeRight, new Vector2(0.85f, 0f));
+
+            // Crouch 1D BlendTree
+            AnimatorState crouchState = ctrl.CreateBlendTreeInController("CrouchLocomotion", out BlendTree crouchTree, 0);
+            crouchState.name = "CrouchLocomotion";
+            crouchTree.name = "CrouchLocomotion1D";
+            crouchTree.blendType = BlendTreeType.Simple1D;
+            crouchTree.blendParameter = "MoveSpeed";
+            crouchTree.useAutomaticThresholds = false;
+            if (crouchIdle != null) crouchTree.AddChild(crouchIdle, 0f);
+            if (crouchWalk != null) crouchTree.AddChild(crouchWalk, 0.6f);
+
+            AnimatorState jumpState = sm.AddState("Jump");
+            jumpState.motion = jump;
+            AnimatorState fallState = sm.AddState("Fall");
+            fallState.motion = fall;
+            AnimatorState landState = sm.AddState("Land");
+            landState.motion = land;
+
+            AddBoolTransition(locoState, crouchState, "IsCrouching", true, 0.16f);
+            AddBoolTransition(crouchState, locoState, "IsCrouching", false, 0.16f);
+
+            AnimatorStateTransition toJump = locoState.AddTransition(jumpState);
+            toJump.hasExitTime = false;
+            toJump.duration = 0.10f;
+            toJump.interruptionSource = TransitionInterruptionSource.Source;
+            toJump.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            toJump.AddCondition(AnimatorConditionMode.Greater, 0.5f, "VerticalVel");
+
+            AnimatorStateTransition crouchToJump = crouchState.AddTransition(jumpState);
+            crouchToJump.hasExitTime = false;
+            crouchToJump.duration = 0.10f;
+            crouchToJump.interruptionSource = TransitionInterruptionSource.Source;
+            crouchToJump.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            crouchToJump.AddCondition(AnimatorConditionMode.Greater, 0.5f, "VerticalVel");
+
+            AnimatorStateTransition locoToFall = locoState.AddTransition(fallState);
+            locoToFall.hasExitTime = false;
+            locoToFall.duration = 0.15f;
+            locoToFall.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            locoToFall.AddCondition(AnimatorConditionMode.Less, 0.5f, "VerticalVel");
+
+            AnimatorStateTransition crouchToFall = crouchState.AddTransition(fallState);
+            crouchToFall.hasExitTime = false;
+            crouchToFall.duration = 0.15f;
+            crouchToFall.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            crouchToFall.AddCondition(AnimatorConditionMode.Less, 0.5f, "VerticalVel");
+
+            AnimatorStateTransition jumpToFall = jumpState.AddTransition(fallState);
+            jumpToFall.hasExitTime = true;
+            jumpToFall.exitTime = 0.78f;
+            jumpToFall.duration = 0.14f;
+
+            AnimatorStateTransition jumpToFallFast = jumpState.AddTransition(fallState);
+            jumpToFallFast.hasExitTime = false;
+            jumpToFallFast.duration = 0.14f;
+            jumpToFallFast.AddCondition(AnimatorConditionMode.Less, -0.8f, "VerticalVel");
+
+            AnimatorStateTransition jumpToLand = jumpState.AddTransition(landState);
+            jumpToLand.hasExitTime = false;
+            jumpToLand.duration = 0.10f;
+            jumpToLand.interruptionSource = TransitionInterruptionSource.Destination;
+            jumpToLand.AddCondition(AnimatorConditionMode.If, 0, "IsGrounded");
+
+            AnimatorStateTransition fallToLand = fallState.AddTransition(landState);
+            fallToLand.hasExitTime = false;
+            fallToLand.duration = 0.10f;
+            fallToLand.interruptionSource = TransitionInterruptionSource.Destination;
+            fallToLand.AddCondition(AnimatorConditionMode.If, 0, "IsGrounded");
+
+            AnimatorStateTransition landToLoco = landState.AddTransition(locoState);
+            landToLoco.hasExitTime = true;
+            landToLoco.exitTime = 0.82f;
+            landToLoco.duration = 0.16f;
+
+            AnimatorStateTransition landToMoveFast = landState.AddTransition(locoState);
+            landToMoveFast.hasExitTime = false;
+            landToMoveFast.duration = 0.12f;
+            landToMoveFast.interruptionSource = TransitionInterruptionSource.Source;
+            landToMoveFast.AddCondition(AnimatorConditionMode.Greater, 0.15f, "MoveSpeed");
+
+            AnimatorStateTransition landToCrouch = landState.AddTransition(crouchState);
+            landToCrouch.hasExitTime = false;
+            landToCrouch.duration = 0.14f;
+            landToCrouch.interruptionSource = TransitionInterruptionSource.Source;
+            landToCrouch.AddCondition(AnimatorConditionMode.If, 0, "IsCrouching");
+
+            AnimatorStateTransition landToJump = landState.AddTransition(jumpState);
+            landToJump.hasExitTime = false;
+            landToJump.duration = 0.08f;
+            landToJump.interruptionSource = TransitionInterruptionSource.Source;
+            landToJump.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            landToJump.AddCondition(AnimatorConditionMode.Greater, 0.5f, "VerticalVel");
+
+            ctrl.AddLayer("RightHandGrip");
+            ctrl.AddLayer("LeftHandGrip");
+            ctrl.AddLayer("UpperBodyAttack");
+
+            AnimatorControllerLayer[] layers = ctrl.layers;
+            layers[0].iKPass = true;
+
+            layers[1].avatarMask = rightMask;
+            layers[1].defaultWeight = 0f;
+            layers[1].blendingMode = AnimatorLayerBlendingMode.Override;
+            layers[1].iKPass = false;
+
+            layers[2].avatarMask = leftMask;
+            layers[2].defaultWeight = 0f;
+            layers[2].blendingMode = AnimatorLayerBlendingMode.Override;
+            layers[2].iKPass = false;
+
+            layers[3].avatarMask = upperMask;
+            layers[3].defaultWeight = 0f;
+            layers[3].blendingMode = AnimatorLayerBlendingMode.Override;
+            layers[3].iKPass = false;
+
+            ctrl.layers = layers;
+
+            PopulateGripLayer(ctrl.layers[1].stateMachine, clips, "3P_Grip_", "RightGripPose", idle);
+            PopulateGripLayer(ctrl.layers[2].stateMachine, clips, "3P_Grip_", "LeftGripPose", idle);
+
+            AnimatorStateMachine atkSm = ctrl.layers[3].stateMachine;
+            AnimatorState emptyAtk = atkSm.AddState("Empty");
+            AnimatorState swingAtk = atkSm.AddState("AttackSwing");
+            swingAtk.motion = attackSwing;
+            atkSm.defaultState = emptyAtk;
+
+            AnimatorStateTransition enterAtk = atkSm.AddAnyStateTransition(swingAtk);
+            enterAtk.hasExitTime = false;
+            enterAtk.duration = 0.08f;
+            enterAtk.canTransitionToSelf = false;
+            enterAtk.AddCondition(AnimatorConditionMode.If, 0, "Attack");
+
+            AnimatorStateTransition exitAtk = swingAtk.AddTransition(emptyAtk);
+            exitAtk.hasExitTime = true;
+            exitAtk.exitTime = 0.95f;
+            exitAtk.duration = 0.12f;
 
             EditorUtility.SetDirty(tree);
+            EditorUtility.SetDirty(crouchTree);
             EditorUtility.SetDirty(ctrl);
             return ctrl;
+        }
+
+        private static void AddBoolTransition(AnimatorState from, AnimatorState to, string param, bool value, float duration)
+        {
+            AnimatorStateTransition t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.duration = duration;
+            t.AddCondition(value ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, param);
+        }
+
+        private static AvatarMask BuildUpperBodyAvatarMask(string assetPath)
+        {
+            if (AssetDatabase.LoadAssetAtPath<AvatarMask>(assetPath) != null)
+            {
+                AssetDatabase.DeleteAsset(assetPath);
+            }
+
+            var mask = new AvatarMask();
+            int partCount = (int)AvatarMaskBodyPart.LastBodyPart;
+            for (int i = 0; i < partCount; i++)
+            {
+                mask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, false);
+            }
+
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.Body, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.RightFingers, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftArm, true);
+            mask.SetHumanoidBodyPartActive(AvatarMaskBodyPart.LeftFingers, true);
+            AssetDatabase.CreateAsset(mask, assetPath);
+            EditorUtility.SetDirty(mask);
+            return mask;
+        }
+
+        private static AvatarMask BuildHandAvatarMask(string assetPath, bool isRight)
+        {
+            if (AssetDatabase.LoadAssetAtPath<AvatarMask>(assetPath) != null)
+            {
+                AssetDatabase.DeleteAsset(assetPath);
+            }
+
+            var mask = new AvatarMask();
+            int partCount = (int)AvatarMaskBodyPart.LastBodyPart;
+            for (int i = 0; i < partCount; i++)
+            {
+                mask.SetHumanoidBodyPartActive((AvatarMaskBodyPart)i, false);
+            }
+
+            mask.SetHumanoidBodyPartActive(isRight ? AvatarMaskBodyPart.RightArm : AvatarMaskBodyPart.LeftArm, true);
+            mask.SetHumanoidBodyPartActive(isRight ? AvatarMaskBodyPart.RightFingers : AvatarMaskBodyPart.LeftFingers, true);
+            AssetDatabase.CreateAsset(mask, assetPath);
+            EditorUtility.SetDirty(mask);
+            return mask;
+        }
+
+        private static void PopulateGripLayer(
+            AnimatorStateMachine sm,
+            Dictionary<string, AnimationClip> clips,
+            string clipPrefix,
+            string paramName,
+            AnimationClip fallbackClip)
+        {
+            AnimationClip openClip = FindClip(clips, clipPrefix + "Open") ?? fallbackClip;
+            AnimationClip gripClip = FindClip(clips, clipPrefix + "Grip") ?? openClip;
+            AnimationClip pinchClip = FindClip(clips, clipPrefix + "Pinch") ?? gripClip;
+            AnimationClip bowClip = FindClip(clips, clipPrefix + "BowHold") ?? gripClip;
+            AnimationClip twoHandClip = FindClip(clips, clipPrefix + "TwoHanded") ?? gripClip;
+
+            AnimatorState openState = sm.AddState("Open");
+            AnimatorState gripState = sm.AddState("Grip");
+            AnimatorState pinchState = sm.AddState("Pinch");
+            AnimatorState bowState = sm.AddState("BowHold");
+            AnimatorState twoHandState = sm.AddState("TwoHanded");
+
+            openState.motion = openClip;
+            gripState.motion = gripClip;
+            pinchState.motion = pinchClip;
+            bowState.motion = bowClip;
+            twoHandState.motion = twoHandClip;
+            sm.defaultState = openState;
+
+            AddGripTransition(sm, openState, 0, paramName);
+            AddGripTransition(sm, gripState, 1, paramName);
+            AddGripTransition(sm, pinchState, 2, paramName);
+            AddGripTransition(sm, bowState, 3, paramName);
+            AddGripTransition(sm, twoHandState, 4, paramName);
         }
 
         private static RuntimeAnimatorController BuildFpArmsController(string fbxPath)
@@ -331,31 +608,90 @@ namespace EmberIsle.Editor
             AnimatorController ctrl = AnimatorController.CreateAnimatorControllerAtPath(FpArmsControllerPath);
             ctrl.AddParameter("GripPose", AnimatorControllerParameterType.Int);
 
-            AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
-            AnimatorState openState = sm.AddState("Open");
-            AnimatorState toolState = sm.AddState("Tool");
-            AnimatorState bowState = sm.AddState("Bow");
-
-            openState.motion = FindClip(clips, "FP_Grip_Open");
-            toolState.motion = FindClip(clips, "FP_Grip_Tool") ?? openState.motion;
-            bowState.motion = FindClip(clips, "FP_Grip_Bow") ?? toolState.motion;
-            sm.defaultState = openState;
-
-            AddGripTransition(sm, openState, 0);
-            AddGripTransition(sm, toolState, 1);
-            AddGripTransition(sm, bowState, 2);
+            PopulateGripLayer(ctrl.layers[0].stateMachine, clips, "FP_Grip_", "GripPose", null);
 
             EditorUtility.SetDirty(ctrl);
             return ctrl;
         }
 
-        private static void AddGripTransition(AnimatorStateMachine sm, AnimatorState target, int gripValue)
+        private static void AddGripTransition(AnimatorStateMachine sm, AnimatorState target, int gripValue, string paramName)
         {
             AnimatorStateTransition t = sm.AddAnyStateTransition(target);
             t.hasExitTime = false;
-            t.duration = 0.08f;
+            t.duration = 0.10f;
             t.canTransitionToSelf = false;
-            t.AddCondition(AnimatorConditionMode.Equals, gripValue, "GripPose");
+            t.AddCondition(AnimatorConditionMode.Equals, gripValue, paramName);
+        }
+
+        public static HairSpringBone WireHairSpringBone(
+            Transform rigRoot,
+            GameFeelConfigSO feelConfig,
+            Transform velocityRoot,
+            bool isStudio)
+        {
+            if (rigRoot == null) return null;
+
+            var chains = new List<HairChainDef>(5);
+            TryAddChain(rigRoot, "Hair_Back", HairChainRole.Back, 3, 0.020f, chains);
+            TryAddChain(rigRoot, "Hair_Left", HairChainRole.Side, 3, 0.018f, chains);
+            TryAddChain(rigRoot, "Hair_Right", HairChainRole.Side, 3, 0.018f, chains);
+            TryAddChain(rigRoot, "Hair_Bangs", HairChainRole.Bangs, 2, 0.014f, chains);
+            TryAddChain(rigRoot, "Hair_Tail", HairChainRole.Tail, 3, 0.022f, chains);
+
+            Transform head = FindDeepChild(rigRoot, "Head");
+            Transform neck = FindDeepChild(rigRoot, "Neck");
+            Transform chest = FindDeepChild(rigRoot, "UpperChest");
+            Transform spine = FindDeepChild(rigRoot, "Spine");
+            Transform lShoulder = FindDeepChild(rigRoot, "LeftShoulder");
+            Transform rShoulder = FindDeepChild(rigRoot, "RightShoulder");
+            Transform lUpper = FindDeepChild(rigRoot, "LeftUpperArm");
+            Transform lLower = FindDeepChild(rigRoot, "LeftLowerArm");
+            Transform rUpper = FindDeepChild(rigRoot, "RightUpperArm");
+            Transform rLower = FindDeepChild(rigRoot, "RightLowerArm");
+
+            var colliders = new List<HairColliderDef>(3);
+            if (head != null) colliders.Add(new HairColliderDef { anchor = head, localOffset = new Vector3(0f, 0.07f, 0.025f), radius = 0.108f });
+            if (lShoulder != null) colliders.Add(new HairColliderDef { anchor = lShoulder, localOffset = new Vector3(0.03f, 0f, 0f), radius = 0.088f });
+            if (rShoulder != null) colliders.Add(new HairColliderDef { anchor = rShoulder, localOffset = new Vector3(-0.03f, 0f, 0f), radius = 0.088f });
+
+            var capsules = new List<HairCapsuleColliderDef>(5);
+            if (head != null) capsules.Add(new HairCapsuleColliderDef { anchorA = head, offsetA = new Vector3(0f, -0.02f, 0.01f), anchorB = head, offsetB = new Vector3(0f, 0.12f, 0.01f), radius = 0.112f });
+            if (neck != null && head != null) capsules.Add(new HairCapsuleColliderDef { anchorA = neck, offsetA = Vector3.zero, anchorB = head, offsetB = Vector3.zero, radius = 0.068f });
+            if (spine != null && chest != null) capsules.Add(new HairCapsuleColliderDef { anchorA = spine, offsetA = new Vector3(0f, 0.04f, 0f), anchorB = chest, offsetB = new Vector3(0f, 0.10f, 0f), radius = 0.152f });
+            if (lUpper != null && lLower != null) capsules.Add(new HairCapsuleColliderDef { anchorA = lUpper, offsetA = Vector3.zero, anchorB = lLower, offsetB = Vector3.zero, radius = 0.068f });
+            if (rUpper != null && rLower != null) capsules.Add(new HairCapsuleColliderDef { anchorA = rUpper, offsetA = Vector3.zero, anchorB = rLower, offsetB = Vector3.zero, radius = 0.068f });
+
+            HairSpringBone spring = rigRoot.GetComponent<HairSpringBone>();
+            if (spring == null) spring = rigRoot.gameObject.AddComponent<HairSpringBone>();
+            spring.Configure(feelConfig, velocityRoot != null ? velocityRoot : rigRoot, isStudio, chains.ToArray(), colliders.ToArray(), isStudio, capsules.ToArray());
+            EditorUtility.SetDirty(spring);
+            return spring;
+        }
+
+        private static void TryAddChain(
+            Transform rigRoot,
+            string prefix,
+            HairChainRole role,
+            int boneCount,
+            float tipRadius,
+            List<HairChainDef> dest)
+        {
+            var list = new List<Transform>(boneCount);
+            for (int i = 1; i <= boneCount; i++)
+            {
+                Transform b = FindDeepChild(rigRoot, $"{prefix}_{i:00}");
+                if (b != null) list.Add(b);
+            }
+            if (list.Count > 0)
+            {
+                dest.Add(new HairChainDef
+                {
+                    chainName = prefix,
+                    role = role,
+                    bones = list.ToArray(),
+                    tipRadius = tipRadius
+                });
+            }
         }
 
         private static Dictionary<string, AnimationClip> LoadClipsByName(string fbxPath)
@@ -377,10 +713,6 @@ namespace EmberIsle.Editor
             foreach (KeyValuePair<string, AnimationClip> kv in clips)
             {
                 if (kv.Key.EndsWith(expectedName, StringComparison.Ordinal)) return kv.Value;
-            }
-            foreach (KeyValuePair<string, AnimationClip> kv in clips)
-            {
-                return kv.Value;
             }
             return null;
         }
@@ -532,37 +864,67 @@ namespace EmberIsle.Editor
 
         private static bool ConfigureLoopClips(ModelImporter importer, HashSet<string> loopingNames)
         {
-            ModelImporterClipAnimation[] clips = importer.clipAnimations;
-            bool usingDefaults = clips == null || clips.Length == 0;
-            if (usingDefaults)
-            {
-                clips = importer.defaultClipAnimations;
-            }
-            if (clips == null || clips.Length == 0) return false;
+            ModelImporterClipAnimation[] defaults = importer.defaultClipAnimations;
+            if (defaults == null || defaults.Length == 0) return false;
 
-            bool modified = usingDefaults;
-            for (int i = 0; i < clips.Length; i++)
+            ModelImporterClipAnimation[] existing = importer.clipAnimations;
+            var existingByTake = new Dictionary<string, ModelImporterClipAnimation>(StringComparer.Ordinal);
+            if (existing != null)
             {
-                ModelImporterClipAnimation clip = clips[i];
+                for (int i = 0; i < existing.Length; i++)
+                {
+                    if (existing[i] == null || string.IsNullOrEmpty(existing[i].takeName)) continue;
+                    existingByTake[existing[i].takeName] = existing[i];
+                }
+            }
+
+            var freshClips = new ModelImporterClipAnimation[defaults.Length];
+            bool modified = existing == null || existing.Length != defaults.Length;
+
+            for (int i = 0; i < defaults.Length; i++)
+            {
+                ModelImporterClipAnimation src = defaults[i];
                 bool shouldLoop = false;
                 foreach (string target in loopingNames)
                 {
-                    if (clip.name == target || clip.name.EndsWith(target, StringComparison.Ordinal))
+                    if (src.name == target || src.name.EndsWith(target, StringComparison.Ordinal)
+                        || src.takeName == target || src.takeName.EndsWith(target, StringComparison.Ordinal))
                     {
                         shouldLoop = true;
                         break;
                     }
                 }
-                if (shouldLoop && !clip.loopTime)
+
+                var clip = new ModelImporterClipAnimation
                 {
-                    clip.loopTime = true;
+                    name = src.name,
+                    takeName = src.takeName,
+                    firstFrame = src.firstFrame,
+                    lastFrame = src.lastFrame,
+                    wrapMode = src.wrapMode,
+                    loopTime = shouldLoop,
+                    loopPose = src.loopPose,
+                    keepOriginalPositionY = src.keepOriginalPositionY,
+                    keepOriginalPositionXZ = src.keepOriginalPositionXZ,
+                    keepOriginalOrientation = src.keepOriginalOrientation,
+                    lockRootPositionXZ = src.lockRootPositionXZ,
+                    lockRootHeightY = src.lockRootHeightY,
+                    lockRootRotation = src.lockRootRotation
+                };
+
+                if (!existingByTake.TryGetValue(clip.takeName, out ModelImporterClipAnimation prev)
+                    || prev.name != clip.name
+                    || prev.loopTime != clip.loopTime)
+                {
                     modified = true;
                 }
+
+                freshClips[i] = clip;
             }
 
             if (modified)
             {
-                importer.clipAnimations = clips;
+                importer.clipAnimations = freshClips;
             }
             return modified;
         }

@@ -133,7 +133,7 @@ namespace EmberIsle.Gameplay
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 1.45f,
+                worldPosition = transform.position + Vector3.up * 1.75f,
                 title = $"Blueprint: {name}",
                 subtitle = _progress != null ? _progress.GetSummaryText() : string.Empty,
                 progress = _progress != null ? _progress.Progress : 0f,

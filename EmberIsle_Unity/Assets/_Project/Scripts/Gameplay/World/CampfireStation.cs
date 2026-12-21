@@ -334,7 +334,7 @@ namespace EmberIsle.Gameplay
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 1.28f,
+                worldPosition = transform.position + Vector3.up * 1.45f,
                 title = IsWarmthActive ? $"Campfire · Fuel {_fuelRemainingSeconds:0}s" : "Campfire (Unlit)",
                 subtitle = occupied > 0 ? $"Grill {occupied}/3{cookNote}" : (IsWarmthActive ? "Hold Raw Meat/Fish or Wood [E]" : "Add Wood or Stick Bundle [E]"),
                 progress = occupied > 0 ? maxProgress : Mathf.Clamp01(_fuelRemainingSeconds / 120f),

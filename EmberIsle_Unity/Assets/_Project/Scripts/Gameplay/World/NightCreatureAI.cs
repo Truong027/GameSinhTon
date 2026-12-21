@@ -152,6 +152,7 @@ namespace EmberIsle.Gameplay
         }
 
         private static readonly RaycastHit[] GroundHitsBuffer = new RaycastHit[8];
+        private static MeshCollider _cachedTerrainMesh;
         private TerrainCollider _cachedTerrainCollider;
 
         private void SnapToGround(float dt)
@@ -169,6 +170,20 @@ namespace EmberIsle.Gameplay
             {
                 Vector3 pos = transform.position;
                 pos.y = terrainHit.point.y;
+                transform.position = pos;
+                return;
+            }
+
+            if (_cachedTerrainMesh == null)
+            {
+                GameObject terrainGo = GameObject.Find("EmberIsle_Terrain");
+                if (terrainGo != null) _cachedTerrainMesh = terrainGo.GetComponent<MeshCollider>();
+            }
+
+            if (_cachedTerrainMesh != null && _cachedTerrainMesh.Raycast(downRay, out RaycastHit meshTerrainHit, 30.0f))
+            {
+                Vector3 pos = transform.position;
+                pos.y = meshTerrainHit.point.y;
                 transform.position = pos;
                 return;
             }
