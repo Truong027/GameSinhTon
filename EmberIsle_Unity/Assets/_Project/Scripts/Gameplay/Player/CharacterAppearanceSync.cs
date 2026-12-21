@@ -22,6 +22,7 @@ namespace EmberIsle.Gameplay
         [SerializeField] private Animator _thirdPersonAnimator;
         [SerializeField] private Transform _thirdPersonHandSocket;
         [SerializeField] private Transform _thirdPersonLeftHandSocket;
+        [SerializeField] private Transform _thirdPersonPalmSocket;
         [SerializeField] private HairSpringBone _hairSpringBone;
         [SerializeField] private HumanoidFootIkDriver _footIkDriver;
         [SerializeField] private GameFeelConfigSO _feelConfig;
@@ -95,7 +96,8 @@ namespace EmberIsle.Gameplay
             HairSpringBone hairSpringBone = null,
             HumanoidFootIkDriver footIkDriver = null,
             GameFeelConfigSO feelConfig = null,
-            TorchLightFlicker torchFlicker = null)
+            TorchLightFlicker torchFlicker = null,
+            Transform thirdPersonPalmSocket = null)
         {
             _profile = profile;
             _profileEvent = profileEvent;
@@ -109,6 +111,7 @@ namespace EmberIsle.Gameplay
             _accessoryRoots = accessoryRoots;
             _thirdPersonHandSocket = thirdPersonHandSocket;
             _thirdPersonLeftHandSocket = thirdPersonLeftHandSocket;
+            _thirdPersonPalmSocket = thirdPersonPalmSocket;
             _outfitDetailRoots = outfitDetailRoots;
             _thirdPersonAnimator = thirdPersonAnimator;
             _hairSpringBone = hairSpringBone;
@@ -262,13 +265,12 @@ namespace EmberIsle.Gameplay
 
             Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _thirdPersonLeftHandSocket != null)
                 ? _thirdPersonLeftHandSocket
-                : _thirdPersonHandSocket;
+                : (ItemGripResolver.UsesPalmSocket(grip) && _thirdPersonPalmSocket != null ? _thirdPersonPalmSocket : _thirdPersonHandSocket);
 
             if (item != null && item.viewmodelPrefab != null && activeSocket != null)
             {
                 _thirdPersonHeldVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
-                _thirdPersonHeldVisual.transform.localPosition = Vector3.zero;
-                _thirdPersonHeldVisual.transform.localRotation = Quaternion.identity;
+                ItemGripResolver.ApplyHeldVisualPose(_thirdPersonHeldVisual.transform, item, grip, isFirstPerson: false);
                 if (item.useVisualTint)
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();

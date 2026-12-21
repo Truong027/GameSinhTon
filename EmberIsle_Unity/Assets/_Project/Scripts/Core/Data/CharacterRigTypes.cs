@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace EmberIsle.Core
 {
@@ -6,7 +7,9 @@ namespace EmberIsle.Core
     {
         Open = 0,
         Grip = 1,
+        ToolGrip = 1,
         Pinch = 2,
+        PalmCarry = 2,
         BowHold = 3,
         TwoHanded = 4
     }
@@ -57,8 +60,7 @@ namespace EmberIsle.Core
             {
                 return ItemGripPose.TwoHanded;
             }
-            if (item.meshShape == ItemMeshShape.FlintKnife ||
-                item.isFood ||
+            if (item.isFood ||
                 item.isCropSeed ||
                 item.category == ItemCategory.Consumable ||
                 item.category == ItemCategory.Relic ||
@@ -67,7 +69,8 @@ namespace EmberIsle.Core
             {
                 return ItemGripPose.Pinch;
             }
-            if (item.category == ItemCategory.Tool ||
+            if (item.meshShape == ItemMeshShape.FlintKnife ||
+                item.category == ItemCategory.Tool ||
                 item.category == ItemCategory.Weapon ||
                 item.repelsShadowStalkers)
             {
@@ -79,6 +82,77 @@ namespace EmberIsle.Core
         public static bool UsesLeftHandSocket(ItemGripPose pose)
         {
             return pose == ItemGripPose.BowHold;
+        }
+
+        public static bool UsesPalmSocket(ItemGripPose pose)
+        {
+            return pose == ItemGripPose.Pinch;
+        }
+
+        /// <summary>
+        /// Aligns carried visuals flush onto the supinated palm socket (PalmCarry) or refines 1P Torch framing (ToolGrip).
+        /// Called only on equip changes (0 B/frame in Update/LateUpdate).
+        /// </summary>
+        public static void ApplyHeldVisualPose(Transform visualRoot, ItemDataSO item, ItemGripPose grip, bool isFirstPerson)
+        {
+            if (visualRoot == null) return;
+
+            if (grip == ItemGripPose.Pinch)
+            {
+                float scale = 1f;
+                Bounds combined = default;
+                bool hasBounds = false;
+                MeshFilter[] mfs = visualRoot.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < mfs.Length; i++)
+                {
+                    Mesh m = mfs[i] != null ? mfs[i].sharedMesh : null;
+                    if (m == null) continue;
+                    Bounds b = m.bounds;
+                    if (!hasBounds)
+                    {
+                        combined = b;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(b);
+                    }
+                }
+
+                if (hasBounds)
+                {
+                    float maxHoriz = Mathf.Max(combined.size.x, combined.size.z);
+                    if (maxHoriz > 0.30f)
+                    {
+                        scale = Mathf.Clamp(0.24f / maxHoriz, 0.50f, 1.0f);
+                    }
+                    visualRoot.localScale = Vector3.one * scale;
+                    visualRoot.localRotation = Quaternion.identity;
+                    visualRoot.localPosition = new Vector3(
+                        -combined.center.x * scale,
+                        -combined.min.y * scale + 0.004f,
+                        -combined.center.z * scale);
+                }
+                else
+                {
+                    visualRoot.localScale = Vector3.one;
+                    visualRoot.localRotation = Quaternion.identity;
+                    visualRoot.localPosition = Vector3.zero;
+                }
+                return;
+            }
+
+            visualRoot.localScale = Vector3.one;
+            if (isFirstPerson && item != null && item.repelsShadowStalkers)
+            {
+                visualRoot.localPosition = new Vector3(0.03f, -0.04f, 0.02f);
+                visualRoot.localRotation = Quaternion.Euler(4f, 0f, -6f);
+            }
+            else
+            {
+                visualRoot.localPosition = Vector3.zero;
+                visualRoot.localRotation = Quaternion.identity;
+            }
         }
     }
 }

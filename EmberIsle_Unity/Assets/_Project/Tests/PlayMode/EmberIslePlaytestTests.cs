@@ -2293,5 +2293,118 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 3 Culinary & CookingPot playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 3 Culinary & CookingPot playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_ToolGripAndPalmCarry_VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dnCtrl = Object.FindAnyObjectByType<DayNightController>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(mainCam);
+
+            bool prevPlayer = player != null && player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origPos = mainCam.transform.position;
+            Quaternion origRot = mainCam.transform.rotation;
+            Behaviour cinBrain = mainCam.GetComponent("CinemachineBrain") as Behaviour;
+            bool prevBrain = cinBrain != null && cinBrain.enabled;
+
+            try
+            {
+                if (player != null) player.enabled = false;
+                if (dnCtrl != null) dnCtrl.RestoreTime(1, 0.42f);
+
+                ItemDataSO axe = FindLoadedAsset<ItemDataSO>("Item_StoneAxe");
+                ItemDataSO torch = FindLoadedAsset<ItemDataSO>("Item_Torch");
+                ItemDataSO ingot = FindLoadedAsset<ItemDataSO>("Item_GoldIngot");
+                ItemDataSO feast = FindLoadedAsset<ItemDataSO>("Item_SovereignOceanFeast");
+                Assert.IsNotNull(axe);
+                Assert.IsNotNull(torch);
+                Assert.IsNotNull(ingot);
+                Assert.IsNotNull(feast);
+
+                Assert.AreEqual(ItemGripPose.ToolGrip, ItemGripResolver.Resolve(axe));
+                Assert.AreEqual(ItemGripPose.ToolGrip, ItemGripResolver.Resolve(torch));
+                Assert.AreEqual(ItemGripPose.PalmCarry, ItemGripResolver.Resolve(ingot));
+                Assert.AreEqual(ItemGripPose.PalmCarry, ItemGripResolver.Resolve(feast));
+
+                // 1P ToolGrip (StoneAxe + Torch) & 1P PalmCarry (GoldIngot + SovereignOceanFeast)
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                yield return null;
+
+                vmRig.SetEquippedItem(axe, 1f);
+                charSync.SetThirdPersonEquippedItem(axe);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v23_fp_toolgrip_axe.png");
+
+                if (dnCtrl != null) dnCtrl.RestoreTime(1, 0.94f);
+                vmRig.SetEquippedItem(torch, 1f);
+                charSync.SetThirdPersonEquippedItem(torch);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v23_fp_toolgrip_torch.png");
+
+                if (dnCtrl != null) dnCtrl.RestoreTime(1, 0.42f);
+                vmRig.SetEquippedItem(ingot, 1f);
+                charSync.SetThirdPersonEquippedItem(ingot);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v23_fp_palmcarry_ingot.png");
+
+                vmRig.SetEquippedItem(feast, 1f);
+                charSync.SetThirdPersonEquippedItem(feast);
+                yield return new WaitForSeconds(0.28f);
+                CaptureCameraPng(mainCam, "v23_fp_palmcarry_feast.png");
+
+                // 3P Close-ups (disable fps & brain so custom close-up framing is never overwritten)
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                fps.enabled = false;
+                if (cinBrain != null) cinBrain.enabled = false;
+                mainCam.transform.SetParent(null, true);
+
+                vmRig.SetEquippedItem(axe, 1f);
+                charSync.SetThirdPersonEquippedItem(axe);
+                charSync.TickThirdPersonMotion(0.025f, 0f, false, true, Vector3.zero, Vector3.zero, false, 0f);
+                yield return new WaitForSeconds(0.25f);
+                Vector3 handLook = fps.transform.position + fps.transform.right * 0.24f + fps.transform.forward * 0.26f + Vector3.up * 1.10f;
+                mainCam.transform.position = handLook + fps.transform.forward * 0.62f + fps.transform.right * 0.28f + Vector3.up * 0.14f;
+                mainCam.transform.LookAt(handLook);
+                yield return null;
+                CaptureCameraPng(mainCam, "v23_3p_toolgrip_closeup.png");
+
+                vmRig.SetEquippedItem(ingot, 1f);
+                charSync.SetThirdPersonEquippedItem(ingot);
+                charSync.TickThirdPersonMotion(0.025f, 0f, false, true, Vector3.zero, Vector3.zero, false, 0f);
+                yield return new WaitForSeconds(0.25f);
+                mainCam.transform.position = handLook + fps.transform.forward * 0.54f + fps.transform.right * 0.26f + Vector3.up * 0.18f;
+                mainCam.transform.LookAt(handLook + Vector3.up * 0.02f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v23_3p_palmcarry_closeup.png");
+            }
+            finally
+            {
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                if (cinBrain != null) cinBrain.enabled = prevBrain;
+                fps.enabled = prevFps;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                if (player != null) player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v23 ToolGrip & PalmCarry playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v23 ToolGrip & PalmCarry playtest.");
+        }
     }
 }

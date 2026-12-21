@@ -7,6 +7,7 @@ namespace EmberIsle.Gameplay
     {
         [SerializeField] private Transform _handSocket;
         [SerializeField] private Transform _leftHandSocket;
+        [SerializeField] private Transform _palmSocket;
         [SerializeField] private Transform _armsRoot;
         [SerializeField] private Light _torchLight;
         [SerializeField] private TorchLightFlicker _torchFlicker;
@@ -30,10 +31,11 @@ namespace EmberIsle.Gameplay
         private float _equipRaiseTimer;
         private float _swayTime;
 
-        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null, Transform leftHandSocket = null, TorchLightFlicker torchFlicker = null)
+        public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null, Transform leftHandSocket = null, TorchLightFlicker torchFlicker = null, Transform palmSocket = null)
         {
             _handSocket = handSocket;
             _leftHandSocket = leftHandSocket;
+            _palmSocket = palmSocket;
             _armsRoot = armsRoot;
             _torchLight = torchLight;
             _torchFlicker = torchFlicker;
@@ -88,13 +90,12 @@ namespace EmberIsle.Gameplay
 
             Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _leftHandSocket != null)
                 ? _leftHandSocket
-                : _handSocket;
+                : (ItemGripResolver.UsesPalmSocket(grip) && _palmSocket != null ? _palmSocket : _handSocket);
 
             if (item != null && item.viewmodelPrefab != null && activeSocket != null)
             {
                 _currentVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
-                _currentVisual.transform.localPosition = Vector3.zero;
-                _currentVisual.transform.localRotation = Quaternion.identity;
+                ItemGripResolver.ApplyHeldVisualPose(_currentVisual.transform, item, grip, isFirstPerson: true);
                 if (item.useVisualTint)
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();

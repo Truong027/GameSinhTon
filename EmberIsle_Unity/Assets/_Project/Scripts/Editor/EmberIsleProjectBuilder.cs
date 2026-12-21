@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_CulinarySeafoodPot_v22";
+        private const string CurrentBuildVersion = "EmberIsle_Stage3_ToolPalmGrip_v23";
 
         static EmberIsleProjectBuilder()
         {
@@ -1195,7 +1195,7 @@ namespace EmberIsle.Editor
             {
                 // Avoid ugly close-range self-shadow triangles from HeldTorchLight across the viewmodel stick/head
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                AttachTorchFireVfx(root.transform, new Vector3(0f, 0.37f, 0f), fxFlameMat, fxSmokeMat, fxSparkMat, worldSpaceSparks: false);
+                AttachTorchFireVfx(root.transform, new Vector3(0f, 0.37f, 0f), fxFlameMat, fxSmokeMat, fxSparkMat, worldSpaceSparks: false, compactFirstPerson: true);
             }
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -1203,7 +1203,7 @@ namespace EmberIsle.Editor
             return saved;
         }
 
-        private static void AttachTorchFireVfx(Transform parent, Vector3 tipPos, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat, bool worldSpaceSparks)
+        private static void AttachTorchFireVfx(Transform parent, Vector3 tipPos, Material fxFlameMat, Material fxSmokeMat, Material fxSparkMat, bool worldSpaceSparks, bool compactFirstPerson = false)
         {
             // Rotate particle Cone emitters -90° around X so flames, sparks & smoke rise strictly along +Y (NOT forward +Z)
             Quaternion emitUp = Quaternion.Euler(-90f, 0f, 0f);
@@ -1213,7 +1213,11 @@ namespace EmberIsle.Editor
             coreGo.transform.SetParent(parent, false);
             coreGo.transform.localPosition = tipPos;
             coreGo.transform.localRotation = emitUp;
-            ParticleSystem cps = ConfigureFireParticleSystem(coreGo, fxFlameMat, 22f, 0.26f, 0.62f, 0.16f, 0.028f, new Color(2.4f, 1.95f, 1.05f, 0.98f), new Color(1.3f, 0.52f, 0.10f, 0f));
+            float coreSize = compactFirstPerson ? 0.11f : 0.16f;
+            float flameSize = compactFirstPerson ? 0.185f : 0.28f;
+            float flameSpeed = compactFirstPerson ? 0.70f : 0.95f;
+            float sparkSize = compactFirstPerson ? 0.026f : 0.036f;
+            ParticleSystem cps = ConfigureFireParticleSystem(coreGo, fxFlameMat, 22f, 0.26f, compactFirstPerson ? 0.48f : 0.62f, coreSize, 0.028f, new Color(2.4f, 1.95f, 1.05f, 0.98f), new Color(1.3f, 0.52f, 0.10f, 0f));
             var cMain = cps.main;
             cMain.simulationSpace = ParticleSystemSimulationSpace.Local;
 
@@ -1222,7 +1226,7 @@ namespace EmberIsle.Editor
             flameGo.transform.SetParent(parent, false);
             flameGo.transform.localPosition = tipPos + new Vector3(0f, 0.015f, 0f);
             flameGo.transform.localRotation = emitUp;
-            ParticleSystem ps = ConfigureFireParticleSystem(flameGo, fxFlameMat, 32f, 0.48f, 0.95f, 0.28f, 0.048f, new Color(1.7f, 0.66f, 0.14f, 0.94f), new Color(0.95f, 0.22f, 0.04f, 0f));
+            ParticleSystem ps = ConfigureFireParticleSystem(flameGo, fxFlameMat, 32f, 0.48f, flameSpeed, flameSize, 0.048f, new Color(1.7f, 0.66f, 0.14f, 0.94f), new Color(0.95f, 0.22f, 0.04f, 0f));
             var psMain = ps.main;
             psMain.simulationSpace = ParticleSystemSimulationSpace.Local;
             var pNoise = ps.noise;
@@ -1235,7 +1239,7 @@ namespace EmberIsle.Editor
             sparkGo.transform.SetParent(parent, false);
             sparkGo.transform.localPosition = tipPos + new Vector3(0f, 0.04f, 0f);
             sparkGo.transform.localRotation = emitUp;
-            ParticleSystem sps = ConfigureFireParticleSystem(sparkGo, fxSparkMat, 16f, 0.90f, 1.35f, 0.036f, 0.06f, new Color(2.6f, 1.55f, 0.40f, 1f), new Color(1.0f, 0.30f, 0.05f, 0f));
+            ParticleSystem sps = ConfigureFireParticleSystem(sparkGo, fxSparkMat, 16f, 0.90f, compactFirstPerson ? 1.05f : 1.35f, sparkSize, 0.06f, new Color(2.6f, 1.55f, 0.40f, 1f), new Color(1.0f, 0.30f, 0.05f, 0f));
             var spsMain = sps.main;
             spsMain.simulationSpace = worldSpaceSparks ? ParticleSystemSimulationSpace.World : ParticleSystemSimulationSpace.Local;
             var spNoise = sps.noise;
@@ -1720,6 +1724,7 @@ namespace EmberIsle.Editor
             Renderer armsRend;
             GameObject handSocket;
             GameObject leftHandSocket = null;
+            GameObject palmSocket = null;
             Animator fpAnimator = null;
 
             if (fpArmsFbx != null)
@@ -1757,6 +1762,12 @@ namespace EmberIsle.Editor
                 leftHandSocket.transform.SetParent(fpLeftSocketBone != null ? fpLeftSocketBone : armsPivot.transform, false);
                 leftHandSocket.transform.localPosition = Vector3.zero;
                 leftHandSocket.transform.localRotation = Quaternion.Euler(2f, 8f, 0f);
+
+                Transform fpPalmSocketBone = EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ViewmodelPalmSocket");
+                palmSocket = new GameObject("ViewmodelPalmItemAnchor");
+                palmSocket.transform.SetParent(fpPalmSocketBone != null ? fpPalmSocketBone : armsPivot.transform, false);
+                palmSocket.transform.localPosition = Vector3.zero;
+                palmSocket.transform.localRotation = Quaternion.identity;
             }
             else
             {
@@ -1789,7 +1800,14 @@ namespace EmberIsle.Editor
             torchLight.shadowBias = 0.04f;
             torchLight.shadowNormalBias = 0.42f;
             torchLight.shadowNearPlane = 0.25f;
-            torchLight.shadowResolution = UnityEngine.Rendering.LightShadowResolution.Medium;
+            var torchUal = torchLightGo.GetComponent<UniversalAdditionalLightData>() ?? torchLightGo.AddComponent<UniversalAdditionalLightData>();
+            var torchUalSo = new SerializedObject(torchUal);
+            SerializedProperty tierProp = torchUalSo.FindProperty("m_AdditionalLightsShadowResolutionTier");
+            if (tierProp != null)
+            {
+                tierProp.intValue = UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium;
+                torchUalSo.ApplyModifiedPropertiesWithoutUndo();
+            }
             torchLight.enabled = false;
             TorchLightFlicker torchFlicker = torchLightGo.AddComponent<TorchLightFlicker>();
 
@@ -1803,6 +1821,7 @@ namespace EmberIsle.Editor
             Animator tpAnimator = null;
             GameObject tpHandSocket;
             GameObject tpLeftHandSocket = null;
+            GameObject tpPalmSocket = null;
             HairSpringBone tpHairSpring = null;
             HumanoidFootIkDriver tpFootIk = null;
 
@@ -1838,6 +1857,12 @@ namespace EmberIsle.Editor
                 tpLeftHandSocket.transform.SetParent(tpLeftSocketBone != null ? tpLeftSocketBone : tpAvatarGo.transform, false);
                 tpLeftHandSocket.transform.localPosition = Vector3.zero;
                 tpLeftHandSocket.transform.localRotation = Quaternion.identity;
+
+                Transform tpPalmSocketBone = EmberIsleAssetImporter.FindDeepChild(tpAvatarGo.transform, "RightHand_PalmSocket");
+                tpPalmSocket = new GameObject("ThirdPersonPalmSocket");
+                tpPalmSocket.transform.SetParent(tpPalmSocketBone != null ? tpPalmSocketBone : tpAvatarGo.transform, false);
+                tpPalmSocket.transform.localPosition = Vector3.zero;
+                tpPalmSocket.transform.localRotation = Quaternion.identity;
 
                 tpHairSpring = EmberIsleAssetImporter.WireHairSpringBone(tpAvatarGo.transform, feelConfig, playerGo.transform, isStudio: false);
                 tpFootIk = tpAvatarGo.AddComponent<HumanoidFootIkDriver>();
@@ -1885,7 +1910,7 @@ namespace EmberIsle.Editor
             playerGo.AddComponent<PlayerInputReader>();
             playerGo.AddComponent<FirstPersonController>().Configure(camPivot.transform, feelConfig, impulse);
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
-            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator, leftHandSocket != null ? leftHandSocket.transform : null, torchFlicker);
+            vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator, leftHandSocket != null ? leftHandSocket.transform : null, torchFlicker, palmSocket != null ? palmSocket.transform : null);
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
             playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
@@ -1899,7 +1924,8 @@ namespace EmberIsle.Editor
             playerGo.AddComponent<CharacterAppearanceSync>().Configure(
                 charProfile, charProfileEv, armsPivot, armsMeshTransform, armsRend,
                 tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform, tpOutfitDetails, tpAnimator,
-                tpLeftHandSocket != null ? tpLeftHandSocket.transform : null, tpHairSpring, tpFootIk, feelConfig, torchFlicker);
+                tpLeftHandSocket != null ? tpLeftHandSocket.transform : null, tpHairSpring, tpFootIk, feelConfig, torchFlicker,
+                tpPalmSocket != null ? tpPalmSocket.transform : null);
 
             // Ambient drifting sunlit dust motes / forest pollen attached subtly near player
             var atmoGo = new GameObject("IslandAtmosphereParticles");

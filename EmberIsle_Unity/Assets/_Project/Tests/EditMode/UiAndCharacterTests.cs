@@ -157,8 +157,16 @@ namespace EmberIsle.Tests.EditMode
                 Assert.AreEqual(ItemGripPose.Open, ItemGripResolver.Resolve(null));
                 Assert.AreEqual(ItemGripPose.Grip, ItemGripResolver.Resolve(axe));
                 Assert.IsFalse(ItemGripResolver.UsesLeftHandSocket(ItemGripResolver.Resolve(axe)));
-                Assert.AreEqual(ItemGripPose.Pinch, ItemGripResolver.Resolve(knife));
+                Assert.AreEqual(ItemGripPose.Grip, ItemGripResolver.Resolve(knife));
+                Assert.IsFalse(ItemGripResolver.UsesPalmSocket(ItemGripResolver.Resolve(knife)));
                 Assert.AreEqual(ItemGripPose.Pinch, ItemGripResolver.Resolve(berry));
+                Assert.IsTrue(ItemGripResolver.UsesPalmSocket(ItemGripResolver.Resolve(berry)));
+                ItemDataSO ingot = ScriptableObject.CreateInstance<ItemDataSO>();
+                ingot.category = ItemCategory.Resource;
+                ingot.meshShape = ItemMeshShape.GoldIngot;
+                Assert.AreEqual(ItemGripPose.PalmCarry, ItemGripResolver.Resolve(ingot));
+                Assert.IsTrue(ItemGripResolver.UsesPalmSocket(ItemGripResolver.Resolve(ingot)));
+                Object.DestroyImmediate(ingot);
                 Assert.AreEqual(ItemGripPose.BowHold, ItemGripResolver.Resolve(bow));
                 Assert.IsTrue(ItemGripResolver.UsesLeftHandSocket(ItemGripResolver.Resolve(bow)));
                 Assert.AreEqual(ItemGripPose.TwoHanded, ItemGripResolver.Resolve(spear));
@@ -243,9 +251,11 @@ namespace EmberIsle.Tests.EditMode
 
             Assert.IsNotNull(FindDeep(master.transform, "RightHand_GripSocket"), "Missing RightHand_GripSocket bone on master FBX.");
             Assert.IsNotNull(FindDeep(master.transform, "LeftHand_GripSocket"), "Missing LeftHand_GripSocket bone on master FBX.");
+            Assert.IsNotNull(FindDeep(master.transform, "RightHand_PalmSocket"), "Missing RightHand_PalmSocket bone on master FBX.");
             Assert.IsNotNull(FindDeep(fp.transform, "ArmsMesh"), "Missing ArmsMesh on FP Arms FBX.");
             Assert.IsNotNull(FindDeep(fp.transform, "ViewmodelHandSocket"), "Missing ViewmodelHandSocket bone on FP Arms FBX.");
             Assert.IsNotNull(FindDeep(fp.transform, "ViewmodelLeftHandSocket"), "Missing ViewmodelLeftHandSocket bone on FP Arms FBX.");
+            Assert.IsNotNull(FindDeep(fp.transform, "ViewmodelPalmSocket"), "Missing ViewmodelPalmSocket bone on FP Arms FBX.");
 
             // Verify all 30 finger bones exist on both 3P master and FP arms rigs
             string[] sides = { "Left", "Right" };
