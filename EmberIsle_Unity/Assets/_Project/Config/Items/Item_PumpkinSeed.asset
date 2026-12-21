@@ -57,6 +57,12 @@ MonoBehaviour:
   burntOutput: {fileID: 0}
   inkKnotOnRead: 
   deployBuildType: 0
+  gripPositionOffset: {x: 0, y: 0.003, z: 0.01}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.65
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
   itemMesh: {fileID: 5471314697501156409, guid: f8799a2764f35dc4282863d353d12bf8, type: 3}
   worldPrefab: {fileID: 9096118137509365490, guid: f16439c36e684f14295d0466e18a3c3b, type: 3}
   viewmodelPrefab: {fileID: 1943215160547021642, guid: 5962bbe2ede10a54b97b37f12624f818, type: 3}

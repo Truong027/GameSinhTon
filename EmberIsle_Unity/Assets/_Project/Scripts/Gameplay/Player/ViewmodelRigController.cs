@@ -19,6 +19,7 @@ namespace EmberIsle.Gameplay
 
         private MaterialPropertyBlock _mpb;
         private GameObject _currentVisual;
+        private Transform _offHandSocket;
         private ItemDataSO _currentItem;
         private int _currentGripPose;
         private Vector3 _baseSocketPos;
@@ -30,6 +31,24 @@ namespace EmberIsle.Gameplay
         private float _swingTotalDuration = 0.34f;
         private float _equipRaiseTimer;
         private float _swayTime;
+
+        private readonly SurfaceAwareFingerSolver _rightFingerSolver = new SurfaceAwareFingerSolver();
+        private readonly SurfaceAwareFingerSolver _leftFingerSolver = new SurfaceAwareFingerSolver();
+        private Transform _fpLeftUpperArm;
+        private Transform _fpLeftLowerArm;
+        private Transform _fpLeftHand;
+        private Transform _fpRightUpperArm;
+        private Transform _fpRightLowerArm;
+        private Transform _fpRightHand;
+        private readonly RaycastHit[] _wallHits = new RaycastHit[4];
+        private float _wallAvoidFactor;
+        private float _wallAvoidVel;
+        private Transform _playerRoot;
+        private Camera _mainCam;
+
+        public float CurrentWallAvoidanceFactor => _wallAvoidFactor;
+        public bool HasActiveOffHandTarget => _offHandSocket != null;
+        public float ActiveFingerCurlScale => _rightFingerSolver.IsActive ? _rightFingerSolver.ActiveCurlScale : (_leftFingerSolver.IsActive ? _leftFingerSolver.ActiveCurlScale : 0f);
 
         public void Configure(Transform handSocket, Transform armsRoot, Light torchLight, GameFeelConfigSO feelConfig, Animator armsAnimator = null, Transform leftHandSocket = null, TorchLightFlicker torchFlicker = null, Transform palmSocket = null)
         {
@@ -53,6 +72,8 @@ namespace EmberIsle.Gameplay
 
         private void CacheBasePoses()
         {
+            _playerRoot = transform.root;
+            if (_mainCam == null) _mainCam = GetComponentInChildren<Camera>(true) ?? Camera.main;
             if (_handSocket != null)
             {
                 _baseSocketPos = _handSocket.localPosition;
@@ -62,11 +83,32 @@ namespace EmberIsle.Gameplay
             {
                 _baseArmsPos = _armsRoot.localPosition;
                 _baseArmsRot = _armsRoot.localRotation;
+                _rightFingerSolver.Initialize(_armsRoot, isRightHand: true);
+                _leftFingerSolver.Initialize(_armsRoot, isRightHand: false);
+                _fpLeftUpperArm = FindDeepChild(_armsRoot, "LeftUpperArm");
+                _fpLeftLowerArm = FindDeepChild(_armsRoot, "LeftLowerArm");
+                _fpLeftHand = FindDeepChild(_armsRoot, "LeftHand");
+                _fpRightUpperArm = FindDeepChild(_armsRoot, "RightUpperArm");
+                _fpRightLowerArm = FindDeepChild(_armsRoot, "RightLowerArm");
+                _fpRightHand = FindDeepChild(_armsRoot, "RightHand");
             }
             if (_torchLight != null)
             {
                 _baseTorchLightLocalPos = _torchLight.transform.localPosition;
             }
+        }
+
+        private static Transform FindDeepChild(Transform root, string targetName)
+        {
+            if (root == null) return null;
+            if (root.name == targetName) return root;
+            int n = root.childCount;
+            for (int i = 0; i < n; i++)
+            {
+                Transform hit = FindDeepChild(root.GetChild(i), targetName);
+                if (hit != null) return hit;
+            }
+            return null;
         }
 
         public void SetEquippedItem(ItemDataSO item, float durabilityRatio = 1f)
@@ -82,13 +124,17 @@ namespace EmberIsle.Gameplay
             }
 
             _currentItem = item;
+            _offHandSocket = null;
+            _rightFingerSolver.ClearTarget();
+            _leftFingerSolver.ClearTarget();
             if (_currentVisual != null)
             {
                 Destroy(_currentVisual);
                 _currentVisual = null;
             }
 
-            Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _leftHandSocket != null)
+            bool usesLeft = ItemGripResolver.UsesLeftHandSocket(grip) && _leftHandSocket != null;
+            Transform activeSocket = usesLeft
                 ? _leftHandSocket
                 : (ItemGripResolver.UsesPalmSocket(grip) && _palmSocket != null ? _palmSocket : _handSocket);
 
@@ -100,6 +146,20 @@ namespace EmberIsle.Gameplay
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();
                     ApplyTint(_currentVisual, item.visualTint, _mpb);
+                }
+                if (item.useOffHandIkTarget)
+                {
+                    _offHandSocket = _currentVisual.transform.Find("OffHandSocket");
+                }
+                if (usesLeft)
+                {
+                    _leftFingerSolver.SetHeldTarget(_currentVisual.transform, item, grip);
+                    if (_offHandSocket != null) _rightFingerSolver.SetHeldTarget(_currentVisual.transform, item, grip);
+                }
+                else
+                {
+                    _rightFingerSolver.SetHeldTarget(_currentVisual.transform, item, grip);
+                    if (_offHandSocket != null) _leftFingerSolver.SetHeldTarget(_currentVisual.transform, item, grip);
                 }
             }
 
@@ -179,9 +239,15 @@ namespace EmberIsle.Gameplay
                 }
             }
 
+            // Viewmodel Wall/Tree Avoidance (zero-GC SphereCastNonAlloc)
+            float wallF = UpdateWallAvoidance(deltaTime);
+            float maxPull = _feelConfig != null ? _feelConfig.wallAvoidanceMaxPullback : 0.22f;
+            Vector3 wallPosOffset = new Vector3(0f, -0.05f * wallF, -maxPull * wallF);
+            Quaternion wallRotOffset = Quaternion.Euler(8f * wallF, -14f * wallF, 10f * wallF);
+
             float damp = 1f - Mathf.Exp(-20f * deltaTime);
-            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos, damp);
-            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * swingRot, damp);
+            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos + wallPosOffset, damp);
+            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * wallRotOffset * swingRot, damp);
             if (_armsAnimator != null && _armsAnimator.isActiveAndEnabled && _armsAnimator.runtimeAnimatorController != null && _armsAnimator.GetInteger(GripPoseHash) != _currentGripPose)
             {
                 _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);
@@ -197,6 +263,60 @@ namespace EmberIsle.Gameplay
                 _torchLight.color = Color.Lerp(new Color(1.0f, 0.44f, 0.12f), new Color(1.0f, 0.72f, 0.30f), flicker);
                 _torchLight.transform.localPosition = _baseTorchLightLocalPos + new Vector3((n1 - 0.5f) * 0.04f, (n2 - 0.5f) * 0.03f, 0f);
             }
+        }
+
+        private float UpdateWallAvoidance(float deltaTime)
+        {
+            if (_mainCam == null) _mainCam = Camera.main;
+            float targetFactor = 0f;
+            if (_mainCam != null && _armsRoot != null && _armsRoot.gameObject.activeInHierarchy)
+            {
+                float maxDist = _feelConfig != null ? _feelConfig.wallAvoidanceDistance : 0.60f;
+                float radius = _feelConfig != null ? _feelConfig.wallAvoidanceRadius : 0.14f;
+                Vector3 origin = _mainCam.transform.position;
+                Vector3 dir = _mainCam.transform.forward;
+                int hitCount = Physics.SphereCastNonAlloc(origin, radius, dir, _wallHits, maxDist, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                float nearest = maxDist;
+                for (int i = 0; i < hitCount; i++)
+                {
+                    Collider col = _wallHits[i].collider;
+                    if (col == null) continue;
+                    if (_playerRoot != null && col.transform.IsChildOf(_playerRoot)) continue;
+                    if (_wallHits[i].distance < nearest) nearest = _wallHits[i].distance;
+                }
+                if (nearest < maxDist)
+                {
+                    targetFactor = Mathf.Clamp01(1f - (nearest / Mathf.Max(0.05f, maxDist)));
+                }
+            }
+            float smoothTime = _feelConfig != null ? Mathf.Max(0.03f, _feelConfig.wallAvoidanceSmoothTime) : 0.08f;
+            _wallAvoidFactor = Mathf.SmoothDamp(_wallAvoidFactor, targetFactor, ref _wallAvoidVel, smoothTime, Mathf.Infinity, Mathf.Max(0.0001f, deltaTime));
+            return _wallAvoidFactor;
+        }
+
+        private void LateUpdate()
+        {
+            if (_armsRoot == null || !_armsRoot.gameObject.activeInHierarchy || _currentVisual == null) return;
+
+            if (_offHandSocket != null)
+            {
+                ItemGripPose grip = (ItemGripPose)_currentGripPose;
+                bool rightIsOffHand = ItemGripResolver.UsesLeftHandSocket(grip);
+                if (rightIsOffHand && _fpRightUpperArm != null && _fpRightLowerArm != null && _fpRightHand != null)
+                {
+                    Vector3 pole = _fpRightUpperArm.position + _armsRoot.right * 0.55f - _armsRoot.up * 0.65f;
+                    AnalyticalTwoBoneArmIk.Solve(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.25f);
+                }
+                else if (!rightIsOffHand && _fpLeftUpperArm != null && _fpLeftLowerArm != null && _fpLeftHand != null)
+                {
+                    Vector3 pole = _fpLeftUpperArm.position - _armsRoot.right * 0.55f - _armsRoot.up * 0.65f;
+                    AnalyticalTwoBoneArmIk.Solve(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.28f);
+                }
+            }
+
+            float clearance = _feelConfig != null ? _feelConfig.fingerSurfaceClearance : 0.0015f;
+            _rightFingerSolver.SolveLateUpdate(clearance);
+            _leftFingerSolver.SolveLateUpdate(clearance);
         }
 
         private void ApplyGripPoseToAnimator()

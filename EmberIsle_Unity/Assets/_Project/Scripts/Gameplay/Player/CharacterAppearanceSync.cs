@@ -53,6 +53,15 @@ namespace EmberIsle.Gameplay
         private CameraViewMode _currentMode = CameraViewMode.FirstPerson;
         private ItemDataSO _equippedItem;
         private GameObject _thirdPersonHeldVisual;
+        private Transform _thirdPersonOffHandSocket;
+        private readonly SurfaceAwareFingerSolver _tpRightFingerSolver = new SurfaceAwareFingerSolver();
+        private readonly SurfaceAwareFingerSolver _tpLeftFingerSolver = new SurfaceAwareFingerSolver();
+        private Transform _tpLeftUpperArm;
+        private Transform _tpLeftLowerArm;
+        private Transform _tpLeftHand;
+        private Transform _tpRightUpperArm;
+        private Transform _tpRightLowerArm;
+        private Transform _tpRightHand;
         private Vector3 _baseAvatarLocalPos;
         private float _strideTimer;
         private int _rightGripPose;
@@ -140,12 +149,29 @@ namespace EmberIsle.Gameplay
             _chestBone = null;
             _upperChestBone = null;
             _neckBone = null;
+            _tpLeftUpperArm = null;
+            _tpLeftLowerArm = null;
+            _tpLeftHand = null;
+            _tpRightUpperArm = null;
+            _tpRightLowerArm = null;
+            _tpRightHand = null;
             if (_thirdPersonAnimator != null && _thirdPersonAnimator.isHuman)
             {
                 _spineBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Spine);
                 _chestBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Chest);
                 _upperChestBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.UpperChest);
                 _neckBone = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.Neck);
+                _tpLeftUpperArm = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _tpLeftLowerArm = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+                _tpLeftHand = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.LeftHand);
+                _tpRightUpperArm = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+                _tpRightLowerArm = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+                _tpRightHand = _thirdPersonAnimator.GetBoneTransform(HumanBodyBones.RightHand);
+            }
+            if (_thirdPersonAvatarRoot != null)
+            {
+                _tpRightFingerSolver.Initialize(_thirdPersonAvatarRoot.transform, isRightHand: true, _thirdPersonAnimator);
+                _tpLeftFingerSolver.Initialize(_thirdPersonAvatarRoot.transform, isRightHand: false, _thirdPersonAnimator);
             }
         }
 
@@ -257,13 +283,17 @@ namespace EmberIsle.Gameplay
             }
 
             _equippedItem = item;
+            _thirdPersonOffHandSocket = null;
+            _tpRightFingerSolver.ClearTarget();
+            _tpLeftFingerSolver.ClearTarget();
             if (_thirdPersonHeldVisual != null)
             {
                 Destroy(_thirdPersonHeldVisual);
                 _thirdPersonHeldVisual = null;
             }
 
-            Transform activeSocket = (ItemGripResolver.UsesLeftHandSocket(grip) && _thirdPersonLeftHandSocket != null)
+            bool usesLeft = ItemGripResolver.UsesLeftHandSocket(grip) && _thirdPersonLeftHandSocket != null;
+            Transform activeSocket = usesLeft
                 ? _thirdPersonLeftHandSocket
                 : (ItemGripResolver.UsesPalmSocket(grip) && _thirdPersonPalmSocket != null ? _thirdPersonPalmSocket : _thirdPersonHandSocket);
 
@@ -275,6 +305,20 @@ namespace EmberIsle.Gameplay
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();
                     ApplyTintToHierarchy(_thirdPersonHeldVisual, item.visualTint, _mpb);
+                }
+                if (item.useOffHandIkTarget)
+                {
+                    _thirdPersonOffHandSocket = _thirdPersonHeldVisual.transform.Find("OffHandSocket");
+                }
+                if (usesLeft)
+                {
+                    _tpLeftFingerSolver.SetHeldTarget(_thirdPersonHeldVisual.transform, item, grip);
+                    if (_thirdPersonOffHandSocket != null) _tpRightFingerSolver.SetHeldTarget(_thirdPersonHeldVisual.transform, item, grip);
+                }
+                else
+                {
+                    _tpRightFingerSolver.SetHeldTarget(_thirdPersonHeldVisual.transform, item, grip);
+                    if (_thirdPersonOffHandSocket != null) _tpLeftFingerSolver.SetHeldTarget(_thirdPersonHeldVisual.transform, item, grip);
                 }
                 _thirdPersonHeldVisual.SetActive(_currentMode != CameraViewMode.FirstPerson);
             }
@@ -462,6 +506,31 @@ namespace EmberIsle.Gameplay
                         ApplySpineLean(_upperChestBone, axisRight, axisFwd, pitch * 0.25f, roll * 0.25f);
                         ApplySpineLean(_neckBone, axisRight, axisFwd, -pitch * 0.35f, -roll * 0.25f);
                     }
+                }
+
+                // 3P Off-Hand Analytical IK & Surface-Aware Finger Stop (zero-GC, runs before HairSpringBone order 200)
+                if (_currentMode != CameraViewMode.FirstPerson && _thirdPersonHeldVisual != null && _equippedItem != null)
+                {
+                    if (_thirdPersonOffHandSocket != null)
+                    {
+                        ItemGripPose grip = ItemGripResolver.Resolve(_equippedItem);
+                        bool rightIsOffHand = ItemGripResolver.UsesLeftHandSocket(grip);
+                        Transform refParent = _thirdPersonAvatarRoot.transform;
+                        if (rightIsOffHand && _tpRightUpperArm != null && _tpRightLowerArm != null && _tpRightHand != null)
+                        {
+                            Vector3 pole = _tpRightUpperArm.position + refParent.right * 0.42f - refParent.up * 0.22f;
+                            AnalyticalTwoBoneArmIk.Solve(_tpRightUpperArm, _tpRightLowerArm, _tpRightHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.85f);
+                        }
+                        else if (!rightIsOffHand && _tpLeftUpperArm != null && _tpLeftLowerArm != null && _tpLeftHand != null)
+                        {
+                            Vector3 pole = _tpLeftUpperArm.position - refParent.right * 0.42f - refParent.up * 0.22f;
+                            AnalyticalTwoBoneArmIk.Solve(_tpLeftUpperArm, _tpLeftLowerArm, _tpLeftHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.85f);
+                        }
+                    }
+
+                    float clearance = _feelConfig != null ? _feelConfig.fingerSurfaceClearance : 0.0015f;
+                    _tpRightFingerSolver.SolveLateUpdate(clearance);
+                    _tpLeftFingerSolver.SolveLateUpdate(clearance);
                 }
             }
         }

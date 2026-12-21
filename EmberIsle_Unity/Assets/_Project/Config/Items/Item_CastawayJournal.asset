@@ -57,6 +57,12 @@ MonoBehaviour:
   burntOutput: {fileID: 0}
   inkKnotOnRead: castaway_journal_1
   deployBuildType: 0
+  gripPositionOffset: {x: 0, y: 0.005, z: 0.016}
+  gripRotationOffset: {x: 0, y: 90, z: 0}
+  fingerCurlScale: 0.56
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
   itemMesh: {fileID: -7421837068644858166, guid: 29b0f4113a963ca42b8bb2f3fc1a7fd7, type: 3}
   worldPrefab: {fileID: 6952190855603426862, guid: d0b513e8f8fcb304fbdf014fbbd351f8, type: 3}
   viewmodelPrefab: {fileID: 4397868219053796385, guid: d4188ae177c1cd4418ccf3b1028f1062, type: 3}

@@ -66,6 +66,15 @@ namespace EmberIsle.Core
         public string inkKnotOnRead;
         public BuildPieceType deployBuildType;
 
+        [Header("Grip & Hand Alignment")]
+        public Vector3 gripPositionOffset;
+        public Vector3 gripRotationOffset;
+        [Range(0.45f, 1.0f)]
+        public float fingerCurlScale = 0.85f;
+        public bool useOffHandIkTarget;
+        public Vector3 offHandLocalPosition;
+        public Vector3 offHandLocalRotation;
+
         [Header("3D Prefabs")]
         public Mesh itemMesh;
         public GameObject worldPrefab;

@@ -71,6 +71,13 @@ namespace EmberIsle.Core
         public float torsoLeanSmoothTime = 0.11f;
         public AnimationCurve torsoLeanCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
+        [Header("Precision Grip & Wall Avoidance")]
+        public float fingerSurfaceClearance = 0.0015f;
+        public float wallAvoidanceDistance = 0.60f;
+        public float wallAvoidanceRadius = 0.14f;
+        public float wallAvoidanceMaxPullback = 0.22f;
+        public float wallAvoidanceSmoothTime = 0.08f;
+
         [Header("Torch Lighting (ACES Filmic Night)")]
         public float torchLightIntensityMin = 11.0f;
         public float torchLightIntensityMax = 14.5f;

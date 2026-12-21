@@ -15,6 +15,7 @@ namespace EmberIsle.Editor
     {
         public const string MasterCharFbxPath = "Assets/_Project/Art/Meshes/Character/CHAR_Survivor_Master.fbx";
         public const string FpArmsFbxPath = "Assets/_Project/Art/Meshes/Character/CHAR_Survivor_FPArms.fbx";
+        public const string KimodoAnimFolder = "Assets/_Project/Art/Animations/Kimodo";
         public const string PropsFolder = "Assets/_Project/Art/Meshes/Items";
         public const string Survivor3PControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller";
         public const string FpArmsControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_FPArms.controller";
@@ -296,21 +297,129 @@ namespace EmberIsle.Editor
             return AssetDatabase.LoadAssetAtPath<GameObject>(FpArmsFbxPath);
         }
 
+        public static Dictionary<string, AnimationClip> ConfigureKimodoAnimationImporters(Avatar masterAvatar)
+        {
+            var result = new Dictionary<string, AnimationClip>(StringComparer.Ordinal);
+            if (!AssetDatabase.IsValidFolder(KimodoAnimFolder)) return result;
+
+            string[] csGuids = AssetDatabase.FindAssets("KimodoHumanoidImporter");
+            if (csGuids.Length > 0)
+            {
+                Debug.LogWarning("[EmberIsleAssetImporter] Detected standalone KimodoHumanoidImporter script(s) — isolate or remove to avoid conflicts with EmberIsleAssetImporter.");
+            }
+
+            string[] fbxGuids = AssetDatabase.FindAssets("t:Model", new[] { KimodoAnimFolder });
+            for (int i = 0; i < fbxGuids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(fbxGuids[i]);
+                if (!path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+                var importer = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (importer == null) continue;
+
+                bool changed = ApplyKimodoImporterSettings(importer, masterAvatar);
+                if (changed) importer.SaveAndReimport();
+
+                string fileStem = System.IO.Path.GetFileNameWithoutExtension(path);
+                Dictionary<string, AnimationClip> fileClips = LoadClipsByName(path);
+                foreach (var kv in fileClips)
+                {
+                    if (!result.ContainsKey(kv.Key)) result[kv.Key] = kv.Value;
+                    if (!result.ContainsKey(fileStem)) result[fileStem] = kv.Value;
+                }
+            }
+            return result;
+        }
+
+        internal static bool ApplyKimodoImporterSettings(ModelImporter importer, Avatar masterAvatar)
+        {
+            bool changed = false;
+            if (importer.animationType != ModelImporterAnimationType.Human)
+            {
+                importer.animationType = ModelImporterAnimationType.Human;
+                changed = true;
+            }
+            if (masterAvatar != null)
+            {
+                if (importer.avatarSetup != ModelImporterAvatarSetup.CopyFromOther)
+                {
+                    importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                    changed = true;
+                }
+                if (importer.sourceAvatar != masterAvatar)
+                {
+                    importer.sourceAvatar = masterAvatar;
+                    changed = true;
+                }
+            }
+            if (!importer.importAnimation) { importer.importAnimation = true; changed = true; }
+            if (importer.importBlendShapes) { importer.importBlendShapes = false; changed = true; }
+            if (importer.importCameras) { importer.importCameras = false; changed = true; }
+            if (importer.importLights) { importer.importLights = false; changed = true; }
+
+            ModelImporterClipAnimation[] clips = importer.clipAnimations;
+            if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+            if (clips != null && clips.Length > 0)
+            {
+                bool clipChanged = false;
+                for (int c = 0; c < clips.Length; c++)
+                {
+                    string n = clips[c].name ?? string.Empty;
+                    bool shouldLoop = n.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Walk", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Sprint", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Strafe", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Fall", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                    if (clips[c].loopTime != shouldLoop) { clips[c].loopTime = shouldLoop; clipChanged = true; }
+                    if (!clips[c].lockRootPositionXZ) { clips[c].lockRootPositionXZ = true; clipChanged = true; }
+                    if (clips[c].keepOriginalPositionXZ) { clips[c].keepOriginalPositionXZ = false; clipChanged = true; }
+                    if (!clips[c].lockRootRotation) { clips[c].lockRootRotation = true; clipChanged = true; }
+                    if (!clips[c].keepOriginalOrientation) { clips[c].keepOriginalOrientation = true; clipChanged = true; }
+                    if (clips[c].lockRootHeightY) { clips[c].lockRootHeightY = false; clipChanged = true; }
+                    if (!clips[c].keepOriginalPositionY) { clips[c].keepOriginalPositionY = true; clipChanged = true; }
+                }
+                if (clipChanged)
+                {
+                    importer.clipAnimations = clips;
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
         public static void BuildOrUpdateAnimatorControllers(
             GameObject masterFbx,
             GameObject fpFbx,
             out RuntimeAnimatorController survivor3PCtrl,
             out RuntimeAnimatorController fpArmsCtrl)
         {
-            survivor3PCtrl = BuildSurvivor3PController(masterFbx != null ? MasterCharFbxPath : null);
+            Avatar masterAvatar = null;
+            if (masterFbx != null)
+            {
+                UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(MasterCharFbxPath);
+                for (int i = 0; i < assets.Length; i++)
+                {
+                    if (assets[i] is Avatar av) { masterAvatar = av; break; }
+                }
+            }
+            Dictionary<string, AnimationClip> kimodoOverrides = ConfigureKimodoAnimationImporters(masterAvatar);
+            survivor3PCtrl = BuildSurvivor3PController(masterFbx != null ? MasterCharFbxPath : null, kimodoOverrides);
             fpArmsCtrl = BuildFpArmsController(fpFbx != null ? FpArmsFbxPath : null);
         }
 
-        private static RuntimeAnimatorController BuildSurvivor3PController(string fbxPath)
+        private static RuntimeAnimatorController BuildSurvivor3PController(string fbxPath, Dictionary<string, AnimationClip> kimodoOverrides = null)
         {
             if (string.IsNullOrEmpty(fbxPath)) return null;
 
             Dictionary<string, AnimationClip> clips = LoadClipsByName(fbxPath);
+            if (kimodoOverrides != null && kimodoOverrides.Count > 0)
+            {
+                foreach (var kv in kimodoOverrides)
+                {
+                    if (kv.Value != null) clips[kv.Key] = kv.Value;
+                }
+                Debug.Log($"[EmberIsleAssetImporter] Merged {kimodoOverrides.Count} external Kimodo-SOMA-RP animation override(s).");
+            }
             if (AssetDatabase.LoadAssetAtPath<AnimatorController>(Survivor3PControllerPath) != null)
             {
                 AssetDatabase.DeleteAsset(Survivor3PControllerPath);
@@ -969,6 +1078,34 @@ namespace EmberIsle.Editor
                 }
             }
             return arr;
+        }
+    }
+
+    /// <summary>
+    /// Isolated AssetPostprocessor scoped strictly to Assets/_Project/Art/Animations/Kimodo/ so
+    /// ComfyUI-Kimodo-Bridge Humanoid FBXs auto-configure In-Place without affecting master or prop FBXs.
+    /// </summary>
+    public sealed class KimodoImportIsolationPostprocessor : AssetPostprocessor
+    {
+        public override int GetPostprocessOrder() => 50;
+
+        private void OnPreprocessModel()
+        {
+            if (string.IsNullOrEmpty(assetPath)) return;
+            string norm = assetPath.Replace('\\', '/');
+            if (!norm.StartsWith(EmberIsleAssetImporter.KimodoAnimFolder + "/", StringComparison.OrdinalIgnoreCase)) return;
+            if (!norm.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) return;
+
+            var importer = assetImporter as ModelImporter;
+            if (importer == null) return;
+
+            Avatar masterAvatar = null;
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(EmberIsleAssetImporter.MasterCharFbxPath);
+            for (int i = 0; i < assets.Length; i++)
+            {
+                if (assets[i] is Avatar av) { masterAvatar = av; break; }
+            }
+            EmberIsleAssetImporter.ApplyKimodoImporterSettings(importer, masterAvatar);
         }
     }
 }

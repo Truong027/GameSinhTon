@@ -1962,7 +1962,7 @@ def add_dual_grip_socket_bones(arm: bpy.types.Object, right_name: str, left_name
         print(f"[CharBuild] RestPalm {sock_name} ({side}): palm_in={tuple(round(v, 3) for v in palm_in)}, shaft={tuple(round(v, 3) for v in knuckle_axis)}")
         sock = eb.new(sock_name)
         sock.parent = hand
-        sock.head = palm_center + palm_in * 0.024
+        sock.head = palm_center + palm_in * 0.029
         sock.tail = sock.head + knuckle_axis * 0.08
         sock.align_roll(hand_fwd)
         if side == "Right" and right_palm_name:
@@ -1970,10 +1970,10 @@ def add_dual_grip_socket_bones(arm: bpy.types.Object, right_name: str, left_name
             h_head = _bone_head(hand)
             mid_b = eb.get(f"{side}MiddleProximal")
             m_head = _bone_head(mid_b) if mid_b else _bone_tail(hand)
-            carry_center = h_head * 0.22 + m_head * 0.78
+            carry_center = h_head * 0.14 + m_head * 0.86
             psock = eb.new(right_palm_name)
             psock.parent = hand
-            psock.head = carry_center + palm_in * 0.028
+            psock.head = carry_center + palm_in * 0.030
             psock.tail = psock.head + palm_in * 0.08
             psock.align_roll(knuckle_axis)
             print(f"[CharBuild] RestPalm {right_palm_name} (Right): up={tuple(round(v, 3) for v in palm_in)}, roll={tuple(round(v, 3) for v in knuckle_axis)}")
@@ -2100,15 +2100,15 @@ def curl_fingers_anatomical(arm: bpy.types.Object, side: str, rest_frames: dict,
         }
         thumb_angles = (8.0, 10.0, 6.0)
     elif mode == "palm_carry":
-        # Relaxed supinated cradle (HND_CARRY_PALM_R): gentle cupped support under carried ingot/food/prop
+        # Relaxed supinated cradle (HND_CARRY_PALM_R): gentle cupped support under carried ingot/food/prop, thumb abducted outward
         finger_angles = {
-            "Index": (14.0, 18.0, 12.0),
-            "Middle": (16.0, 20.0, 14.0),
-            "Ring": (18.0, 22.0, 15.0),
-            "Little": (20.0, 24.0, 16.0),
+            "Index": (12.0, 16.0, 10.0),
+            "Middle": (14.0, 18.0, 12.0),
+            "Ring": (16.0, 20.0, 13.0),
+            "Little": (18.0, 22.0, 14.0),
         }
-        thumb_angles = (4.0, 6.0, 4.0)
-        thumb_opp_z = 16.0 if side == "Right" else -16.0
+        thumb_angles = (6.0, 8.0, 4.0)
+        thumb_opp_z = -12.0 if side == "Right" else 12.0
     elif mode == "pinch":
         finger_angles = {
             "Index": (46.0, 56.0, 30.0),
@@ -2125,15 +2125,15 @@ def curl_fingers_anatomical(arm: bpy.types.Object, side: str, rest_frames: dict,
             "Little": (76.0, 82.0, 48.0),
         }
         thumb_angles = (12.0, 16.0, 10.0)
-    else:  # "grip" (HND_GRIP_TOOL_R) — tight fist wrapping ~0.017m haft with opposing thumb locking across index/middle (zero palm poke)
+    else:  # "grip" (HND_GRIP_TOOL_R) — anatomical wrap around ~0.034m haft; runtime SurfaceAwareFingerSolver tightens/stops at 1.5mm
         finger_angles = {
-            "Index": (72.0, 82.0, 46.0),
-            "Middle": (76.0, 86.0, 50.0),
-            "Ring": (78.0, 88.0, 52.0),
-            "Little": (80.0, 88.0, 52.0),
+            "Index": (64.0, 72.0, 42.0),
+            "Middle": (68.0, 76.0, 44.0),
+            "Ring": (70.0, 78.0, 46.0),
+            "Little": (72.0, 78.0, 46.0),
         }
-        thumb_angles = (54.0, 64.0, 42.0)
-        thumb_opp_z = 20.0 if side == "Right" else -20.0
+        thumb_angles = (44.0, 52.0, 34.0)
+        thumb_opp_z = 22.0 if side == "Right" else -22.0
 
     for seg, seg_idx in (("Proximal", 0), ("Intermediate", 1), ("Distal", 2)):
         for finger in ("Index", "Middle", "Ring", "Little"):
@@ -2637,11 +2637,11 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
         pose_arms_swing(0.0, 0.0, 0.08)
 
     def pose_3p_carry(r_mode: str):
-        # Right forearm horizontal forward so held tools/axes/swords stand upright (U-Up.y > 0.88, U-Fwd.z > 0.90)
-        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.18, -0.26, -0.94)))
-        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.06, -0.92, -0.34)))
-        aim_bone_world_y(arm, "RightHand", Vector((-0.04, -0.98, -0.05)))
-        align_socket_upright(arm, "RightHand", "RightHand_GripSocket", Vector((0.0, 0.0, 1.0)))
+        # Right forearm horizontal forward, angled slightly outward (+15 deg) so axes/blades never slice across chest
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.26, -0.26, -0.92)))
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.22, -0.91, -0.32)))
+        aim_bone_world_y(arm, "RightHand", Vector((-0.18, -0.96, -0.04)))
+        align_socket_upright(arm, "RightHand", "RightHand_GripSocket", Vector((0.18, 0.0, 0.98)).normalized())
         curl_fingers_anatomical(arm, "Right", rest_frames, r_mode)
         aim_bone_world_y(arm, "LeftUpperArm", Vector((0.18, -0.05, -0.97)))
         aim_bone_world_y(arm, "LeftLowerArm", Vector((0.06, -0.22, -0.96)))
@@ -2849,22 +2849,22 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
         ),
     )
 
-    # 1: FP_Grip_Grip (HND_GRIP_TOOL_R — tight 5-finger palm wrap w/ opposing thumb locking across index/middle)
+    # 1: FP_Grip_Grip (HND_GRIP_TOOL_R — lifted slightly into view so palm & fingers wrapping haft are clearly framed)
     def build_fp_tool_grip():
         set_fp_dirs(
-            Vector((0.12, -0.68, -0.72)), Vector((-0.14, -0.88, 0.44)), Vector((-0.08, -0.86, 0.48)),
+            Vector((0.08, -0.74, -0.66)), Vector((-0.16, -0.82, 0.54)), Vector((-0.10, -0.82, 0.56)),
             Vector((-0.14, -0.45, -0.88)), Vector((0.10, -0.88, 0.22)), Vector((0.12, -0.85, 0.25)),
             "open", "open",
         )
-        align_socket_upright(arm, "RightHand", "ViewmodelHandSocket", Vector((0.24, -0.14, 0.96)).normalized())
+        align_socket_upright(arm, "RightHand", "ViewmodelHandSocket", Vector((0.20, -0.10, 0.97)).normalized())
         curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
 
     act_grip = make_fp_action("FP_Grip_Grip", build_fp_tool_grip)
 
-    # 2: FP_Grip_Pinch (HND_CARRY_PALM_R — supinated open-cupped palm carrying ingots/food/resources)
+    # 2: FP_Grip_Pinch (HND_CARRY_PALM_R — lifted supinated open-cupped palm carrying ingots/food/resources clearly)
     def build_fp_palm_carry():
         set_fp_dirs(
-            Vector((0.08, -0.70, -0.70)), Vector((-0.16, -0.88, 0.38)), Vector((-0.12, -0.92, 0.26)),
+            Vector((0.06, -0.76, -0.64)), Vector((-0.18, -0.84, 0.48)), Vector((-0.12, -0.90, 0.36)),
             Vector((-0.14, -0.45, -0.88)), Vector((0.10, -0.88, 0.22)), Vector((0.12, -0.85, 0.25)),
             "open", "open",
         )
@@ -2876,25 +2876,25 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
     # 3: FP_Grip_BowHold (Left arm +X holds Bow stave in ViewmodelLeftHandSocket; Right arm -X draws string)
     def build_fp_bowhold():
         reset_fp_base()
-        solve_two_bone_ik_arm(arm, "Left", Vector((0.16, -0.54, -0.14)), Vector((0.42, -0.26, -0.58)))
+        solve_two_bone_ik_arm(arm, "Left", Vector((0.15, -0.52, -0.09)), Vector((0.42, -0.26, -0.56)))
         aim_bone_world_y(arm, "LeftHand", Vector((-0.04, -0.94, 0.30)))
         align_socket_upright(arm, "LeftHand", "ViewmodelLeftHandSocket", Vector((-0.20, 0.0, 0.98)))
         curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
-        solve_two_bone_ik_arm(arm, "Right", Vector((-0.14, -0.32, -0.16)), Vector((-0.44, -0.24, -0.56)))
+        solve_two_bone_ik_arm(arm, "Right", Vector((-0.14, -0.34, -0.10)), Vector((-0.44, -0.24, -0.54)))
         aim_bone_world_y(arm, "RightHand", Vector((0.10, -0.90, 0.28)))
         curl_fingers_anatomical(arm, "Right", rest_frames, "bow_draw")
 
     make_fp_action("FP_Grip_BowHold", build_fp_bowhold)
 
-    # 4: FP_Grip_TwoHanded (Right grips base shaft; Left IK +X reaches +18cm up shaft and wraps cleanly)
+    # 4: FP_Grip_TwoHanded (Right grips base shaft; Left IK +X reaches +20cm up shaft and wraps cleanly)
     def build_fp_twohanded():
         set_fp_dirs(
-            Vector((0.06, -0.74, -0.66)), Vector((-0.12, -0.90, 0.40)), Vector((-0.08, -0.88, 0.46)),
+            Vector((0.04, -0.78, -0.62)), Vector((-0.14, -0.86, 0.48)), Vector((-0.08, -0.84, 0.52)),
             Vector((0.12, -0.66, -0.74)), Vector((-0.06, -0.90, 0.42)), Vector((-0.06, -0.88, 0.44)),
             "grip", "open",
         )
         rs_pb = arm.pose.bones["ViewmodelHandSocket"]
-        ls_target = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.18
+        ls_target = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.20
         solve_two_bone_ik_arm(arm, "Left", ls_target, Vector((0.38, -0.24, -0.64)))
         aim_bone_world_y(arm, "LeftHand", Vector((-0.06, -0.90, 0.34)))
         curl_fingers_anatomical(arm, "Left", rest_frames, "grip")

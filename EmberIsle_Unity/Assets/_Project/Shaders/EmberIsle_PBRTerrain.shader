@@ -214,6 +214,8 @@ Shader "EmberIsle/PBRTerrain"
                 half3 rockBlended = lerp(rockAlb, lerp(grassAlb, forestAlb, 0.5h), rockMoss);
 
                 half3 albedo = sandAlb * wSand + grassAlb * wGrass + forestAlb * wForest + rockBlended * wRock;
+                // Lift dark linear soil/forest textures into realistic outdoor reflectance (0.12-0.38)
+                albedo = pow(max(albedo, 1e-4h), 0.84h);
 
                 half macroVar = 0.90h + 0.16h * (half)(sin(input.positionWS.x * 0.09) * cos(input.positionWS.z * 0.09) * 0.5 + 0.5);
                 albedo *= macroVar;
@@ -251,7 +253,7 @@ Shader "EmberIsle/PBRTerrain"
                 half rawSmooth = saturate(sandMsk.a * wSand + grassMsk.a * wGrass + forestMsk.a * wForest + rockMsk.a * wRock);
                 half smoothness = min(rawSmooth * 0.35h, _DrySmoothnessCap);
 
-                albedo *= lerp(1.0h, 0.48h, wetness);
+                albedo *= lerp(1.0h, 0.68h, wetness);
                 smoothness = lerp(smoothness, 0.72h, wetness * 0.88h);
 
                 InputData inputData = (InputData)0;
@@ -269,7 +271,7 @@ Shader "EmberIsle/PBRTerrain"
                 surfaceData.albedo = albedo;
                 surfaceData.metallic = 0.0h;
                 surfaceData.smoothness = smoothness;
-                surfaceData.occlusion = lerp(0.36h, 1.0h, occlusion);
+                surfaceData.occlusion = lerp(0.68h, 1.0h, occlusion);
                 surfaceData.emission = half3(1.6h, 0.42h, 0.06h) * magmaCrack;
                 surfaceData.alpha = 1.0h;
 

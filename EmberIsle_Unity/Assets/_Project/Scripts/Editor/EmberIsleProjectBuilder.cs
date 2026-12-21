@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_RealWorldPbr263_v26";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_PrecisionGripKimodo_v27b";
 
         static EmberIsleProjectBuilder()
         {
@@ -457,13 +457,13 @@ namespace EmberIsle.Editor
 
             mat.SetFloat("_Tiling", 0.26f);
             mat.SetFloat("_MacroTiling", 0.065f);
-            mat.SetFloat("_NormalStrength", 1.32f);
+            mat.SetFloat("_NormalStrength", 1.18f);
             mat.SetFloat("_WetShoreHeight", 1.25f);
             mat.SetFloat("_DrySmoothnessCap", 0.16f);
-            mat.SetColor("_SandTint", new Color(0.92f, 0.90f, 0.86f, 1f));
-            mat.SetColor("_GrassTint", new Color(0.86f, 0.94f, 0.82f, 1f));
-            mat.SetColor("_ForestTint", new Color(0.90f, 0.88f, 0.84f, 1f));
-            mat.SetColor("_RockTint", new Color(0.92f, 0.94f, 0.96f, 1f));
+            mat.SetColor("_SandTint", new Color(1.06f, 1.03f, 0.96f, 1f));
+            mat.SetColor("_GrassTint", new Color(1.06f, 1.14f, 0.96f, 1f));
+            mat.SetColor("_ForestTint", new Color(1.18f, 1.12f, 1.02f, 1f));
+            mat.SetColor("_RockTint", new Color(1.08f, 1.10f, 1.12f, 1f));
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -837,8 +837,114 @@ namespace EmberIsle.Editor
             ItemCatalogBatch3Definitions.BuildBatch3Items(dict, Def);
             Debug.Log($"[EmberIsleProjectBuilder] Loaded {fbxPropCount} imported Blender FBX prop meshes.");
 
-            foreach (ItemDataSO item in dict.Values) EditorUtility.SetDirty(item);
+            foreach (ItemDataSO item in dict.Values)
+            {
+                ApplyDefaultGripCalibration(item);
+                EnsureViewmodelOffHandSocket(item);
+                EditorUtility.SetDirty(item);
+            }
             return dict;
+        }
+
+        private static void ApplyDefaultGripCalibration(ItemDataSO item)
+        {
+            if (item == null) return;
+            item.gripPositionOffset = Vector3.zero;
+            item.gripRotationOffset = Vector3.zero;
+            item.useOffHandIkTarget = false;
+            item.offHandLocalPosition = Vector3.zero;
+            item.offHandLocalRotation = Vector3.zero;
+
+            if (item.isRangedWeapon)
+            {
+                item.fingerCurlScale = 0.78f;
+                item.useOffHandIkTarget = true;
+                item.offHandLocalPosition = new Vector3(0.06f, -0.02f, -0.32f);
+                item.offHandLocalRotation = new Vector3(0f, 90f, 0f);
+                return;
+            }
+            if (item.isFishingRod ||
+                item.meshShape == ItemMeshShape.WoodSpear ||
+                item.meshShape == ItemMeshShape.IronSpear ||
+                item.meshShape == ItemMeshShape.ObsidianSpear)
+            {
+                item.fingerCurlScale = 0.80f;
+                item.useOffHandIkTarget = true;
+                item.offHandLocalPosition = new Vector3(0f, 0.14f, 0f);
+                item.offHandLocalRotation = Vector3.zero;
+                return;
+            }
+            if (item.repelsShadowStalkers)
+            {
+                item.fingerCurlScale = 0.76f;
+                item.gripPositionOffset = new Vector3(0.02f, -0.02f, 0.01f);
+                item.gripRotationOffset = new Vector3(4f, 0f, -6f);
+                return;
+            }
+            if (item.meshShape == ItemMeshShape.FlintKnife ||
+                item.meshShape == ItemMeshShape.CopperSword ||
+                item.meshShape == ItemMeshShape.IronSword ||
+                item.meshShape == ItemMeshShape.SteelMachete)
+            {
+                item.fingerCurlScale = 0.82f;
+                return;
+            }
+            if (item.category == ItemCategory.Tool || item.category == ItemCategory.Weapon)
+            {
+                item.fingerCurlScale = 0.76f;
+                return;
+            }
+
+            // PalmCarry thick/bulky objects get wider cradle curl (0.56) & slight forward-up clearance
+            string id = item.itemId ?? string.Empty;
+            bool bulky = id.EndsWith("Ingot") || id.EndsWith("Log") || id.EndsWith("Ore") ||
+                         id.EndsWith("Soup") || id.EndsWith("Stew") || id.EndsWith("Curry") ||
+                         id.EndsWith("Bisque") || id.EndsWith("Chowder") || id.EndsWith("Feast") ||
+                         id.EndsWith("Broth") || id.EndsWith("Hotpot") || id.EndsWith("Paella") ||
+                         id == "CastawayJournal" || id == "RadioBattery" || id == "Pumpkin" ||
+                         id == "Cabbage" || id == "Coconut" || id == "CampfireKit" || id == "Driftwood" ||
+                         id == "Granite" || id == "Basalt" || id == "Limestone" || id == "Cobblestone";
+            if (bulky)
+            {
+                item.fingerCurlScale = 0.56f;
+                item.gripPositionOffset = new Vector3(0f, 0.005f, 0.016f);
+                if (id.EndsWith("Ingot") || id == "CastawayJournal")
+                {
+                    item.gripRotationOffset = new Vector3(0f, 90f, 0f);
+                }
+            }
+            else
+            {
+                item.fingerCurlScale = id.Contains("Trout") || id.Contains("Perch") || id.Contains("Fish") ? 0.55f : 0.65f;
+                item.gripPositionOffset = new Vector3(0f, 0.003f, 0.010f);
+            }
+        }
+
+        private static void EnsureViewmodelOffHandSocket(ItemDataSO item)
+        {
+            if (item == null || !item.useOffHandIkTarget || item.viewmodelPrefab == null) return;
+            string prefabPath = AssetDatabase.GetAssetPath(item.viewmodelPrefab);
+            if (string.IsNullOrEmpty(prefabPath)) return;
+
+            GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (contents == null) return;
+            try
+            {
+                Transform socket = contents.transform.Find("OffHandSocket");
+                if (socket == null)
+                {
+                    var go = new GameObject("OffHandSocket");
+                    go.transform.SetParent(contents.transform, false);
+                    socket = go.transform;
+                }
+                socket.localPosition = item.offHandLocalPosition;
+                socket.localRotation = Quaternion.Euler(item.offHandLocalRotation);
+                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
         }
 
         private static CraftingRecipeSO[] BuildAll22Recipes(Dictionary<string, ItemDataSO> items)
@@ -1543,21 +1649,21 @@ namespace EmberIsle.Editor
             bloom.highQualityFiltering.Override(true);
 
             if (!profile.TryGet(out ColorAdjustments colorAdj)) colorAdj = profile.Add<ColorAdjustments>(true);
-            colorAdj.postExposure.Override(0.03f);
-            colorAdj.contrast.Override(15f);
-            colorAdj.saturation.Override(-6f);
+            colorAdj.postExposure.Override(0.18f);
+            colorAdj.contrast.Override(6f);
+            colorAdj.saturation.Override(6f);
 
             if (!profile.TryGet(out WhiteBalance wb)) wb = profile.Add<WhiteBalance>(true);
-            wb.temperature.Override(-3f);
-            wb.tint.Override(2f);
+            wb.temperature.Override(5f);
+            wb.tint.Override(0f);
 
             if (!profile.TryGet(out ShadowsMidtonesHighlights smh)) smh = profile.Add<ShadowsMidtonesHighlights>(true);
-            smh.shadows.Override(new Vector4(0.91f, 0.96f, 1.04f, -0.04f));
-            smh.midtones.Override(new Vector4(0.99f, 1.00f, 0.98f, 0f));
-            smh.highlights.Override(new Vector4(1.04f, 1.01f, 0.94f, 0.02f));
+            smh.shadows.Override(new Vector4(0.97f, 0.99f, 1.03f, 0.03f));
+            smh.midtones.Override(new Vector4(1.01f, 1.01f, 0.99f, 0.01f));
+            smh.highlights.Override(new Vector4(1.03f, 1.01f, 0.96f, 0.01f));
 
             if (!profile.TryGet(out Vignette vig)) vig = profile.Add<Vignette>(true);
-            vig.intensity.Override(0.22f);
+            vig.intensity.Override(0.14f);
             vig.smoothness.Override(0.52f);
 
             if (!profile.TryGet(out ChromaticAberration ca)) ca = profile.Add<ChromaticAberration>(true);
@@ -1755,13 +1861,13 @@ namespace EmberIsle.Editor
                 handSocket = new GameObject("ViewmodelItemAnchor");
                 handSocket.transform.SetParent(fpSocketBone != null ? fpSocketBone : armsPivot.transform, false);
                 handSocket.transform.localPosition = Vector3.zero;
-                handSocket.transform.localRotation = Quaternion.Euler(6f, -18f, 4f);
+                handSocket.transform.localRotation = Quaternion.identity;
 
                 Transform fpLeftSocketBone = EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ViewmodelLeftHandSocket");
                 leftHandSocket = new GameObject("ViewmodelLeftItemAnchor");
                 leftHandSocket.transform.SetParent(fpLeftSocketBone != null ? fpLeftSocketBone : armsPivot.transform, false);
                 leftHandSocket.transform.localPosition = Vector3.zero;
-                leftHandSocket.transform.localRotation = Quaternion.Euler(2f, 8f, 0f);
+                leftHandSocket.transform.localRotation = Quaternion.identity;
 
                 Transform fpPalmSocketBone = EmberIsleAssetImporter.FindDeepChild(armsPivot.transform, "ViewmodelPalmSocket");
                 palmSocket = new GameObject("ViewmodelPalmItemAnchor");

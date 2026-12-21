@@ -2744,5 +2744,151 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v26 Real-World PBR Art Director playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v26 Real-World PBR Art Director playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_PrecisionGrip_WallAvoidance_Lighting_AndKimodo3P()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            CampfireStation campfire = Object.FindAnyObjectByType<CampfireStation>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(mainCam);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            Vector3 origPlayerPos = player.transform.position;
+            Quaternion origPlayerRot = player.transform.rotation;
+            GameObject tempWall = null;
+
+            try
+            {
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                if (dayNight != null) dayNight.RestoreTime(1, 0.34f); // Bright sunlit morning
+                yield return null;
+                yield return null;
+
+                // 1. Daylight natural sunlight & non-black ground verification
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                CaptureCameraPng(mainCam, "v27_daylight_ground_sunlight.png");
+
+                if (dayNight != null) dayNight.RestoreTime(1, 0.48f); // Bright noon
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v27_noon_ground_sunlight.png");
+
+                // 2. First-Person precision grips (surface-aware finger stop + OffHandSocket IK)
+                string[] fpItems = { "StoneAxe", "HuntingBow", "Torch", "FishingRod", "CookedMeat", "IronOre", "CoastalTrout", "CastawayJournal" };
+                string[] fpShots = { "v27_fp_axe.png", "v27_fp_bow.png", "v27_fp_torch.png", "v27_fp_fishingrod.png", "v27_fp_cookedmeat.png", "v27_fp_ironore.png", "v27_fp_trout.png", "v27_fp_journal.png" };
+                for (int i = 0; i < fpItems.Length; i++)
+                {
+                    ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + fpItems[i]);
+                    Assert.IsNotNull(it, $"Missing Item_{fpItems[i]}");
+                    player.Inventory.SetSlotDirect(0, it, 1, it.hasDurability ? it.maxDurability : 0f);
+                    player.SelectHotbar(0);
+                    player.Inventory.NotifyChanged();
+                    yield return null;
+                    yield return null;
+                    yield return new WaitForSecondsRealtime(0.14f);
+                    if (it.useOffHandIkTarget)
+                    {
+                        Assert.IsTrue(vmRig.HasActiveOffHandTarget, $"Expected OffHandSocket IK target on '{it.itemId}'.");
+                    }
+                    CaptureCameraPng(mainCam, fpShots[i]);
+                }
+
+                // 3. Viewmodel Wall Avoidance check using a solid box 0.35m in front of camera
+                ItemDataSO axe = FindLoadedAsset<ItemDataSO>("Item_StoneAxe");
+                player.Inventory.SetSlotDirect(0, axe, 1, axe.hasDurability ? axe.maxDurability : 0f);
+                player.SelectHotbar(0);
+                player.Inventory.NotifyChanged();
+
+                tempWall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tempWall.name = "TempWallAvoidanceTest";
+                tempWall.transform.position = mainCam.transform.position + mainCam.transform.forward * 0.42f;
+                tempWall.transform.rotation = Quaternion.LookRotation(mainCam.transform.forward, Vector3.up);
+                tempWall.transform.localScale = new Vector3(2.2f, 2.2f, 0.2f);
+                Physics.SyncTransforms();
+
+                for (int f = 0; f < 16; f++)
+                {
+                    vmRig.TickVisuals(0.03f, Vector2.zero, 0f);
+                    yield return null;
+                }
+                Assert.Greater(vmRig.CurrentWallAvoidanceFactor, 0.20f,
+                    $"ViewmodelWallAvoidance should pull back near obstacle (got {vmRig.CurrentWallAvoidanceFactor:F2}).");
+                CaptureCameraPng(mainCam, "v27_fp_wall_avoidance.png");
+                Object.Destroy(tempWall);
+                tempWall = null;
+                for (int f = 0; f < 10; f++) vmRig.TickVisuals(0.05f, Vector2.zero, 0f);
+
+                // 4. Third-Person close-up grips (F5 Front)
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                yield return null;
+                string[] tpItems = { "StoneAxe", "HuntingBow", "GoldIngot", "CookedMeat" };
+                string[] tpShots = { "v27_3p_axe.png", "v27_3p_bow.png", "v27_3p_ingot.png", "v27_3p_meat.png" };
+                for (int i = 0; i < tpItems.Length; i++)
+                {
+                    ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + tpItems[i]);
+                    Assert.IsNotNull(it);
+                    player.Inventory.SetSlotDirect(0, it, 1, it.hasDurability ? it.maxDurability : 0f);
+                    player.SelectHotbar(0);
+                    player.Inventory.NotifyChanged();
+                    charSync.SetThirdPersonEquippedItem(it);
+                    yield return null;
+                    yield return new WaitForSecondsRealtime(0.16f);
+                    CaptureCameraPng(mainCam, tpShots[i]);
+                }
+
+                // 5. Third-Person locomotion / jump Animator check
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                charSync.TickThirdPersonMotion(0.03f, 1.0f, true, false, player.transform.forward * 7f, Vector3.zero, false, 4.2f, true);
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.12f);
+                CaptureCameraPng(mainCam, "v27_3p_locomotion_jump.png");
+
+                // 6. Nighttime campfire contrast check
+                if (dayNight != null) dayNight.RestoreTime(1, 0.94f);
+                if (campfire != null && axe != null)
+                {
+                    ItemDataSO meat = FindLoadedAsset<ItemDataSO>("Item_RawMeat");
+                    if (meat != null) campfire.ForcePlaceGrillItemForTest(0, meat, meat.cookSeconds * 0.45f);
+                }
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v27_night_campfire_check.png");
+            }
+            finally
+            {
+                if (tempWall != null) Object.Destroy(tempWall);
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                player.transform.position = origPlayerPos;
+                player.transform.rotation = origPlayerRot;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v27 Precision Grip & Sunlight playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v27 Precision Grip & Sunlight playtest.");
+        }
     }
 }

@@ -75,13 +75,13 @@ Material:
     m_Floats:
     - _DrySmoothnessCap: 0.16
     - _MacroTiling: 0.065
-    - _NormalStrength: 1.32
+    - _NormalStrength: 1.18
     - _Tiling: 0.26
     - _WetShoreHeight: 1.25
     m_Colors:
-    - _ForestTint: {r: 0.9, g: 0.88, b: 0.84, a: 1}
-    - _GrassTint: {r: 0.86, g: 0.94, b: 0.82, a: 1}
-    - _RockTint: {r: 0.92, g: 0.94, b: 0.96, a: 1}
-    - _SandTint: {r: 0.92, g: 0.9, b: 0.86, a: 1}
+    - _ForestTint: {r: 1.18, g: 1.12, b: 1.02, a: 1}
+    - _GrassTint: {r: 1.06, g: 1.14, b: 0.96, a: 1}
+    - _RockTint: {r: 1.08, g: 1.1, b: 1.12, a: 1}
+    - _SandTint: {r: 1.06, g: 1.03, b: 0.96, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

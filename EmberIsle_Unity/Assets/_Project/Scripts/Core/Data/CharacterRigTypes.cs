@@ -62,6 +62,7 @@ namespace EmberIsle.Core
             }
             if (item.isFood ||
                 item.isCropSeed ||
+                item.category == ItemCategory.Farming ||
                 item.category == ItemCategory.Consumable ||
                 item.category == ItemCategory.Relic ||
                 item.category == ItemCategory.Resource ||
@@ -76,7 +77,7 @@ namespace EmberIsle.Core
             {
                 return ItemGripPose.Grip;
             }
-            return ItemGripPose.Open;
+            return ItemGripPose.Pinch;
         }
 
         public static bool UsesLeftHandSocket(ItemGripPose pose)
@@ -90,69 +91,100 @@ namespace EmberIsle.Core
         }
 
         /// <summary>
-        /// Aligns carried visuals flush onto the supinated palm socket (PalmCarry) or refines 1P Torch framing (ToolGrip).
+        /// Computes combined local-space MeshFilter bounds relative to visualRoot (call on equip only, 0 B/frame in LateUpdate).
+        /// </summary>
+        public static bool ComputeLocalBounds(GameObject root, out Bounds localBounds)
+        {
+            localBounds = default;
+            if (root == null) return false;
+
+            Transform rootTf = root.transform;
+            Matrix4x4 worldToRoot = rootTf.worldToLocalMatrix;
+            bool hasBounds = false;
+            MeshFilter[] mfs = root.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < mfs.Length; i++)
+            {
+                MeshFilter mf = mfs[i];
+                Mesh m = mf != null ? mf.sharedMesh : null;
+                if (m == null) continue;
+                Bounds b = m.bounds;
+                Matrix4x4 mat = worldToRoot * mf.transform.localToWorldMatrix;
+                Vector3 c = b.center;
+                Vector3 e = b.extents;
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    for (int sy = -1; sy <= 1; sy += 2)
+                    {
+                        for (int sz = -1; sz <= 1; sz += 2)
+                        {
+                            Vector3 corner = mat.MultiplyPoint3x4(new Vector3(c.x + e.x * sx, c.y + e.y * sy, c.z + e.z * sz));
+                            if (!hasBounds)
+                            {
+                                localBounds = new Bounds(corner, Vector3.zero);
+                                hasBounds = true;
+                            }
+                            else
+                            {
+                                localBounds.Encapsulate(corner);
+                            }
+                        }
+                    }
+                }
+            }
+            return hasBounds;
+        }
+
+        /// <summary>
+        /// Aligns carried visuals flush onto the supinated palm socket (PalmCarry) or applies per-item calibrated grip offsets.
         /// Called only on equip changes (0 B/frame in Update/LateUpdate).
         /// </summary>
         public static void ApplyHeldVisualPose(Transform visualRoot, ItemDataSO item, ItemGripPose grip, bool isFirstPerson)
         {
             if (visualRoot == null) return;
 
+            Vector3 posOffset = item != null ? item.gripPositionOffset : Vector3.zero;
+            Vector3 rotOffset = item != null ? item.gripRotationOffset : Vector3.zero;
+
             if (grip == ItemGripPose.Pinch)
             {
                 float scale = 1f;
-                Bounds combined = default;
-                bool hasBounds = false;
-                MeshFilter[] mfs = visualRoot.GetComponentsInChildren<MeshFilter>(true);
-                for (int i = 0; i < mfs.Length; i++)
-                {
-                    Mesh m = mfs[i] != null ? mfs[i].sharedMesh : null;
-                    if (m == null) continue;
-                    Bounds b = m.bounds;
-                    if (!hasBounds)
-                    {
-                        combined = b;
-                        hasBounds = true;
-                    }
-                    else
-                    {
-                        combined.Encapsulate(b);
-                    }
-                }
+                bool hasBounds = ComputeLocalBounds(visualRoot.gameObject, out Bounds combined);
 
                 if (hasBounds)
                 {
                     float maxHoriz = Mathf.Max(combined.size.x, combined.size.z);
-                    if (maxHoriz > 0.30f)
+                    float maxHorizAllowed = isFirstPerson ? 0.185f : 0.235f;
+                    float maxVertAllowed = isFirstPerson ? 0.17f : 0.22f;
+                    if (maxHoriz > maxHorizAllowed && maxHoriz > 1e-4f)
                     {
-                        scale = Mathf.Clamp(0.24f / maxHoriz, 0.50f, 1.0f);
+                        scale = Mathf.Min(scale, maxHorizAllowed / maxHoriz);
                     }
+                    if (combined.size.y > maxVertAllowed && combined.size.y > 1e-4f)
+                    {
+                        scale = Mathf.Min(scale, maxVertAllowed / combined.size.y);
+                    }
+                    scale = Mathf.Clamp(scale, 0.42f, 1.0f);
+
+                    float palmClearance = isFirstPerson ? 0.011f : 0.012f;
                     visualRoot.localScale = Vector3.one * scale;
-                    visualRoot.localRotation = Quaternion.identity;
+                    visualRoot.localRotation = Quaternion.Euler(rotOffset);
                     visualRoot.localPosition = new Vector3(
                         -combined.center.x * scale,
-                        -combined.min.y * scale + 0.004f,
-                        -combined.center.z * scale);
+                        -combined.min.y * scale + palmClearance,
+                        -combined.center.z * scale + (isFirstPerson ? 0.010f : 0.008f)) + posOffset;
                 }
                 else
                 {
                     visualRoot.localScale = Vector3.one;
-                    visualRoot.localRotation = Quaternion.identity;
-                    visualRoot.localPosition = Vector3.zero;
+                    visualRoot.localRotation = Quaternion.Euler(rotOffset);
+                    visualRoot.localPosition = posOffset;
                 }
                 return;
             }
 
             visualRoot.localScale = Vector3.one;
-            if (isFirstPerson && item != null && item.repelsShadowStalkers)
-            {
-                visualRoot.localPosition = new Vector3(0.03f, -0.04f, 0.02f);
-                visualRoot.localRotation = Quaternion.Euler(4f, 0f, -6f);
-            }
-            else
-            {
-                visualRoot.localPosition = Vector3.zero;
-                visualRoot.localRotation = Quaternion.identity;
-            }
+            visualRoot.localPosition = posOffset;
+            visualRoot.localRotation = Quaternion.Euler(rotOffset);
         }
     }
 }

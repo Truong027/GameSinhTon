@@ -271,6 +271,11 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+  fingerSurfaceClearance: 0.0015
+  wallAvoidanceDistance: 0.6
+  wallAvoidanceRadius: 0.14
+  wallAvoidanceMaxPullback: 0.22
+  wallAvoidanceSmoothTime: 0.08
   torchLightIntensityMin: 10.6
   torchLightIntensityMax: 13.6
   torchLightRange: 22

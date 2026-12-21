@@ -26,8 +26,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _AtmosphereThickness: 1.37
-    - _Exposure: 0.68
+    - _AtmosphereThickness: 1.262
+    - _Exposure: 0.7
     - _SunDisk: 2
     - _SunSize: 0.032
     - _SunSizeConvergence: 7.5

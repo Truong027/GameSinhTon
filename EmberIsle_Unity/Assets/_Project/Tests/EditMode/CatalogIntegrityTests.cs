@@ -493,5 +493,49 @@ namespace EmberIsle.Tests.EditMode
                     $"Matte dielectric '{mat.name}' smoothness ({sm:F3}) exceeds real-world 0.34 cap.");
             }
         }
+
+        [Test]
+        public void All263Items_HaveValidGripCalibration_NoOpenPoseFallback_AndOffHandSocketsOnTwoHanded()
+        {
+            string[] itemGuids = AssetDatabase.FindAssets("t:ItemDataSO", new[] { ItemsFolder });
+            Assert.GreaterOrEqual(itemGuids.Length, 263, "Expected >= 263 ItemDataSO assets.");
+
+            int offHandCount = 0;
+            for (int i = 0; i < itemGuids.Length; i++)
+            {
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(AssetDatabase.GUIDToAssetPath(itemGuids[i]));
+                Assert.IsNotNull(item);
+                Assert.GreaterOrEqual(item.fingerCurlScale, 0.45f, $"Item '{item.itemId}' fingerCurlScale below 0.45.");
+                Assert.LessOrEqual(item.fingerCurlScale, 1.0f, $"Item '{item.itemId}' fingerCurlScale above 1.0.");
+
+                ItemGripPose grip = ItemGripResolver.Resolve(item);
+                Assert.AreNotEqual(ItemGripPose.Open, grip, $"Item '{item.itemId}' fell through to ItemGripPose.Open.");
+
+                if (grip == ItemGripPose.BowHold || grip == ItemGripPose.TwoHanded)
+                {
+                    Assert.IsTrue(item.useOffHandIkTarget, $"Two-handed/bow item '{item.itemId}' must enable useOffHandIkTarget.");
+                    Assert.IsNotNull(item.viewmodelPrefab, $"Missing viewmodelPrefab on '{item.itemId}'.");
+                    Transform sock = item.viewmodelPrefab.transform.Find("OffHandSocket");
+                    Assert.IsNotNull(sock, $"Missing OffHandSocket child on viewmodelPrefab for '{item.itemId}'.");
+                    offHandCount++;
+                }
+            }
+            Assert.GreaterOrEqual(offHandCount, 6, "Expected >= 6 BowHold/TwoHanded items with OffHandSocket.");
+        }
+
+        [Test]
+        public void Survivor3PAnimator_Preserves4Layers_IkPass_AndKimodoOverrideFolder()
+        {
+            var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(
+                "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller");
+            Assert.IsNotNull(ctrl, "Missing EmberIsle_Survivor3P.controller.");
+            Assert.AreEqual(4, ctrl.layers.Length, "Expected 4 layers on EmberIsle_Survivor3P.controller.");
+            Assert.IsTrue(ctrl.layers[0].iKPass, "Base locomotion layer must keep iKPass = true for HumanoidFootIkDriver.");
+            Assert.AreEqual("RightHandGrip", ctrl.layers[1].name);
+            Assert.AreEqual("LeftHandGrip", ctrl.layers[2].name);
+            Assert.AreEqual("UpperBodyAttack", ctrl.layers[3].name);
+            Assert.IsTrue(AssetDatabase.IsValidFolder("Assets/_Project/Art/Animations/Kimodo"),
+                "Missing isolated Kimodo animation import folder.");
+        }
     }
 }
