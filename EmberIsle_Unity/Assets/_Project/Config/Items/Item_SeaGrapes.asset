@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_SeaGrapes
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: SeaGrapes
+  displayName: Coastal Sea Grapes
+  description: Popping green sea pearls bursting with ocean hydration.
+  category: 4
+  meshShape: 176
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.42, g: 0.8, b: 0.28, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: e31cc7bd583b6a64d933130dbbe6a836, type: 3}
+  maxStack: 15
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 8
+  nutritionBonusStamina: 16
+  nutritionDurationSeconds: 110
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 14
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 1
+  cookSeconds: 7
+  cookedOutput: {fileID: 11400000, guid: 588fc499e3047504b805f3d41bf28bf5, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 453351645678525721, guid: c68a4e03e1520554298947448d9fe9b7, type: 3}
+  worldPrefab: {fileID: 329948893786928581, guid: 4607028f446aeff45ba62f4cb1b682c0, type: 3}
+  viewmodelPrefab: {fileID: 3299571473256521535, guid: c806e661a7670f944abf68ce9d4798ac, type: 3}

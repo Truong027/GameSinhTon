@@ -563,6 +563,9 @@ namespace EmberIsle.UI
             if (string.IsNullOrEmpty(_searchQuery)) return true;
             if (r.outputItem != null && r.outputItem.displayName.IndexOf(_searchQuery, System.StringComparison.OrdinalIgnoreCase) >= 0)
                 return true;
+            if (r.outputItem != null && !string.IsNullOrEmpty(r.outputItem.foodBuffSummary) &&
+                r.outputItem.foodBuffSummary.IndexOf(_searchQuery, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
             if (r.ingredients != null)
             {
                 for (int i = 0; i < r.ingredients.Length; i++)
@@ -800,7 +803,7 @@ namespace EmberIsle.UI
                 case RecipeFilterTab.Tools:
                     return cat == ItemCategory.Tool || cat == ItemCategory.Weapon || cat == ItemCategory.Ammo;
                 case RecipeFilterTab.Food:
-                    return cat == ItemCategory.Food || cat == ItemCategory.Consumable || cat == ItemCategory.Farming;
+                    return cat == ItemCategory.Food || cat == ItemCategory.Consumable || cat == ItemCategory.Farming || r.outputItem.isCookingSpice;
                 case RecipeFilterTab.BuildRelics:
                     return cat == ItemCategory.Resource || cat == ItemCategory.Deployable || cat == ItemCategory.Relic;
                 default:

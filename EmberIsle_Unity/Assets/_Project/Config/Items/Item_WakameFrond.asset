@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_WakameFrond
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: WakameFrond
+  displayName: Wakame Frond
+  description: Silky jade seaweed for salads and oyster stir-fries.
+  category: 4
+  meshShape: 177
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.42, g: 0.74, b: 0.54, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: fe27141964351d74ca4fc4129b2c9656, type: 3}
+  maxStack: 15
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 8
+  nutritionBonusStamina: 14
+  nutritionDurationSeconds: 110
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 10
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 1
+  cookSeconds: 8
+  cookedOutput: {fileID: 11400000, guid: 588fc499e3047504b805f3d41bf28bf5, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: -4406967810796626931, guid: 83e0f37b07de4f24da6a20ce4bf679f1, type: 3}
+  worldPrefab: {fileID: 2262743877452094531, guid: 8bd977037631bd94fab3d587a9c4f047, type: 3}
+  viewmodelPrefab: {fileID: 6519522155975700074, guid: b1f4a62968aaaca4cb4ecef352ad7321, type: 3}

@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_RockOyster
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: RockOyster
+  displayName: Rock Oyster
+  description: Briny intertidal oyster pressed into glaze or Rockefeller.
+  category: 4
+  meshShape: 166
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.62, g: 0.64, b: 0.66, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 7c211dd55d733cb4f8e337f55f4a63bc, type: 3}
+  maxStack: 15
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 1
+  cookSeconds: 8
+  cookedOutput: {fileID: 11400000, guid: f02631450fa688945a81ef03f6d720f0, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: -3862402567884523578, guid: abbbdf57d48dac649a87ed69d11851b7, type: 3}
+  worldPrefab: {fileID: 262839511677306674, guid: 1318a7e21d084224cba3235584818860, type: 3}
+  viewmodelPrefab: {fileID: 8875100772900775769, guid: d27fa068dd7b4364b8789a4162bd69a1, type: 3}

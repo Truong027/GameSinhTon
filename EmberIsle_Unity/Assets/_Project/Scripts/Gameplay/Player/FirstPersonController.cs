@@ -66,6 +66,7 @@ namespace EmberIsle.Gameplay
         private bool _synJumpPending;
 
         public bool ControlsLocked { get; set; }
+        public float ExternalSpeedMultiplier { get; set; } = 1f;
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
         public bool IsInWater { get; private set; }
@@ -328,6 +329,7 @@ namespace EmberIsle.Gameplay
             float targetSpeed = IsSprinting
                 ? (_feelConfig != null ? _feelConfig.sprintSpeed : 9.0f)
                 : (_feelConfig != null ? _feelConfig.walkSpeed : 5.6f);
+            targetSpeed *= Mathf.Clamp(ExternalSpeedMultiplier, 0.5f, 1.45f);
             if (IsCrouching) targetSpeed *= (_feelConfig != null ? _feelConfig.crouchSpeedMultiplier : 0.55f);
             if (IsSwimming) targetSpeed *= 0.68f;
             else if (IsInWater) targetSpeed *= 0.85f;

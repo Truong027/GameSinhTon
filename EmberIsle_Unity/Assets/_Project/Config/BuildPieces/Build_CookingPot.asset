@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83ed01aa5a3987942b85303a03769bdc, type: 3}
+  m_Name: Build_CookingPot
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.BuildPieceDataSO
+  pieceId: CookingPot
+  displayName: Cooking Pot
+  pieceType: 13
+  snapToGrid: 0
+  gridSize: {x: 3, y: 2.5, z: 3}
+  placementYOffset: 0
+  providesShelter: 0
+  maxHealth: 120
+  cost:
+  - item: {fileID: 11400000, guid: ff5515f0868095341bbce607f343f04c, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: facfafacc979c7443bd5dcb732a37164, type: 2}
+    count: 4
+  - item: {fileID: 11400000, guid: 5cb2222807505784a9baa0feb8567c9a, type: 2}
+    count: 3
+  placedPrefab: {fileID: 6409379354944803997, guid: ab5127521f288f140bf364802de9392b, type: 3}
+  previewMesh: {fileID: 6935050751806568111, guid: e66f4b8c06dbc7c48aef3f3072c55637, type: 3}

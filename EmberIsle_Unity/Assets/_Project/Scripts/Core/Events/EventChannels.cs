@@ -27,6 +27,7 @@ namespace EmberIsle.Core
         public FoodSlotSnapshot slot0;
         public FoodSlotSnapshot slot1;
         public FoodSlotSnapshot slot2;
+        public string activeBuffsSummary;
     }
 
     [Serializable]

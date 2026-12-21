@@ -426,13 +426,13 @@ namespace EmberIsle.Editor
             AnimatorStateTransition jumpToLand = jumpState.AddTransition(landState);
             jumpToLand.hasExitTime = false;
             jumpToLand.duration = 0.10f;
-            jumpToLand.interruptionSource = TransitionInterruptionSource.Destination;
+            jumpToLand.interruptionSource = TransitionInterruptionSource.None;
             jumpToLand.AddCondition(AnimatorConditionMode.If, 0, "IsGrounded");
 
             AnimatorStateTransition fallToLand = fallState.AddTransition(landState);
             fallToLand.hasExitTime = false;
             fallToLand.duration = 0.10f;
-            fallToLand.interruptionSource = TransitionInterruptionSource.Destination;
+            fallToLand.interruptionSource = TransitionInterruptionSource.None;
             fallToLand.AddCondition(AnimatorConditionMode.If, 0, "IsGrounded");
 
             AnimatorStateTransition landToLoco = landState.AddTransition(locoState);
@@ -443,7 +443,7 @@ namespace EmberIsle.Editor
             AnimatorStateTransition landToMoveFast = landState.AddTransition(locoState);
             landToMoveFast.hasExitTime = false;
             landToMoveFast.duration = 0.12f;
-            landToMoveFast.interruptionSource = TransitionInterruptionSource.Source;
+            landToMoveFast.interruptionSource = TransitionInterruptionSource.None;
             landToMoveFast.AddCondition(AnimatorConditionMode.Greater, 0.15f, "MoveSpeed");
 
             AnimatorStateTransition landToCrouch = landState.AddTransition(crouchState);

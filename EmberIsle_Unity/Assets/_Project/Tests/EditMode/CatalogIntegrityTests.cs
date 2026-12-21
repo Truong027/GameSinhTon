@@ -348,5 +348,72 @@ namespace EmberIsle.Tests.EditMode
                 }
             }
         }
+
+        [Test]
+        public void CatalogBatch3_HasAtLeast263Items_188Recipes_14BuildPieces_And130NewBlenderFbxs()
+        {
+            string[] itemGuids = AssetDatabase.FindAssets("t:ItemDataSO", new[] { ItemsFolder });
+            Assert.GreaterOrEqual(itemGuids.Length, 263, "Expected >= 263 ItemDataSO assets after Batch 3.");
+
+            string[] recipeGuids = AssetDatabase.FindAssets("t:CraftingRecipeSO", new[] { RecipesFolder });
+            Assert.GreaterOrEqual(recipeGuids.Length, 188, "Expected >= 188 CraftingRecipeSO assets after Batch 3.");
+
+            string[] bpGuids = AssetDatabase.FindAssets("t:BuildPieceDataSO", new[] { "Assets/_Project/Config/BuildPieces" });
+            Assert.GreaterOrEqual(bpGuids.Length, 14, "Expected >= 14 BuildPieceDataSO assets including CookingPot.");
+
+            BuildPieceDataSO potBp = AssetDatabase.LoadAssetAtPath<BuildPieceDataSO>("Assets/_Project/Config/BuildPieces/Build_CookingPot.asset");
+            Assert.IsNotNull(potBp, "Missing Build_CookingPot.asset");
+            Assert.AreEqual(BuildPieceType.CookingPot, potBp.pieceType);
+            Assert.IsNotNull(potBp.placedPrefab, "CookingPot placedPrefab missing.");
+            Assert.AreEqual("Assets/_Project/Art/Meshes/Items/PROP_Station_CookingPot.fbx", AssetDatabase.GetAssetPath(potBp.previewMesh),
+                "CookingPot previewMesh must use PROP_Station_CookingPot.fbx");
+
+            bool hasPotComp = false;
+            MonoBehaviour[] potComps = potBp.placedPrefab.GetComponents<MonoBehaviour>();
+            for (int i = 0; i < potComps.Length; i++)
+            {
+                if (potComps[i] != null && potComps[i].GetType().Name == "CookingPotStation") { hasPotComp = true; break; }
+            }
+            Assert.IsTrue(hasPotComp, "CookingPot prefab must carry CookingPotStation.");
+
+            var seenIds = new HashSet<string>();
+            var seenShapes = new HashSet<ItemMeshShape>();
+            int batch3FbxCount = 0;
+            int buffedDishCount = 0;
+            for (int i = 0; i < itemGuids.Length; i++)
+            {
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>(AssetDatabase.GUIDToAssetPath(itemGuids[i]));
+                Assert.IsNotNull(item);
+                Assert.IsTrue(seenIds.Add(item.itemId), $"Duplicate itemId '{item.itemId}'");
+                Assert.IsTrue(seenShapes.Add(item.meshShape), $"Duplicate meshShape '{item.meshShape}' on '{item.itemId}'");
+                Assert.IsNotNull(item.icon, $"Missing icon sprite on '{item.itemId}'");
+
+                if ((int)item.meshShape >= 133 && (int)item.meshShape <= 262)
+                {
+                    string expectedFbx = $"Assets/_Project/Art/Meshes/Items/PROP_{item.itemId}.fbx";
+                    Assert.AreEqual(expectedFbx, AssetDatabase.GetAssetPath(item.itemMesh),
+                        $"Batch 3 item '{item.itemId}' must use imported Blender FBX at {expectedFbx}");
+                    int tris = item.itemMesh.triangles.Length / 3;
+                    Assert.GreaterOrEqual(tris, 120, $"Batch 3 FBX '{item.itemId}' triCount too low ({tris}).");
+                    Assert.LessOrEqual(tris, 1400, $"Batch 3 FBX '{item.itemId}' triCount exceeds mid-poly budget ({tris}).");
+                    Assert.IsFalse(System.IO.File.Exists(System.IO.Path.GetFullPath($"Assets/_Project/Art/Meshes/Mesh_Item_{item.itemId}.asset")),
+                        $"Legacy procedural mesh should not exist for Batch 3 item '{item.itemId}'.");
+                    batch3FbxCount++;
+
+                    if ((int)item.meshShape >= 213 && (int)item.meshShape <= 262)
+                    {
+                        Assert.IsTrue(item.isFood, $"Dish '{item.itemId}' must be edible food.");
+                        Assert.AreNotEqual(FoodBuffType.None, item.foodBuffType, $"Dish '{item.itemId}' must grant a FoodBuffType.");
+                        Assert.Greater(item.foodBuffMagnitude, 0f, $"Dish '{item.itemId}' must have positive foodBuffMagnitude.");
+                        Assert.LessOrEqual(item.nutritionBonusHp, 75f, $"Dish '{item.itemId}' HP bonus breaks balance cap.");
+                        Assert.LessOrEqual(item.nutritionBonusStamina, 65f, $"Dish '{item.itemId}' Stamina bonus breaks balance cap.");
+                        buffedDishCount++;
+                    }
+                }
+            }
+
+            Assert.AreEqual(130, batch3FbxCount, "Expected exactly 130 Batch 3 Blender FBX items.");
+            Assert.AreEqual(50, buffedDishCount, "Expected exactly 50 buffed Batch 3 culinary dishes.");
+        }
     }
 }

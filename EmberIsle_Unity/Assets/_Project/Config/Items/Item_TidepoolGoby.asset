@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_TidepoolGoby
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: TidepoolGoby
+  displayName: Tidepool Goby
+  description: Tiny nimble tidepool fish making sweet miso dashi.
+  category: 4
+  meshShape: 142
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.74, g: 0.48, b: 0.28, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 71b2f8b277b84df41b3d57c084fbba51, type: 3}
+  maxStack: 15
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 1
+  cookSeconds: 8
+  cookedOutput: {fileID: 11400000, guid: 588fc499e3047504b805f3d41bf28bf5, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 3864426461355804743, guid: 6fcdacb855b80e94bba0d1ad74619165, type: 3}
+  worldPrefab: {fileID: 7543317240080701654, guid: c11921baf863dc143a40219d2b2cfbd2, type: 3}
+  viewmodelPrefab: {fileID: 6796647032411924060, guid: 420add4e8d904e944bf5b1accf068eda, type: 3}

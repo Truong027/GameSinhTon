@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_176_HoneyEelPot
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 176_HoneyEelPot
+  outputItem: {fileID: 11400000, guid: d002e97199773834ab0d3d6cf7b3db86, type: 2}
+  outputCount: 2
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: d3b6d807368d0004c8681944920bac88, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 9b3dd0710aaabc94f80186aa1984fb45, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: c7be6f215cd75574b9de4a82707aaae3, type: 2}
+    count: 1

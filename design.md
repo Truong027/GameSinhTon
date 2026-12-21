@@ -14,7 +14,7 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 133 Active Assets)
+## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 263 Active Assets)
 ### A. Core & Stage 3 Set (`#1–#33`)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|
@@ -64,12 +64,19 @@
 - **Flowers (`#116–#121`):** `Sunflower`, `WildLavender`, `CrimsonRose`, `CoastalDaisy`, `GoldenMarigold`, `NightLotus` (`WildFlowerPatch` nodes).
 - **Herbs & Honeycomb (`#122–#127`):** `WildMint`, `Chamomile`, `AloeVera`, `SilverSage`, `GingerRoot`, `WildHoneycomb` (`WildHerbPatch` & `AloeCluster` nodes).
 - **Processed Produce, Tea & Salve (`#128–#133`):** `WheatFlour`, `BakedPotato`, `RoastedCorn`, `PumpkinSoup`, `ChamomileTea`, `AloeSalve`.
-- **Roadmap Follow-up (Not Yet Generated):** Đợt 3–6 (marine seafood & cooking, tiered build pieces, heavy craft stations & furniture, armor & charms).
 
-## 4. Stage 3 & Polish Systems (`Gói 1` + `Gói 2 Đợt 1–2`)
-- **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports **15 crop species** (`BerrySeed`, `EmberHerbSeed`, `SunRootSeed`, plus 12 Batch 2 seeds), swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` enables shoreline casting with `FishingRod`.
-- **Perimeter Defense & Incremental Building (The Forest Branch):** `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (defensive wall + `IWarmthSource`), and `BlueprintSiteInteractable` incremental material delivery (`CozySandbox` `0.5x` or free toggle).
-- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` + 29 supersampled UI frames/icons + `Radial360` food rings, 3-column `CraftingInventoryPanel` (`88` recipes w/ live `SearchInput` filter, 4 tabs, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar, plus Minecraft-style inventory drag-drop/split/merge), `BuildModeHud` (`13` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
+### D. Gói 2 — Đợt 3 Expansion (`#134–#263`, `+130` Items, `+100` Recipes & `CookingPot`)
+- **Seafood & Marine Life (`#134–#183`, +50):** Coastal, reef, deep-ocean, and abyssal fish, crustaceans, mollusks, squid/octopus, and seaweeds (`SilverSardine` .. `CrimsonOarfish`, `TigerPrawn`, `SpinyLobster`, `KingCrab`, `ReefOctopus`, `AbyssalAngler`, `MantisShrimp`, etc.), integrated into the **52-species weighted fishing table** (`FishingRegionResolver.ResolveWeightedCatchId`: Region × Depth × Day/Night × `AnglerLuck`).
+- **Spices, Broths & Culinary Bases (`#184–#213`, +30, `isCookingSpice = true`):** Refined sea salt, island pepper, smoked paprika, chili/turmeric/garlic powders, herb butter, coconut cream, honey glaze, tamarind paste, kelp dashi, rich fish stock, bisque base, bone broth, miso, seasoned batter, flatbread dough, ember spice rub, golden caviar, etc.
+- **Buffed Culinary Dishes (`#214–#263`, +50):** Soups, stews, curries, skewers, roasts, stir-fries, sushi/nigiri, salads, pies, and feasts covering all **12 `FoodBuffType`** effects (`SwiftStride`, `IronLungs`, `VitalityRegen`, `EmberWarmth`, `OceanHydration`, `LumberjackMight`, `MinerFocus`, `HunterStrike`, `AnglerLuck`, `ShadowWard`, `BloodMoonFury`, `SovereignFeast`) inside the 3-slot `NutritionModel` with an active buffs readout on `SurvivalHudController`.
+- **Interactive `CookingPot` Station (`BuildPieceType.CookingPot = 13`):** Fuel + 3 main ingredients + 2 spices/broths + dish output, pre-placed beside the Castaway Cove starter campfire (`(1.4, y, -89.8)`), driven by `CookingPotModel`, `CookingPotStation`, and pure Event-Channel `CookingPotPanel` (recipe list strictly filtered to `CookingPot` dishes and edible/spice `Campfire` items).
+- **Blender 5.3 PBR Assets:** **131** new sculpted mid-poly Y-up `.fbx` props (`build_batch3a_seafood.py`, `build_batch3b_spices.py`, `build_batch3c_culinary.py`) raising FBX coverage to **`192/263` item FBXs + `PROP_Station_CookingPot.fbx` (`193` `PROP_*.fbx` total)**, with **`263/263`** transparent 256×256 3D PBR icons re-baked top-down (`-X` pitch).
+- **Roadmap Follow-up (Not Yet Generated):** Đợt 4–6 (tiered build pieces, heavy craft stations & furniture, armor & charms).
+
+## 4. Stage 3 & Polish Systems (`Gói 1` + `Gói 2 Đợt 1–3`)
+- **Farming & Fishing (Stardew Branch):** Multi-crop `CropPlotStation` supports **15 crop species** (`BerrySeed`, `EmberHerbSeed`, `SunRootSeed`, plus 12 Batch 2 seeds), swaps to `Soil_Wet` and doubles growth speed (`2x`) when watered with `WaterFlask` or rain. `CoastalFishingController` runs the **52-species weighted fishing table** (Region × Depth × Day/Night × `AnglerLuck`) with `FishingRod`.
+- **Perimeter Defense & Incremental Building (The Forest Branch):** `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (defensive wall + `IWarmthSource`), `CookingPotStation` (fuel + 3 ingredients + 2 spices), and `BlueprintSiteInteractable` incremental material delivery (`CozySandbox` `0.5x` or free toggle).
+- **Obsidian Slate & Warm Ember UI (`EmberIsle.UI`):** Unclipped bottom-left `SurvivalHudController` (with active `FoodBuffType` summary line below 3 `Radial360` food rings) + 29 supersampled UI frames/icons, 3-column `CraftingInventoryPanel` (`188` recipes w/ live `SearchInput` filter incl. `foodBuffSummary`, 4 tabs incl. `isCookingSpice` under Food, 3D turntable preview, green/red `[Have/Need]` breakdown, `0.35s` craft bar, plus drag-drop/split/merge), pure Event-Channel `CookingPotPanel`, `BuildModeHud` (`14` pieces w/ `[Have/Need]` or `FREE`), `ContextualHudController`, spinning 3D `ItemToast3DPanel`, `BloodMoonAlertBanner`, and `DiegeticWorldBadgeController`.
 - **3D PBR Character Creation & `F5` Camera (`CharacterCreationPanel`):** Once-per-run studio with `4` body presets, `8` hair styles, `8` hair colors, `8` skin tones, `5` eye colors, `4` facial hair styles, `4` accessories, `6` matte outfits, `Randomize` button, survivor naming, 360° turntable, synced FP/3P limbs (`CharacterAppearanceSync`), `AnimationCurve` weapon/hand motion + 6-surface footsteps, `EmberIsleSaveData` persistence, and `F5` First-Person / Third-Person Back / Third-Person Front cycling.
 
 ## 5. Game Modes (`SurvivalModeConfigSO`)

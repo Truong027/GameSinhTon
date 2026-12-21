@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_Batch2PropsFbx_v21";
+        private const string CurrentBuildVersion = "EmberIsle_Stage3_CulinarySeafoodPot_v22";
 
         static EmberIsleProjectBuilder()
         {
@@ -97,6 +97,8 @@ namespace EmberIsle.Editor
             var charProfileEv = CreateOrLoadAsset<CharacterProfileEventChannelSO>(Root + "/Config/Events/Ev_CharacterProfile.asset");
             var confirmCharEv = CreateOrLoadAsset<CharacterProfileEventChannelSO>(Root + "/Config/Events/Ev_ConfirmCharacter.asset");
             var creatorStateEv = CreateOrLoadAsset<CharacterCreatorStateEventChannelSO>(Root + "/Config/Events/Ev_CharacterCreatorState.asset");
+            var cookingPotSnapEv = CreateOrLoadAsset<CookingPotSnapshotEventChannelSO>(Root + "/Config/Events/Ev_CookingPotSnapshot.asset");
+            var cookingPotActEv = CreateOrLoadAsset<CookingPotActionEventChannelSO>(Root + "/Config/Events/Ev_CookingPotAction.asset");
             var charProfile = BuildCharacterProfileAsset();
             var feelConfig = BuildGameFeelConfigAsset();
 
@@ -112,8 +114,8 @@ namespace EmberIsle.Editor
             // 4. All 22 Crafting Recipes
             CraftingRecipeSO[] recipes = BuildAll22Recipes(items);
 
-            // 5. All 13 Build Pieces + Multi-Material Prefabs
-            BuildPieceDataSO[] buildPieces = BuildAll13BuildPieces(items, pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat, itemToastEv);
+            // 5. All 14 Build Pieces + Multi-Material Prefabs (incl. interactive CookingPot)
+            BuildPieceDataSO[] buildPieces = BuildAll13BuildPieces(items, recipes, pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat, itemToastEv, cookingPotSnapEv, cookingPotActEv);
 
             // 6. Resource Nodes, Articulated Creatures, Arrow Projectile, Death Pouch, First-Person Arms
             GameObject[] nodePrefabs = BuildResourceNodePrefabs(items, pbrMats);
@@ -163,7 +165,8 @@ namespace EmberIsle.Editor
                 fpArmsMesh, fpArmMats,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
                 volumeProfile, previewRt, toastPreviewRt, charPreviewRt, uiSprites,
-                masterCharFbx, fpArmsFbx, survivor3PCtrl, fpArmsCtrl, studioCubemap);
+                masterCharFbx, fpArmsFbx, survivor3PCtrl, fpArmsCtrl, studioCubemap,
+                cookingPotSnapEv, cookingPotActEv);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -837,6 +840,7 @@ namespace EmberIsle.Editor
 
             ItemCatalogBatch1Definitions.BuildBatch1Items(dict, Def);
             ItemCatalogBatch2Definitions.BuildBatch2Items(dict, Def);
+            ItemCatalogBatch3Definitions.BuildBatch3Items(dict, Def);
             Debug.Log($"[EmberIsleProjectBuilder] Loaded {fbxPropCount} imported Blender FBX prop meshes.");
 
             foreach (ItemDataSO item in dict.Values) EditorUtility.SetDirty(item);
@@ -888,19 +892,38 @@ namespace EmberIsle.Editor
 
             ItemCatalogBatch1Definitions.BuildBatch1Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
             ItemCatalogBatch2Definitions.BuildBatch2Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
+            ItemCatalogBatch3Definitions.BuildBatch3Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
 
             return list.ToArray();
         }
 
         private static BuildPieceDataSO[] BuildAll13BuildPieces(
             Dictionary<string, ItemDataSO> items,
+            CraftingRecipeSO[] allRecipes,
             Dictionary<PbrMatId, Material> pbrMats,
             Material fxFlameMat,
             Material fxSmokeMat,
             Material fxSparkMat,
-            ItemToastEventChannelSO itemToastEv)
+            ItemToastEventChannelSO itemToastEv,
+            CookingPotSnapshotEventChannelSO cookingPotSnapEv,
+            CookingPotActionEventChannelSO cookingPotActEv)
         {
-            var list = new List<BuildPieceDataSO>(13);
+            var list = new List<BuildPieceDataSO>(14);
+
+            var potRecipesList = new List<CraftingRecipeSO>(96);
+            if (allRecipes != null)
+            {
+                for (int i = 0; i < allRecipes.Length; i++)
+                {
+                    CraftingRecipeSO r = allRecipes[i];
+                    if (r != null && (r.requiredStation == CraftingStationType.CookingPot ||
+                        (r.requiredStation == CraftingStationType.Campfire && r.outputItem != null && (r.outputItem.isFood || r.outputItem.isCookingSpice))))
+                    {
+                        potRecipesList.Add(r);
+                    }
+                }
+            }
+            CraftingRecipeSO[] potRecipes = potRecipesList.ToArray();
 
             void Piece(string id, string name, BuildPieceType type, bool snap, Vector3 grid, float yOff, bool shelter, params (string item, int count)[] cost)
             {
@@ -918,11 +941,21 @@ namespace EmberIsle.Editor
                     bp.cost[i] = new IngredientAmount { item = items[cost[i].item], count = cost[i].count };
                 }
 
-                Mesh rawMesh = ProceduralItemMeshGenerator.BuildBuildPieceMesh(type, out PbrMatId[] slots);
-                Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Build_{id}.asset");
-                Material[] mats = ResolveMaterialArray(slots, pbrMats);
+                Mesh mesh;
+                Material[] mats;
+                if (type == BuildPieceType.CookingPot && EmberIsleAssetImporter.TryLoadPropFbx("Station_CookingPot", pbrMats, out Mesh potFbxMesh, out Material[] potFbxMats))
+                {
+                    mesh = potFbxMesh;
+                    mats = potFbxMats;
+                }
+                else
+                {
+                    Mesh rawMesh = ProceduralItemMeshGenerator.BuildBuildPieceMesh(type == BuildPieceType.CookingPot ? BuildPieceType.Campfire : type, out PbrMatId[] slots);
+                    mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Build_{id}.asset");
+                    mats = ResolveMaterialArray(slots, pbrMats);
+                }
                 bp.previewMesh = mesh;
-                bp.placedPrefab = SaveBuildPrefab(id, type, mesh, mats, items, pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat, itemToastEv);
+                bp.placedPrefab = SaveBuildPrefab(id, type, mesh, mats, items, pbrMats, fxFlameMat, fxSmokeMat, fxSparkMat, itemToastEv, potRecipes, cookingPotSnapEv, cookingPotActEv);
                 EditorUtility.SetDirty(bp);
                 list.Add(bp);
             }
@@ -941,6 +974,7 @@ namespace EmberIsle.Editor
             Piece("StoneSmelter", "Smelter", BuildPieceType.StoneSmelter, false, g3, 0f, false, ("FlintStone", 4), ("WoodLog", 2));
             Piece("DeadfallTrap", "Deadfall Trap", BuildPieceType.DeadfallTrap, false, g3, 0f, false, ("WoodLog", 3), ("StickBundle", 2), ("FlintStone", 2));
             Piece("BrazierPalisade", "Brazier Palisade", BuildPieceType.BrazierPalisade, false, g3, 0f, false, ("WoodLog", 3), ("FlintStone", 2), ("IronIngot", 1));
+            Piece("CookingPot", "Cooking Pot", BuildPieceType.CookingPot, false, g3, 0f, false, ("IronIngot", 2), ("Cobblestone", 4), ("WoodLog", 3));
 
             return list.ToArray();
         }
@@ -1285,7 +1319,10 @@ namespace EmberIsle.Editor
             Material fxFlameMat,
             Material fxSmokeMat,
             Material fxSparkMat,
-            ItemToastEventChannelSO itemToastEv)
+            ItemToastEventChannelSO itemToastEv,
+            CraftingRecipeSO[] potRecipes = null,
+            CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
+            CookingPotActionEventChannelSO cookingPotActEv = null)
         {
             string path = $"{Root}/Prefabs/BuildPieces/Build_{id}.prefab";
             var root = new GameObject($"Build_{id}");
@@ -1449,6 +1486,36 @@ namespace EmberIsle.Editor
 
                 root.AddComponent<BrazierPalisadeStation>().Configure(palLight, palFlame, 180f);
             }
+            else if (type == BuildPieceType.CookingPot)
+            {
+                var lightGo = new GameObject("PotFireLight");
+                lightGo.transform.SetParent(root.transform, false);
+                lightGo.transform.localPosition = new Vector3(0f, 0.34f, 0f);
+                Light potLight = lightGo.AddComponent<Light>();
+                potLight.type = LightType.Point;
+                potLight.color = new Color(1.0f, 0.56f, 0.16f);
+                potLight.range = 12f;
+                potLight.intensity = 3.2f;
+                potLight.shadows = LightShadows.None;
+
+                var flameGo = new GameObject("PotFlames");
+                flameGo.transform.SetParent(root.transform, false);
+                flameGo.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+                ParticleSystem potFlame = ConfigureFireParticleSystem(
+                    flameGo, fxFlameMat, 20f, 0.45f, 1.05f, 0.28f, 0.16f,
+                    new Color(1.0f, 0.68f, 0.20f, 0.92f), new Color(1.0f, 0.26f, 0.04f, 0f));
+
+                var steamGo = new GameObject("PotSteam");
+                steamGo.transform.SetParent(root.transform, false);
+                steamGo.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+                ParticleSystem potSteam = ConfigureFireParticleSystem(
+                    steamGo, fxSmokeMat, 10f, 1.4f, 0.72f, 0.24f, 0.14f,
+                    new Color(0.92f, 0.95f, 0.98f, 0.36f), new Color(0.88f, 0.92f, 0.96f, 0f));
+                var stMain = potSteam.main;
+                stMain.playOnAwake = false;
+
+                root.AddComponent<CookingPotStation>().Configure(potRecipes, cookingPotSnapEv, cookingPotActEv, itemToastEv, potLight, potFlame, potSteam);
+            }
 
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
@@ -1519,7 +1586,9 @@ namespace EmberIsle.Editor
             VolumeProfile volumeProfile, RenderTexture previewRt, RenderTexture toastPreviewRt, RenderTexture charPreviewRt, UiSpriteSet uiSprites,
             GameObject masterCharFbx = null, GameObject fpArmsFbx = null,
             RuntimeAnimatorController survivor3PCtrl = null, RuntimeAnimatorController fpArmsCtrl = null,
-            Cubemap studioCubemap = null)
+            Cubemap studioCubemap = null,
+            CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
+            CookingPotActionEventChannelSO cookingPotActEv = null)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.skybox = skyboxMat;
@@ -1820,7 +1889,13 @@ namespace EmberIsle.Editor
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
             playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
-            playerGo.AddComponent<CoastalFishingController>().Configure(camPivot.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv);
+            string[] fishIds = FishingRegionResolver.GetAllCatchableIds();
+            var fishCatalog = new List<ItemDataSO>(fishIds.Length);
+            for (int fi = 0; fi < fishIds.Length; fi++)
+            {
+                if (items.TryGetValue(fishIds[fi], out ItemDataSO fso) && fso != null) fishCatalog.Add(fso);
+            }
+            playerGo.AddComponent<CoastalFishingController>().Configure(camPivot.transform, handSocket.transform, items["CoastalTrout"], items["LagoonPerch"], itemToastEv, fishCatalog.ToArray());
             playerGo.AddComponent<CharacterAppearanceSync>().Configure(
                 charProfile, charProfileEv, armsPivot, armsMeshTransform, armsRend,
                 tpAvatarGo, tpBodies, tpHairs, tpFacials, tpAccs, tpHandSocket.transform, tpOutfitDetails, tpAnimator,
@@ -1930,6 +2005,18 @@ namespace EmberIsle.Editor
 
             // 1. CASTAWAY COVE (0, -95): Starter Campfire, CropPlot, DeadfallTrap, BrazierPalisade, Journal, Wooden Jetty, Beach Pickups
             PlacePrefabOnTerrain(terrainCol, buildPieces[4].placedPrefab, new Vector3(3.5f, 0f, -92f), 0f, sinkOffset: -0.02f);
+            GameObject potPrefab = (buildPieces.Length > 13 && buildPieces[13] != null && buildPieces[13].placedPrefab != null)
+                ? buildPieces[13].placedPrefab
+                : AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/Prefabs/BuildPieces/Build_CookingPot.prefab");
+            if (potPrefab != null)
+            {
+                PlacePrefabOnTerrain(terrainCol, potPrefab, new Vector3(1.4f, 0f, -89.8f), -25f, sinkOffset: -0.02f);
+                Debug.Log("[EmberIsleProjectBuilder] Placed starter CookingPotStation in Castaway Cove at (1.4, y, -89.8).");
+            }
+            else
+            {
+                Debug.LogWarning("[EmberIsleProjectBuilder] Build_CookingPot.prefab missing; starter CookingPotStation was not placed.");
+            }
             PlacePrefabOnTerrain(terrainCol, buildPieces[9].placedPrefab, new Vector3(6.2f, 0f, -90.5f), 15f, sinkOffset: -0.02f);
             PlacePrefabOnTerrain(terrainCol, buildPieces[11].placedPrefab, new Vector3(8.8f, 0f, -86.5f), -25f, sinkOffset: -0.02f);
             PlacePrefabOnTerrain(terrainCol, buildPieces[12].placedPrefab, new Vector3(-6.2f, 0f, -87.5f), 22f, sinkOffset: -0.02f);
@@ -1940,7 +2027,7 @@ namespace EmberIsle.Editor
             SpawnWorldPickup(scene, terrainCol, "StickBundle", items["StickBundle"], new Vector3(-3.2f, 0f, -98f));
             SpawnWorldPickup(scene, terrainCol, "FlintStone", items["FlintStone"], new Vector3(4.8f, 0f, -95.5f));
             SpawnWorldPickup(scene, terrainCol, "FlintStone", items["FlintStone"], new Vector3(-4.5f, 0f, -94f));
-            SpawnWorldPickup(scene, terrainCol, "PlantFiber", items["PlantFiber"], new Vector3(1.5f, 0f, -90f));
+            SpawnWorldPickup(scene, terrainCol, "PlantFiber", items["PlantFiber"], new Vector3(0.1f, 0f, -92.5f));
             SpawnWorldPickup(scene, terrainCol, "EmberHerbSeed", items["EmberHerbSeed"], new Vector3(5.6f, 0f, -93.2f));
             SpawnWorldPickup(scene, terrainCol, "SunRootSeed", items["SunRootSeed"], new Vector3(6.8f, 0f, -93.0f));
             SpawnWorldPickup(scene, terrainCol, "CarrotSeed", items["CarrotSeed"], new Vector3(7.6f, 0f, -92.6f));
@@ -2100,7 +2187,8 @@ namespace EmberIsle.Editor
                 charProfile, charProfileEv, confirmCharEv, creatorStateEv,
                 charPreviewRt,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
-                uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap, feelConfig);
+                uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap, feelConfig,
+                cookingPotSnapEv, cookingPotActEv);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

@@ -117,5 +117,94 @@ namespace EmberIsle.Tests.EditMode
                 Assert.IsNotNull(item.viewmodelPrefab, $"Missing viewmodelPrefab on {item.itemId}");
             }
         }
+
+        [Test]
+        public void FishingRegionResolver_WeightedTable_CoversAll52SpeciesAcrossRegionsDepthAndNight()
+        {
+            string[] expectedAll = FishingRegionResolver.GetAllCatchableIds();
+            Assert.AreEqual(52, expectedAll.Length, "Expected 2 base + 50 Batch 3 catchable seafood species.");
+
+            var seen = new HashSet<string>();
+            RegionId[] regions = { RegionId.CastawayCove, RegionId.EmeraldLagoon, RegionId.ShipwreckReef, RegionId.SignalCliffs };
+            bool[] depths = { false, true };
+            bool[] nights = { false, true };
+
+            for (int r = 0; r < regions.Length; r++)
+            {
+                for (int d = 0; d < depths.Length; d++)
+                {
+                    for (int n = 0; n < nights.Length; n++)
+                    {
+                        for (int step = 0; step < 40; step++)
+                        {
+                            float roll = step / 40f;
+                            string id = FishingRegionResolver.ResolveWeightedCatchId(regions[r], depths[d], nights[n], 0.25f, roll);
+                            Assert.IsFalse(string.IsNullOrEmpty(id));
+                            seen.Add(id);
+                        }
+                    }
+                }
+            }
+
+            for (int i = 0; i < expectedAll.Length; i++)
+            {
+                Assert.IsTrue(seen.Contains(expectedAll[i]), $"Catchable species '{expectedAll[i]}' is unreachable in FishingRegionResolver weighted tables.");
+            }
+        }
+
+        [Test]
+        public void CookingPotModel_AcceptsFuelIngredientsSpices_MatchesRecipe_AndProducesDish()
+        {
+            ItemDataSO fuel = ScriptableObject.CreateInstance<ItemDataSO>();
+            fuel.itemId = "WoodLog"; fuel.displayName = "Wood Log"; fuel.isCampfireFuel = true; fuel.fuelBurnSeconds = 35f; fuel.maxStack = 20;
+            ItemDataSO fish = ScriptableObject.CreateInstance<ItemDataSO>();
+            fish.itemId = "SpinyLobster"; fish.displayName = "Spiny Lobster"; fish.maxStack = 15;
+            ItemDataSO spice = ScriptableObject.CreateInstance<ItemDataSO>();
+            spice.itemId = "EmberSpiceRub"; spice.displayName = "Ember Spice Rub"; spice.isCookingSpice = true; spice.maxStack = 30;
+            ItemDataSO dish = ScriptableObject.CreateInstance<ItemDataSO>();
+            dish.itemId = "GarlicButterLobster"; dish.displayName = "Garlic Butter Lobster"; dish.isFood = true; dish.maxStack = 10;
+
+            CraftingRecipeSO rec = ScriptableObject.CreateInstance<CraftingRecipeSO>();
+            rec.recipeId = "Test_PotDish";
+            rec.outputItem = dish;
+            rec.outputCount = 1;
+            rec.requiredStation = CraftingStationType.CookingPot;
+            rec.ingredients = new[]
+            {
+                new IngredientAmount { item = fish, count = 1 },
+                new IngredientAmount { item = spice, count = 1 }
+            };
+
+            try
+            {
+                var pot = new CookingPotModel();
+                Assert.IsTrue(pot.TryInsertAuto(fuel, 1));
+                Assert.IsTrue(pot.TryInsertAuto(fish, 1));
+                Assert.IsTrue(pot.TryInsertAuto(spice, 1));
+                Assert.AreEqual(fuel, pot.FuelSlot.item);
+                Assert.AreEqual(fish, pot.GetIngredientSlot(0).item);
+                Assert.AreEqual(spice, pot.GetSpiceSlot(0).item);
+
+                Assert.AreEqual(rec, pot.EvaluateMatchedRecipe(new[] { rec }));
+                Assert.IsTrue(pot.TryStartCook(new[] { rec }, out _, 4.0f));
+                Assert.IsTrue(pot.IsCooking);
+                Assert.Greater(pot.FuelRemainingSeconds, 20f);
+
+                pot.Tick(4.5f, out ItemDataSO completed, out int count);
+                Assert.AreEqual(dish, completed);
+                Assert.AreEqual(1, count);
+                Assert.AreEqual(dish, pot.OutputSlot.item);
+                Assert.AreEqual(dish, pot.TakeOutput().item);
+                Assert.IsTrue(pot.OutputSlot.IsEmpty);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(fuel);
+                UnityEngine.Object.DestroyImmediate(fish);
+                UnityEngine.Object.DestroyImmediate(spice);
+                UnityEngine.Object.DestroyImmediate(dish);
+                UnityEngine.Object.DestroyImmediate(rec);
+            }
+        }
     }
 }

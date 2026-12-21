@@ -214,6 +214,7 @@ namespace EmberIsle.Gameplay
             }
 
             float speedRatio = _fps.HorizontalVelocity.magnitude / 8f;
+            _fps.ExternalSpeedMultiplier = 1f + Mathf.Min(0.30f, Vitals.Nutrition.GetBuffTotal(FoodBuffType.SwiftStride));
             TickEnvironmentAndVitals(dt);
             _viewmodelRig?.TickVisuals(dt, _input.LookDelta, speedRatio);
             Vector3 hairWind = _weather != null
@@ -322,8 +323,24 @@ namespace EmberIsle.Gameplay
                 if (target != null && target.IsAlive)
                 {
                     float dmg = item != null ? Mathf.Max(6f, item.attackDamage) : 8f;
+                    bool isNight = _dayNight != null && _dayNight.IsNight;
+                    float combatBonus = Mathf.Min(0.45f, Vitals.Nutrition.GetBuffTotal(FoodBuffType.HunterStrike) + (isNight ? Vitals.Nutrition.GetBuffTotal(FoodBuffType.BloodMoonFury) : 0f));
+                    ResourceNode hitNode = hit.collider.GetComponentInParent<ResourceNode>();
+                    if (hitNode != null)
+                    {
+                        float harvestBonus = hitNode.NodeKind == ResourceNodeKind.PineTree
+                            ? Mathf.Min(0.45f, Vitals.Nutrition.GetBuffTotal(FoodBuffType.LumberjackMight))
+                            : (hitNode.NodeKind == ResourceNodeKind.FlintBoulder || hitNode.NodeKind == ResourceNodeKind.IronVein
+                                ? Mathf.Min(0.45f, Vitals.Nutrition.GetBuffTotal(FoodBuffType.MinerFocus))
+                                : 0f);
+                        dmg *= 1f + harvestBonus;
+                    }
+                    else
+                    {
+                        dmg *= 1f + combatBonus;
+                    }
                     target.ApplyDamage(dmg, hit.point, hit.normal, item);
-                    bool isNode = hit.collider.GetComponentInParent<ResourceNode>() != null;
+                    bool isNode = hitNode != null;
                     float imp = isNode
                         ? (_feelConfig != null ? _feelConfig.chopImpulseStrength : 0.18f)
                         : (_feelConfig != null ? _feelConfig.hitImpulseStrength : 0.24f);
@@ -365,7 +382,9 @@ namespace EmberIsle.Gameplay
             {
                 ProjectileArrow arrow = _arrowPool.Rent();
                 Vector3 spawnPos = _cameraTransform.position + _cameraTransform.forward * 0.7f;
-                arrow.Launch(spawnPos, _cameraTransform.forward, bow.attackDamage, ammo, _arrowPool);
+                bool isNight = _dayNight != null && _dayNight.IsNight;
+                float combatBonus = Mathf.Min(0.45f, Vitals.Nutrition.GetBuffTotal(FoodBuffType.HunterStrike) + (isNight ? Vitals.Nutrition.GetBuffTotal(FoodBuffType.BloodMoonFury) : 0f));
+                arrow.Launch(spawnPos, _cameraTransform.forward, bow.attackDamage * (1f + combatBonus), ammo, _arrowPool);
             }
         }
 
@@ -486,7 +505,8 @@ namespace EmberIsle.Gameplay
             bool sheltered = Physics.Raycast(transform.position + Vector3.up * 0.6f, Vector3.up, 5.5f);
             if (_fps != null && _fps.IsSwimming) ambientTemp -= 4f;
             if (_weather != null && _weather.IsRaining && !sheltered) ambientTemp -= 3f;
-            Vitals.Tick(dt, ambientTemp, warmthBonus, sheltered, fireNearby, _fps.IsSprinting);
+            bool isNightNow = _dayNight != null && _dayNight.IsNight;
+            Vitals.Tick(dt, ambientTemp, warmthBonus, sheltered, fireNearby, _fps.IsSprinting, isNightNow);
 
             if (Vitals.IsDead && !_hasDeathPending)
             {
@@ -513,10 +533,15 @@ namespace EmberIsle.Gameplay
             }
         }
 
-        public void ReceiveEnemyDamage(float rawDamage)
+        public void ReceiveEnemyDamage(float rawDamage, bool isShadowStalker = false)
         {
             if (Vitals.IsDead) return;
             float mult = _session != null && _session.ActiveMode != null ? _session.ActiveMode.enemyDamageMultiplier : 1f;
+            if (isShadowStalker)
+            {
+                float ward = Mathf.Clamp(Vitals.Nutrition.GetBuffTotal(FoodBuffType.ShadowWard), 0f, 0.40f);
+                mult *= 1f - ward;
+            }
             Vitals.ModifyHp(-rawDamage * mult);
             _sfx?.PlaySfx(SfxKind.PlayerHurt, transform.position, 0.9f);
             _fps.TriggerImpulse(_feelConfig != null ? _feelConfig.damageImpulseStrength : 0.45f);

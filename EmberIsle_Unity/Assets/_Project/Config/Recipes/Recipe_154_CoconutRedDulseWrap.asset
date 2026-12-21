@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_154_CoconutRedDulseWrap
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 154_CoconutRedDulseWrap
+  outputItem: {fileID: 11400000, guid: cafefc7475825304684d16d69219bb6b, type: 2}
+  outputCount: 1
+  requiredStation: 0
+  ingredients:
+  - item: {fileID: 11400000, guid: 5d3ab4d2ecc001b4785fffc32c2b7334, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: f35f5d904c1f4d14e8604573c6a81ff4, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 568dd572086812f4c87a7cb54c51bd6c, type: 2}
+    count: 1

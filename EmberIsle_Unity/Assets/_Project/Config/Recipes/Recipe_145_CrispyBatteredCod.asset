@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_145_CrispyBatteredCod
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 145_CrispyBatteredCod
+  outputItem: {fileID: 11400000, guid: 7d1727d2bf0289848af05bb3e2b7e382, type: 2}
+  outputCount: 1
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: c0862f3354ca35346a3c4d651a3c5abb, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: f557d796cca42bf4f959c9df18f5991e, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 15272a0eebe0ada47ac59e43c324e1ac, type: 2}
+    count: 1

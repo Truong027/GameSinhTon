@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_147_CuminSearedBarracuda
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 147_CuminSearedBarracuda
+  outputItem: {fileID: 11400000, guid: d31b269d19f7075429487dd70d849916, type: 2}
+  outputCount: 1
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: c82eee8514d56344f93fcc8456973ab5, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: a790d0618d51090489bf0fd36a1b485b, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: b798f09fb21b96649866156d8c901f88, type: 2}
+    count: 1

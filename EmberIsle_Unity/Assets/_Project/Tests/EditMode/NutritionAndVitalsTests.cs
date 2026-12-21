@@ -73,5 +73,44 @@ namespace EmberIsle.Tests.EditMode
             Assert.IsTrue(vitals.IsSheltered);
             Assert.IsTrue(vitals.IsRested);
         }
+
+        [Test]
+        public void FoodBuffs_ApplyHydrationWarmthRegenAndSovereignAura()
+        {
+            var baseVitals = new SurvivalVitalsModel(100f, 100f);
+            var buffVitals = new SurvivalVitalsModel(100f, 100f);
+
+            var hydra = MakeFood("SeaGrapeCitrusSalad", 38f, 50f, 200f);
+            hydra.foodBuffType = FoodBuffType.OceanHydration;
+            hydra.foodBuffMagnitude = 0.40f;
+            hydra.foodBuffSummary = "-40% Thirst";
+
+            var warm = MakeFood("SpicyTomYumPrawn", 52f, 50f, 200f);
+            warm.foodBuffType = FoodBuffType.EmberWarmth;
+            warm.foodBuffMagnitude = 0.40f;
+            warm.foodBuffSummary = "-40% Cold";
+
+            var feast = MakeFood("SovereignOceanFeast", 72f, 60f, 360f);
+            feast.foodBuffType = FoodBuffType.SovereignFeast;
+            feast.foodBuffMagnitude = 1.0f;
+            feast.foodBuffSummary = "All-Aura Feast";
+
+            Assert.IsTrue(buffVitals.Nutrition.TryEat(hydra, out _));
+            Assert.IsTrue(buffVitals.Nutrition.TryEat(warm, out _));
+            Assert.IsTrue(buffVitals.Nutrition.TryEat(feast, out _));
+
+            baseVitals.Tick(20f, ambientTempCelsius: 0f, warmthSourceBonus: 0f, sheltered: false, hasFireNearby: false, sprinting: false, isNight: true);
+            buffVitals.Tick(20f, ambientTempCelsius: 0f, warmthSourceBonus: 0f, sheltered: false, hasFireNearby: false, sprinting: false, isNight: true);
+
+            Assert.Greater(buffVitals.Thirst, baseVitals.Thirst, "OceanHydration must slow thirst drain.");
+            Assert.Greater(buffVitals.Warmth, baseVitals.Warmth, "EmberWarmth must slow cold drain.");
+            Assert.Greater(buffVitals.Nutrition.GetBuffTotal(FoodBuffType.SwiftStride), 0f, "SovereignFeast must contribute SwiftStride aura.");
+            Assert.Greater(buffVitals.Nutrition.GetBuffTotal(FoodBuffType.HunterStrike), 0f, "SovereignFeast must contribute HunterStrike aura.");
+            Assert.IsFalse(string.IsNullOrEmpty(buffVitals.ToSnapshot().activeBuffsSummary), "VitalsSnapshot must publish activeBuffsSummary.");
+
+            Object.DestroyImmediate(hydra);
+            Object.DestroyImmediate(warm);
+            Object.DestroyImmediate(feast);
+        }
     }
 }

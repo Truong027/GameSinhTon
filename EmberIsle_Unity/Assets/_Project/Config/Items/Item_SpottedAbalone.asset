@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_SpottedAbalone
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: SpottedAbalone
+  displayName: Spotted Abalone
+  description: Prized spiral shell stewed into restorative ginseng broth.
+  category: 4
+  meshShape: 172
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.42, g: 0.78, b: 0.66, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 9d30c9632805d394ea27cf769b402e04, type: 3}
+  maxStack: 15
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 1
+  cookSeconds: 11
+  cookedOutput: {fileID: 11400000, guid: 588fc499e3047504b805f3d41bf28bf5, type: 2}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: -4852418349720403181, guid: dcc9362d49b36e442b5326d87b6bb208, type: 3}
+  worldPrefab: {fileID: 7535334977604249222, guid: b4045fb2eb233f44e8c704d3997adee6, type: 3}
+  viewmodelPrefab: {fileID: 2639211719215784561, guid: 3da8e63451915a047a424899c7f62103, type: 3}

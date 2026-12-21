@@ -478,18 +478,127 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.LagoonPerch:
                     return Quaternion.Euler(10f, 0f, 22f) * Quaternion.Euler(0f, 104f, 0f);
 
+                case ItemMeshShape.SilverSardine:
+                case ItemMeshShape.CoastalMackerel:
+                case ItemMeshShape.SandFlounder:
+                case ItemMeshShape.LagoonBream:
+                case ItemMeshShape.SpottedMullet:
+                case ItemMeshShape.GoldenSnapper:
+                case ItemMeshShape.SeaBass:
+                case ItemMeshShape.RedGrouper:
+                case ItemMeshShape.EmeraldCatfish:
+                case ItemMeshShape.TidepoolGoby:
+                case ItemMeshShape.ReefParrotfish:
+                case ItemMeshShape.BlueTang:
+                case ItemMeshShape.ClownWrasse:
+                case ItemMeshShape.Lionfish:
+                case ItemMeshShape.MorayEel:
+                case ItemMeshShape.StripedTriggerfish:
+                case ItemMeshShape.CoralGrouper:
+                case ItemMeshShape.BarredBarracuda:
+                case ItemMeshShape.SunsetAngelfish:
+                case ItemMeshShape.BluefinTuna:
+                case ItemMeshShape.IslandSalmon:
+                case ItemMeshShape.SilverSwordfish:
+                case ItemMeshShape.MahiMahi:
+                case ItemMeshShape.DeepCod:
+                case ItemMeshShape.MoonlightLanternfish:
+                case ItemMeshShape.ObsidianSquid:
+                case ItemMeshShape.KingHalibut:
+                case ItemMeshShape.AbyssalAngler:
+                case ItemMeshShape.CrimsonOarfish:
+                case ItemMeshShape.TigerPrawn:
+                case ItemMeshShape.SpinyLobster:
+                case ItemMeshShape.MantisShrimp:
+                    return Quaternion.Euler(12f, 0f, 18f) * Quaternion.Euler(0f, 18f, 0f);
+
+                case ItemMeshShape.CharredSardineSkewer:
+                case ItemMeshShape.ChargrilledOctopus:
+                case ItemMeshShape.SmokedEelSkewers:
+                case ItemMeshShape.SpicyMantisGrill:
+                    return Quaternion.Euler(14f, 20f, -26f);
+
+                case ItemMeshShape.IslandBouillabaisse:
+                case ItemMeshShape.KelpDashiMisoSoup:
+                case ItemMeshShape.CreamyClamChowder:
+                case ItemMeshShape.SpicyTomYumPrawn:
+                case ItemMeshShape.CoconutCrabCurry:
+                case ItemMeshShape.GrouperGingerBroth:
+                case ItemMeshShape.AbyssalLanternConsomme:
+                case ItemMeshShape.AbaloneGinsengStew:
+                case ItemMeshShape.CaviarVelvetBisque:
+                case ItemMeshShape.FishermanHotpot:
+                case ItemMeshShape.LagoonCeviche:
+                case ItemMeshShape.SeaGrapeCitrusSalad:
+                case ItemMeshShape.WakameCucumberSalad:
+                case ItemMeshShape.SeaCucumberBraise:
+                case ItemMeshShape.RoyalTidepoolRamen:
+                case ItemMeshShape.MackerelSaltGrill:
+                case ItemMeshShape.SnapperHerbRoast:
+                case ItemMeshShape.EmberSpicedTunaSteak:
+                case ItemMeshShape.GarlicButterLobster:
+                case ItemMeshShape.OysterRockefeller:
+                case ItemMeshShape.GrilledSwordfishFillet:
+                case ItemMeshShape.BlackPepperKingCrab:
+                case ItemMeshShape.ChiliGarlicSquid:
+                case ItemMeshShape.TamarindMahiGlaze:
+                case ItemMeshShape.HoneyGlazedSalmon:
+                case ItemMeshShape.ButterSearedScallops:
+                case ItemMeshShape.OysterSauceKelpStirFry:
+                case ItemMeshShape.CrispyBatteredCod:
+                case ItemMeshShape.CitrusPanFlounder:
+                case ItemMeshShape.CuminSearedBarracuda:
+                case ItemMeshShape.TurmericCatfishSkillet:
+                case ItemMeshShape.NoriTunaRoll:
+                case ItemMeshShape.SeaUrchinNigiri:
+                case ItemMeshShape.PickledHerringMullet:
+                case ItemMeshShape.CoconutRedDulseWrap:
+                case ItemMeshShape.ChilledMusselVinaigrette:
+                case ItemMeshShape.GoldenCaviarCanape:
+                case ItemMeshShape.SmokedParrotfishTartare:
+                case ItemMeshShape.SailorFishPie:
+                case ItemMeshShape.BakedHalibutEnPapillote:
+                case ItemMeshShape.StuffedGiantClamBake:
+                case ItemMeshShape.CrimsonOarfishBanquet:
+                case ItemMeshShape.EmberCalderaSeafoodPaella:
+                case ItemMeshShape.CoastalSmokedPlatter:
+                case ItemMeshShape.ReefKingSurfAndTurf:
+                case ItemMeshShape.SovereignOceanFeast:
+                case ItemMeshShape.RefinedSeaSalt:
+                case ItemMeshShape.IslandBlackPepper:
+                case ItemMeshShape.SmokedPaprika:
+                case ItemMeshShape.CrushedChiliFlakes:
+                case ItemMeshShape.TurmericPowder:
+                case ItemMeshShape.RoastedGarlicPowder:
+                case ItemMeshShape.CoconutCream:
+                case ItemMeshShape.HoneyGlaze:
+                case ItemMeshShape.HerbButter:
+                case ItemMeshShape.TamarindPaste:
+                case ItemMeshShape.DashiKelpBroth:
+                case ItemMeshShape.RichFishStock:
+                case ItemMeshShape.ShellfishBisqueBase:
+                case ItemMeshShape.BoneBroth:
+                case ItemMeshShape.FermentedMiso:
+                case ItemMeshShape.SeasonedBatter:
+                case ItemMeshShape.FlatbreadDough:
+                case ItemMeshShape.EmberSpiceRub:
+                case ItemMeshShape.GoldenCaviar:
+                case ItemMeshShape.KingCrab:
+                case ItemMeshShape.ReefOctopus:
+                    return Quaternion.Euler(-42f, -28f, 0f);
+
                 case ItemMeshShape.CastawayJournal:
-                    return Quaternion.Euler(46f, -30f, -10f);
+                    return Quaternion.Euler(-46f, -30f, -10f);
 
                 case ItemMeshShape.MushroomSoup:
                 case ItemMeshShape.HeartyStew:
                 case ItemMeshShape.PumpkinSoup:
-                    return Quaternion.Euler(50f, -32f, 0f);
+                    return Quaternion.Euler(-50f, -32f, 0f);
 
                 case ItemMeshShape.CampfireKit:
                 case ItemMeshShape.ChamomileTea:
                 case ItemMeshShape.AloeSalve:
-                    return Quaternion.Euler(34f, -32f, 0f);
+                    return Quaternion.Euler(-34f, -32f, 0f);
 
                 case ItemMeshShape.WoodLog:
                 case ItemMeshShape.StickBundle:
@@ -499,10 +608,10 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.Driftwood:
                 case ItemMeshShape.WoodPlank:
                 case ItemMeshShape.HardwoodPlank:
-                    return Quaternion.Euler(24f, 34f, -10f);
+                    return Quaternion.Euler(-24f, 34f, -10f);
 
                 case ItemMeshShape.IronNails:
-                    return Quaternion.Euler(36f, -26f, 0f);
+                    return Quaternion.Euler(-36f, -26f, 0f);
 
                 case ItemMeshShape.IronIngot:
                 case ItemMeshShape.CopperIngot:
@@ -510,10 +619,10 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.SteelIngot:
                 case ItemMeshShape.SilverIngot:
                 case ItemMeshShape.GoldIngot:
-                    return Quaternion.Euler(28f, 38f, -8f);
+                    return Quaternion.Euler(-28f, 38f, -8f);
 
                 default:
-                    return Quaternion.Euler(24f, -34f, 0f);
+                    return Quaternion.Euler(-24f, -34f, 0f);
             }
         }
 

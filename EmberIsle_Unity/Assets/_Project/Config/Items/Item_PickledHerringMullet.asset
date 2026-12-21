@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_PickledHerringMullet
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: PickledHerringMullet
+  displayName: Pickled Mullet Board
+  description: Brined coastal mullet & crisp onion slices.
+  category: 4
+  meshShape: 247
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.76, g: 0.82, b: 0.88, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 1388d1867bb580b4f81b162638037d5e, type: 3}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 40
+  nutritionBonusStamina: 40
+  nutritionDurationSeconds: 240
+  foodBuffType: 6
+  foodBuffMagnitude: 0.2
+  foodBuffSummary: +20% Chopping
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: -7677186520523687753, guid: 336ec7bcb98ec764593766e08e366b44, type: 3}
+  worldPrefab: {fileID: 8127964098502523092, guid: 70fd23cd032e33040aab09adc6358f84, type: 3}
+  viewmodelPrefab: {fileID: 640403417865562805, guid: ab0de2e5eead43547af2c1f5caab1eae, type: 3}

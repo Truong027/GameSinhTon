@@ -29,6 +29,7 @@ namespace EmberIsle.Gameplay
         private WindSwayAnimation _sway;
 
         public bool IsAlive => _hp > 0f && !_isFalling;
+        public ResourceNodeKind NodeKind => _nodeKind;
 
         public void Configure(
             ResourceNodeKind kind,

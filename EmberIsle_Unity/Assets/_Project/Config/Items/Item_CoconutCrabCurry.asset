@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_CoconutCrabCurry
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: CoconutCrabCurry
+  displayName: Coconut Crab Curry
+  description: Golden turmeric king crab curry sharpening mining focus.
+  category: 4
+  meshShape: 227
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.96, g: 0.78, b: 0.18, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: af25af5b0a3b4654dadb6e167c86c208, type: 3}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 64
+  nutritionBonusStamina: 52
+  nutritionDurationSeconds: 300
+  foodBuffType: 7
+  foodBuffMagnitude: 0.32
+  foodBuffSummary: +32% Mining
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 3564187105328379295, guid: c7f2bce40eb829d488e6c0751c325d61, type: 3}
+  worldPrefab: {fileID: 760390341033105253, guid: fd72bc7bf23c601468d26482a5ee7647, type: 3}
+  viewmodelPrefab: {fileID: 8733794181969893719, guid: b7694d3ddd1dfdb439d26e425de679ea, type: 3}

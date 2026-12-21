@@ -113,6 +113,7 @@ namespace EmberIsle.Tests.EditMode
             {
                 "Assets/_Project/Scripts/UI/SurvivalHudController.cs",
                 "Assets/_Project/Scripts/UI/CraftingInventoryPanel.cs",
+                "Assets/_Project/Scripts/UI/CookingPotPanel.cs",
                 "Assets/_Project/Scripts/UI/CharacterPreviewStageController.cs",
                 "Assets/_Project/Scripts/Core/Animation/HairSpringBone.cs"
             };

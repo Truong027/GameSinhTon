@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_EmberCalderaSeafoodPaella
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: EmberCalderaSeafoodPaella
+  displayName: Caldera Seafood Paella
+  description: Saffron-paprika skillet brimming with prawn & clam.
+  category: 4
+  meshShape: 258
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.96, g: 0.62, b: 0.16, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 60b2bd8be6ce72f43ab6cee29501d544, type: 3}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 66
+  nutritionBonusStamina: 56
+  nutritionDurationSeconds: 320
+  foodBuffType: 4
+  foodBuffMagnitude: 0.48
+  foodBuffSummary: -48% Cold
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 32
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 6534117909068895270, guid: 80546b2d666b7674db4a7ab8e3f997e9, type: 3}
+  worldPrefab: {fileID: 7347772482662461055, guid: 71800beb154c0374da1571c55283c29a, type: 3}
+  viewmodelPrefab: {fileID: 1591482562732860816, guid: 7557f936f6b824044938801fb97e413f, type: 3}

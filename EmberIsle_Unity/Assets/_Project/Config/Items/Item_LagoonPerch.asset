@@ -41,11 +41,15 @@ MonoBehaviour:
   nutritionBonusHp: 0
   nutritionBonusStamina: 0
   nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
   instantHpRestore: 0
   instantThirstRestore: 0
   instantWarmthRestore: 0
   isCampfireFuel: 0
   fuelBurnSeconds: 0
+  isCookingSpice: 0
   isCookable: 1
   cookSeconds: 10
   cookedOutput: {fileID: 11400000, guid: 588fc499e3047504b805f3d41bf28bf5, type: 2}

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_111_ShellfishBisqueBase
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 111_ShellfishBisqueBase
+  outputItem: {fileID: 11400000, guid: ad7434dd4e15b0646bbc4d13929fbb26, type: 2}
+  outputCount: 2
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: 26b345faba7a31c46a8743abce8af909, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: 53c0655ae83efac4894f08da29c6ac4c, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 568dd572086812f4c87a7cb54c51bd6c, type: 2}
+    count: 1

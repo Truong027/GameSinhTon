@@ -43,6 +43,9 @@ namespace EmberIsle.Core
         public float nutritionBonusHp;
         public float nutritionBonusStamina;
         public float nutritionDurationSeconds = 150f;
+        public FoodBuffType foodBuffType;
+        public float foodBuffMagnitude;
+        public string foodBuffSummary;
 
         [Header("Instant Consumable")]
         public float instantHpRestore;
@@ -52,6 +55,7 @@ namespace EmberIsle.Core
         [Header("Fuel & Cooking")]
         public bool isCampfireFuel;
         public float fuelBurnSeconds;
+        public bool isCookingSpice;
         public bool isCookable;
         public float cookSeconds = 12f;
         public ItemDataSO cookedOutput;

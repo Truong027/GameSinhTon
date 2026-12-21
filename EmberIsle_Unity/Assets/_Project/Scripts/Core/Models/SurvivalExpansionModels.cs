@@ -46,9 +46,67 @@ namespace EmberIsle.Core
 
     public static class FishingRegionResolver
     {
+        private static readonly string[] CoveShallowDay = { "CoastalTrout", "SilverSardine", "CoastalMackerel", "SandFlounder", "SpottedMullet", "GreenKelp", "SeaGrapes", "SandDollarClam" };
+        private static readonly string[] CoveShallowNight = { "SilverSardine", "TidepoolGoby", "TigerPrawn", "RazorClam", "MantisShrimp", "NoriSheet", "SeaCucumber", "SandFlounder" };
+        private static readonly string[] LagoonShallowDay = { "LagoonPerch", "LagoonBream", "GoldenSnapper", "SeaBass", "EmeraldCatfish", "WakameFrond", "RedDulse", "CoastalScallop" };
+        private static readonly string[] LagoonShallowNight = { "LagoonPerch", "EmeraldCatfish", "RedGrouper", "TidepoolGoby", "BlueMussel", "SpottedAbalone", "SeaGrapes", "SeaCucumber" };
+        private static readonly string[] ReefShallowDay = { "CoastalTrout", "ReefParrotfish", "BlueTang", "ClownWrasse", "StripedTriggerfish", "CoralGrouper", "SunsetAngelfish", "RockOyster", "BlueMussel", "GiantClam" };
+        private static readonly string[] ReefShallowNight = { "Lionfish", "MorayEel", "SpottedPuffer", "BarredBarracuda", "ReefOctopus", "SeaUrchin", "SpinyLobster", "TigerPrawn", "SpottedAbalone", "NoriSheet" };
+        private static readonly string[] DeepDay = { "BluefinTuna", "IslandSalmon", "SilverSwordfish", "MahiMahi", "DeepCod", "KingHalibut", "KingCrab", "SpinyLobster", "GoldenCaviar" };
+        private static readonly string[] DeepNight = { "BluefinTuna", "SilverSwordfish", "MoonlightLanternfish", "ObsidianSquid", "AbyssalAngler", "CrimsonOarfish", "KingCrab", "GoldenCaviar", "GiantClam" };
+
+        private static readonly string[] AllCatchableIds =
+        {
+            "CoastalTrout", "LagoonPerch",
+            "SilverSardine", "CoastalMackerel", "SandFlounder", "LagoonBream", "SpottedMullet",
+            "GoldenSnapper", "SeaBass", "RedGrouper", "EmeraldCatfish", "TidepoolGoby",
+            "ReefParrotfish", "BlueTang", "ClownWrasse", "Lionfish", "MorayEel",
+            "StripedTriggerfish", "CoralGrouper", "SpottedPuffer", "BarredBarracuda", "SunsetAngelfish",
+            "BluefinTuna", "IslandSalmon", "SilverSwordfish", "MahiMahi", "DeepCod",
+            "MoonlightLanternfish", "ObsidianSquid", "KingHalibut", "AbyssalAngler", "CrimsonOarfish",
+            "TigerPrawn", "KingCrab", "SpinyLobster", "RockOyster", "BlueMussel",
+            "GiantClam", "CoastalScallop", "ReefOctopus", "SeaUrchin", "SpottedAbalone",
+            "GreenKelp", "NoriSheet", "RedDulse", "SeaGrapes", "WakameFrond",
+            "SeaCucumber", "SandDollarClam", "RazorClam", "MantisShrimp", "GoldenCaviar"
+        };
+
         public static string ResolveFishId(RegionId region)
         {
             return region == RegionId.EmeraldLagoon ? "LagoonPerch" : "CoastalTrout";
+        }
+
+        public static string[] GetAllCatchableIds() => AllCatchableIds;
+
+        public static string ResolveWeightedCatchId(RegionId region, bool isDeepWater, bool isNight, float luckBonus, float roll01)
+        {
+            string[] pool;
+            if (isDeepWater)
+            {
+                pool = isNight ? DeepNight : DeepDay;
+            }
+            else if (region == RegionId.EmeraldLagoon)
+            {
+                pool = isNight ? LagoonShallowNight : LagoonShallowDay;
+            }
+            else if (region == RegionId.ShipwreckReef)
+            {
+                pool = isNight ? ReefShallowNight : ReefShallowDay;
+            }
+            else if (region == RegionId.SignalCliffs || region == RegionId.AshenCaldera)
+            {
+                pool = isNight ? DeepNight : DeepDay;
+            }
+            else
+            {
+                pool = isNight ? CoveShallowNight : CoveShallowDay;
+            }
+
+            float clamped = UnityEngine.Mathf.Clamp01(roll01);
+            // Higher AnglerLuck shifts cumulative probability gently toward rarer later entries in each pool
+            float exponent = UnityEngine.Mathf.Clamp(1.0f - luckBonus * 0.48f, 0.52f, 1.0f);
+            float biased = UnityEngine.Mathf.Pow(clamped, exponent);
+            int idx = UnityEngine.Mathf.Clamp(UnityEngine.Mathf.FloorToInt(biased * pool.Length), 0, pool.Length - 1);
+            return pool[idx];
         }
     }
 

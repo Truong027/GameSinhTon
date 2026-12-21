@@ -33,6 +33,7 @@ namespace EmberIsle.UI
         [SerializeField] private Text[] _foodSlotTexts;
         [SerializeField] private Image[] _foodSlotRings;
         [SerializeField] private Image[] _foodSlotIcons;
+        [SerializeField] private Text _activeBuffsText;
 
         [Header("Interaction & Legacy Toast")]
         [SerializeField] private GameObject _promptRoot;
@@ -97,8 +98,10 @@ namespace EmberIsle.UI
             Sprite[] categoryIcons = null,
             UiMicroInteraction[] hotbarMicroInteractions = null,
             GameObject heldItemBadgeRoot = null,
-            CanvasGroup heldItemBadgeGroup = null)
+            CanvasGroup heldItemBadgeGroup = null,
+            Text activeBuffsText = null)
         {
+            _activeBuffsText = activeBuffsText;
             _vitalsEvent = vitalsEv;
             _timeEvent = timeEv;
             _promptEvent = promptEv;
@@ -223,6 +226,12 @@ namespace EmberIsle.UI
             UpdateFoodSlot(0, s.slot0);
             UpdateFoodSlot(1, s.slot1);
             UpdateFoodSlot(2, s.slot2);
+            if (_activeBuffsText != null)
+            {
+                bool hasBuff = !string.IsNullOrEmpty(s.activeBuffsSummary);
+                _activeBuffsText.text = hasBuff ? s.activeBuffsSummary : string.Empty;
+                _activeBuffsText.gameObject.SetActive(hasBuff);
+            }
             RefreshUnifiedTimeStatus();
 
             if (_edgeVignette != null)

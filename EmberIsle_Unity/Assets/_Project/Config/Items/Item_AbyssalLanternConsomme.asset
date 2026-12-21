@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_AbyssalLanternConsomme
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: AbyssalLanternConsomme
+  displayName: Abyssal Lantern Consomme
+  description: Bioluminescent night soup dulling Shadow Stalker claws.
+  category: 4
+  meshShape: 229
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.22, g: 0.92, b: 0.88, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: 708e88a2cd76ef24ebd488383eadd27f, type: 3}
+  maxStack: 10
+  hasDurability: 0
+  maxDurability: 100
+  attackDamage: 8
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  useCooldown: 0.45
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 1
+  nutritionBonusHp: 60
+  nutritionBonusStamina: 54
+  nutritionDurationSeconds: 300
+  foodBuffType: 10
+  foodBuffMagnitude: 0.25
+  foodBuffSummary: -25% Stalker Dmg
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  itemMesh: {fileID: 2221535708336514991, guid: ea81de5418ef12a4ba51e22be534b15c, type: 3}
+  worldPrefab: {fileID: 7271241874056917025, guid: 2a19a5038f1e0c349961898ecfd2ba09, type: 3}
+  viewmodelPrefab: {fileID: 1036751705766906722, guid: f94fcbb596a69ff4b8f578876c7a770a, type: 3}

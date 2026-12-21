@@ -68,7 +68,9 @@ namespace EmberIsle.Editor
             GameObject masterCharFbx = null,
             RuntimeAnimatorController survivor3PCtrl = null,
             Cubemap studioCubemap = null,
-            GameFeelConfigSO feelConfig = null)
+            GameFeelConfigSO feelConfig = null,
+            CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
+            CookingPotActionEventChannelSO cookingPotActEv = null)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -143,15 +145,15 @@ namespace EmberIsle.Editor
             Text discSub = CreateText(discBanner.transform, "Sub", "Sunlit Southern Landing & Wooden Jetty", 14, TextAnchor.LowerCenter, new Color(0.82f, 0.92f, 0.96f), font);
             discSub.rectTransform.offsetMin = new Vector2(12f, 12f);
 
-            // Bottom-Left Vitals Card (pivot 0,0) + Icon Badges + Glossy Bars + Nutrition Medallions
-            Image vitalsCard = CreateGlassPanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(354f, 232f), glassDark, sprites);
+            // Bottom-Left Vitals Card (pivot 0,0) + Icon Badges + Glossy Bars + Nutrition Medallions + Active Buff Strip
+            Image vitalsCard = CreateGlassPanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(354f, 252f), glassDark, sprites);
             CanvasGroup vitalsCg = vitalsCard.gameObject.AddComponent<CanvasGroup>();
-            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 84f), new Color(0.86f, 0.22f, 0.24f), sprites.iconHeart, font, sprites, out Image hpFill, out Text hpText);
-            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 52f), new Color(0.86f, 0.58f, 0.10f), sprites.iconStamina, font, sprites, out Image stamFill, out Text stamText);
-            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 20f), new Color(0.14f, 0.62f, 0.90f), sprites.iconThirst, font, sprites, out Image thirstFill, out Text thirstText);
-            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -12f), new Color(0.94f, 0.42f, 0.14f), sprites.iconWarmth, font, sprites, out Image warmthFill, out Text warmthText);
+            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 94f), new Color(0.86f, 0.22f, 0.24f), sprites.iconHeart, font, sprites, out Image hpFill, out Text hpText);
+            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 62f), new Color(0.86f, 0.58f, 0.10f), sprites.iconStamina, font, sprites, out Image stamFill, out Text stamText);
+            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 30f), new Color(0.14f, 0.62f, 0.90f), sprites.iconThirst, font, sprites, out Image thirstFill, out Text thirstText);
+            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -2f), new Color(0.94f, 0.42f, 0.14f), sprites.iconWarmth, font, sprites, out Image warmthFill, out Text warmthText);
 
-            Image divider = CreatePanel(vitalsCard.transform, "VitalsDivider", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -31f), new Vector2(318f, 1f), new Color(0.65f, 0.78f, 0.92f, 0.18f), sprites.whiteFill);
+            Image divider = CreatePanel(vitalsCard.transform, "VitalsDivider", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -21f), new Vector2(318f, 1f), new Color(0.65f, 0.78f, 0.92f, 0.18f), sprites.whiteFill);
             divider.raycastTarget = false;
 
             Text[] foodTexts = new Text[3];
@@ -160,7 +162,7 @@ namespace EmberIsle.Editor
             for (int i = 0; i < 3; i++)
             {
                 float x = -104f + i * 104f;
-                Image slotBg = CreateSlotPanel(vitalsCard.transform, $"FoodSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -72f), new Vector2(96f, 66f), glassSub, sprites);
+                Image slotBg = CreateSlotPanel(vitalsCard.transform, $"FoodSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -62f), new Vector2(96f, 66f), glassSub, sprites);
                 Image track = CreatePanel(slotBg.transform, "RingTrack", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(36f, 36f), new Color(0.32f, 0.40f, 0.52f, 0.85f), sprites.circleTrack != null ? sprites.circleTrack : sprites.circleRing);
                 track.raycastTarget = false;
                 Image ring = CreatePanel(slotBg.transform, "RingFill", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(36f, 36f), new Color(0.20f, 0.83f, 0.60f, 0.95f), sprites.circleRing);
@@ -182,6 +184,12 @@ namespace EmberIsle.Editor
                 foodIcons[i] = fIcon;
                 foodTexts[i] = ft;
             }
+            Text activeBuffsText = CreateText(vitalsCard.transform, "ActiveBuffsText", "", 10, TextAnchor.MiddleCenter, new Color(0.96f, 0.82f, 0.36f), font);
+            activeBuffsText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            activeBuffsText.rectTransform.anchorMax = new Vector2(1f, 0f);
+            activeBuffsText.rectTransform.offsetMin = new Vector2(10f, 6f);
+            activeBuffsText.rectTransform.offsetMax = new Vector2(-10f, 26f);
+            activeBuffsText.gameObject.SetActive(false);
 
             // Bottom-Center 8-Slot Hotbar & Floating Held Item Pill (pivot 0.5, 0)
             Image heldBadgeBg = CreateGlassPanel(canvasGo.transform, "HeldItemBadge", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 112f), new Vector2(280f, 26f), glassDark, sprites);
@@ -274,7 +282,7 @@ namespace EmberIsle.Editor
                 hotbarFrames, hotbarLabels, hotbarDurBars, heldItemBadgeText, invActEv,
                 timePhaseIcon, sprites.iconSun, sprites.iconMoon,
                 foodIcons, hotbarIcons, hotbarSelOverlays, sprites.categoryIcons,
-                hotbarMicros, heldBadgeBg.gameObject, heldBadgeCg);
+                hotbarMicros, heldBadgeBg.gameObject, heldBadgeCg, activeBuffsText);
 
             // 4. Redesigned 3-Column Crafting + Spacious Inventory Panel (Tab)
             Image invPanelImg = CreateGlassPanel(canvasGo.transform, "InventoryCraftingPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280f, 720f), modalBg, sprites);
@@ -534,14 +542,14 @@ namespace EmberIsle.Editor
                 invSwatches, dragGhostRoot.gameObject, dragGhostSwatch, dragGhostLabel, searchInput, contentRt,
                 invIcons, sprites.categoryIcons);
 
-            // 5. Build Mode Bar (B) — Clear above HeldItemBadge & VitalsPanel
-            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 144f), new Vector2(1160f, 114f), glassDark, sprites);
-            Button[] pieceBtns = new Button[13];
-            Text[] pieceTxts = new Text[13];
-            for (int i = 0; i < 13; i++)
+            // 5. Build Mode Bar (B) — 14 Pieces clear above HeldItemBadge & VitalsPanel
+            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 144f), new Vector2(1210f, 114f), glassDark, sprites);
+            Button[] pieceBtns = new Button[14];
+            Text[] pieceTxts = new Text[14];
+            for (int i = 0; i < 14; i++)
             {
-                float bx = -516f + i * 86f;
-                pieceBtns[i] = CreateButton(buildRoot.transform, $"BuildPiece_{i}", new Vector2(bx, 18f), new Vector2(82f, 52f), glassSub, font, "Piece", 10, sprites, out pieceTxts[i]);
+                float bx = -539.5f + i * 83f;
+                pieceBtns[i] = CreateButton(buildRoot.transform, $"BuildPiece_{i}", new Vector2(bx, 18f), new Vector2(78f, 52f), glassSub, font, "Piece", 9, sprites, out pieceTxts[i]);
             }
             Text buildCostText = CreateText(buildRoot.transform, "BuildCostText", "Select a build piece", 13, TextAnchor.LowerCenter, Color.white, font);
             buildCostText.rectTransform.offsetMin = new Vector2(16f, 8f);
@@ -856,14 +864,198 @@ namespace EmberIsle.Editor
             Image wbFill = CreateFillBar(wbTrack.transform, new Color(1f, 0.65f, 0.24f, 1f), sprites);
             wbFill.raycastTarget = false;
 
+            // 13B. Interactive Cooking Pot Panel (Pure SO Event Channels)
+            Image potRoot = CreateGlassPanel(canvasGo.transform, "CookingPotPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1260f, 690f), modalBg, sprites);
+            Image potHeader = CreateGlassPanel(potRoot.transform, "PotHeader", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(1216f, 48f), glassSub, sprites);
+            Text potTitle = CreateText(potHeader.transform, "PotTitle", "COOKING POT  ·  FUEL + 3 INGREDIENTS + 2 SPICES", 16, TextAnchor.MiddleLeft, new Color(1f, 0.78f, 0.34f), font);
+            potTitle.rectTransform.offsetMin = new Vector2(18f, 0f);
+            potTitle.fontStyle = FontStyle.Bold;
+            Button potCloseBtn = CreateButton(potHeader.transform, "PotCloseBtn", new Vector2(546f, 0f), new Vector2(96f, 34f), new Color(0.55f, 0.16f, 0.16f, 0.92f), font, "CLOSE", 12, sprites, out _);
+
+            // Left: 24-slot Backpack quick-deposit grid (4 cols x 6 rows)
+            Image potBagCol = CreateGlassPanel(potRoot.transform, "PotBagCol", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, -24f), new Vector2(360f, 590f), glassDark, sprites);
+            Text potBagHdr = CreateText(potBagCol.transform, "BagHdr", "BACKPACK (Click to Load)", 13, TextAnchor.UpperCenter, new Color(0.84f, 0.90f, 0.96f), font);
+            potBagHdr.rectTransform.offsetMax = new Vector2(0f, -12f);
+            Button[] potBagBtns = new Button[24];
+            Image[] potBagIcons = new Image[24];
+            Text[] potBagCounts = new Text[24];
+            for (int i = 0; i < 24; i++)
+            {
+                int row = i / 4;
+                int col = i % 4;
+                float bx = -120f + col * 80f;
+                float by = 216f - row * 82f;
+                Button b = CreateButton(potBagCol.transform, $"PotBag_{i}", new Vector2(bx, by), new Vector2(72f, 72f), glassSub, font, "", 11, sprites, out Text ct);
+                ct.alignment = TextAnchor.LowerRight;
+                ct.rectTransform.offsetMin = new Vector2(4f, 4f);
+                ct.rectTransform.offsetMax = new Vector2(-6f, -44f);
+                Image ic = CreatePanel(b.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(52f, 52f), Color.white, sprites.whiteFill);
+                ic.preserveAspect = true;
+                ic.raycastTarget = false;
+                ic.enabled = false;
+                potBagBtns[i] = b;
+                potBagIcons[i] = ic;
+                potBagCounts[i] = ct;
+            }
+
+            // Center: Fuel + 3 Ingredients + 2 Spices + Result Preview + Cook Bar + Output
+            Image potMidCol = CreateGlassPanel(potRoot.transform, "PotStationCol", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-10f, -24f), new Vector2(450f, 590f), glassDark, sprites);
+            Text potStatusTxt = CreateText(potMidCol.transform, "PotStatus", "Add fuel, seafood/produce & spices", 13, TextAnchor.UpperCenter, new Color(0.95f, 0.88f, 0.72f), font);
+            potStatusTxt.rectTransform.offsetMax = new Vector2(-10f, -14f);
+
+            void MakePotSlot(string name, Vector2 pos, string tag, out Button btn, out Image icon, out Text count)
+            {
+                btn = CreateButton(potMidCol.transform, name, pos, new Vector2(88f, 82f), glassSub, font, tag, 11, sprites, out count);
+                count.alignment = TextAnchor.LowerCenter;
+                count.rectTransform.offsetMin = new Vector2(2f, 4f);
+                count.rectTransform.offsetMax = new Vector2(-2f, -54f);
+                icon = CreatePanel(btn.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 8f), new Vector2(52f, 52f), Color.white, sprites.whiteFill);
+                icon.preserveAspect = true;
+                icon.raycastTarget = false;
+                icon.enabled = false;
+            }
+
+            Text potIngLbl = CreateText(potMidCol.transform, "IngLbl", "MAIN INGREDIENTS (3)", 11, TextAnchor.MiddleCenter, new Color(0.68f, 0.82f, 0.94f), font);
+            potIngLbl.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            potIngLbl.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            potIngLbl.rectTransform.anchoredPosition = new Vector2(0f, 232f);
+            potIngLbl.rectTransform.sizeDelta = new Vector2(360f, 22f);
+
+            Button[] potIngBtns = new Button[3];
+            Image[] potIngIcons = new Image[3];
+            Text[] potIngCounts = new Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                MakePotSlot($"PotIng_{i}", new Vector2(-104f + i * 104f, 176f), "Ing", out potIngBtns[i], out potIngIcons[i], out potIngCounts[i]);
+            }
+
+            Text potSpiceLbl = CreateText(potMidCol.transform, "SpiceLbl", "SPICES / BROTHS (2)  ·  FUEL (1)", 11, TextAnchor.MiddleCenter, new Color(0.96f, 0.78f, 0.36f), font);
+            potSpiceLbl.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            potSpiceLbl.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            potSpiceLbl.rectTransform.anchoredPosition = new Vector2(0f, 114f);
+            potSpiceLbl.rectTransform.sizeDelta = new Vector2(380f, 22f);
+
+            Button[] potSpiceBtns = new Button[2];
+            Image[] potSpiceIcons = new Image[2];
+            Text[] potSpiceCounts = new Text[2];
+            MakePotSlot("PotSpice_0", new Vector2(-120f, 58f), "Spice", out potSpiceBtns[0], out potSpiceIcons[0], out potSpiceCounts[0]);
+            MakePotSlot("PotSpice_1", new Vector2(-16f, 58f), "Spice", out potSpiceBtns[1], out potSpiceIcons[1], out potSpiceCounts[1]);
+            MakePotSlot("PotFuel", new Vector2(124f, 58f), "Fuel", out Button potFuelBtn, out Image potFuelIcon, out Text potFuelCount);
+
+            Text potFuelTimer = CreateText(potMidCol.transform, "FuelTimer", "UNLIT — ADD FUEL", 11, TextAnchor.MiddleCenter, new Color(1f, 0.62f, 0.24f), font);
+            potFuelTimer.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+            potFuelTimer.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            potFuelTimer.rectTransform.anchoredPosition = new Vector2(124f, 6f);
+            potFuelTimer.rectTransform.sizeDelta = new Vector2(140f, 22f);
+
+            Image potPreviewBox = CreateGlassPanel(potMidCol.transform, "PotPreviewBox", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -66f), new Vector2(404f, 106f), glassSub, sprites);
+            Image potPrevIcon = CreatePanel(potPreviewBox.transform, "PrevIcon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(54f, 0f), new Vector2(76f, 76f), Color.white, sprites.whiteFill);
+            potPrevIcon.preserveAspect = true;
+            potPrevIcon.raycastTarget = false;
+            potPrevIcon.enabled = false;
+            Text potPrevTitle = CreateText(potPreviewBox.transform, "PrevTitle", "No Matching Recipe", 15, TextAnchor.UpperLeft, Color.white, font);
+            potPrevTitle.fontStyle = FontStyle.Bold;
+            potPrevTitle.rectTransform.offsetMin = new Vector2(104f, 54f);
+            potPrevTitle.rectTransform.offsetMax = new Vector2(-12f, -12f);
+            Text potPrevStats = CreateText(potPreviewBox.transform, "PrevStats", "", 11, TextAnchor.MiddleLeft, new Color(0.80f, 0.90f, 0.96f), font);
+            potPrevStats.rectTransform.offsetMin = new Vector2(104f, 32f);
+            potPrevStats.rectTransform.offsetMax = new Vector2(-12f, -42f);
+            Text potPrevBuff = CreateText(potPreviewBox.transform, "PrevBuff", "", 12, TextAnchor.LowerLeft, new Color(0.98f, 0.80f, 0.28f), font);
+            potPrevBuff.rectTransform.offsetMin = new Vector2(104f, 12f);
+            potPrevBuff.rectTransform.offsetMax = new Vector2(-12f, -68f);
+
+            Image potProgTrack = CreatePanel(potMidCol.transform, "PotProgressTrack", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -138f), new Vector2(404f, 14f), new Color(0.03f, 0.05f, 0.08f, 0.95f), sprites.whiteFill);
+            Image potProgFill = CreateFillBar(potProgTrack.transform, new Color(0.98f, 0.62f, 0.16f, 1f), sprites);
+
+            Button potCookBtn = CreateButton(potMidCol.transform, "PotCookBtn", new Vector2(-92f, -196f), new Vector2(198f, 52f), new Color(0.18f, 0.58f, 0.34f, 0.95f), font, "COOK DISH", 15, sprites, out Text potCookTxt);
+            potCookTxt.fontStyle = FontStyle.Bold;
+            Button potOutBtn = CreateButton(potMidCol.transform, "PotOutputBtn", new Vector2(114f, -196f), new Vector2(174f, 68f), glassSub, font, "Dish Output", 11, sprites, out Text potOutLbl);
+            potOutLbl.alignment = TextAnchor.LowerCenter;
+            potOutLbl.rectTransform.offsetMin = new Vector2(4f, 4f);
+            potOutLbl.rectTransform.offsetMax = new Vector2(-4f, -38f);
+            Image potOutIcon = CreatePanel(potOutBtn.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(44f, 44f), Color.white, sprites.whiteFill);
+            potOutIcon.preserveAspect = true;
+            potOutIcon.raycastTarget = false;
+            potOutIcon.enabled = false;
+
+            // Right: Scrollable Pot Recipes Quick-Load List
+            Image potRecCol = CreateGlassPanel(potRoot.transform, "PotRecipesCol", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-22f, -24f), new Vector2(380f, 590f), glassDark, sprites);
+            Text potRecHdr = CreateText(potRecCol.transform, "RecHdr", "POT RECIPES (Click to Quick-Load)", 12, TextAnchor.UpperCenter, new Color(0.45f, 0.92f, 0.78f), font);
+            potRecHdr.rectTransform.offsetMax = new Vector2(0f, -12f);
+
+            var potScrollGo = new GameObject("PotRecipeScroll");
+            potScrollGo.transform.SetParent(potRecCol.transform, false);
+            RectTransform potScrollRt = potScrollGo.AddComponent<RectTransform>();
+            potScrollRt.anchorMin = Vector2.zero;
+            potScrollRt.anchorMax = Vector2.one;
+            potScrollRt.offsetMin = new Vector2(10f, 10f);
+            potScrollRt.offsetMax = new Vector2(-10f, -38f);
+            ScrollRect potScroll = potScrollGo.AddComponent<ScrollRect>();
+            potScroll.horizontal = false;
+            potScroll.vertical = true;
+            var potVpGo = new GameObject("Viewport");
+            potVpGo.transform.SetParent(potScrollGo.transform, false);
+            RectTransform potVpRt = potVpGo.AddComponent<RectTransform>();
+            potVpRt.anchorMin = Vector2.zero; potVpRt.anchorMax = Vector2.one; potVpRt.offsetMin = Vector2.zero; potVpRt.offsetMax = Vector2.zero;
+            potVpGo.AddComponent<Image>().color = new Color(0, 0, 0, 0.01f);
+            potVpGo.AddComponent<Mask>().showMaskGraphic = false;
+            var potContentGo = new GameObject("Content");
+            potContentGo.transform.SetParent(potVpGo.transform, false);
+            RectTransform potContentRt = potContentGo.AddComponent<RectTransform>();
+            potContentRt.anchorMin = new Vector2(0f, 1f); potContentRt.anchorMax = new Vector2(1f, 1f); potContentRt.pivot = new Vector2(0.5f, 1f);
+            potContentRt.offsetMin = Vector2.zero; potContentRt.offsetMax = Vector2.zero;
+            VerticalLayoutGroup potVlg = potContentGo.AddComponent<VerticalLayoutGroup>();
+            potVlg.spacing = 4f;
+            potVlg.childControlHeight = true;
+            potVlg.childControlWidth = true;
+            potVlg.childForceExpandHeight = false;
+            potVlg.childForceExpandWidth = true;
+            potContentGo.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            potScroll.viewport = potVpRt;
+            potScroll.content = potContentRt;
+
+            int maxPotRows = recipes != null ? recipes.Length : 120;
+            Button[] potRecBtns = new Button[maxPotRows];
+            Image[] potRecIcons = new Image[maxPotRows];
+            Text[] potRecLabels = new Text[maxPotRows];
+            for (int i = 0; i < maxPotRows; i++)
+            {
+                Image row = CreateSlotPanel(potContentGo.transform, $"PotRec_{i}", new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, new Vector2(0f, 38f), glassSub, sprites);
+                LayoutElement le = row.gameObject.AddComponent<LayoutElement>();
+                le.preferredHeight = 38f;
+                Button rb = row.gameObject.AddComponent<Button>();
+                Image ri = CreatePanel(row.transform, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 0f), new Vector2(28f, 28f), Color.white, sprites.whiteFill);
+                ri.preserveAspect = true;
+                ri.raycastTarget = false;
+                Text rl = CreateText(row.transform, "Label", "Recipe", 11, TextAnchor.MiddleLeft, Color.white, font);
+                rl.rectTransform.offsetMin = new Vector2(42f, 0f);
+                rl.rectTransform.offsetMax = new Vector2(-8f, 0f);
+                potRecBtns[i] = rb;
+                potRecIcons[i] = ri;
+                potRecLabels[i] = rl;
+            }
+
+            CookingPotPanel potPanel = canvasGo.AddComponent<CookingPotPanel>();
+            potPanel.Configure(
+                cookingPotSnapEv, cookingPotActEv, invSnapEv,
+                potRoot.gameObject, potCloseBtn, potCookBtn, potProgFill, potStatusTxt, potFuelTimer,
+                potFuelBtn, potFuelIcon, potFuelCount,
+                potIngBtns, potIngIcons, potIngCounts,
+                potSpiceBtns, potSpiceIcons, potSpiceCounts,
+                potOutBtn, potOutIcon, potOutLbl,
+                potPrevIcon, potPrevTitle, potPrevStats, potPrevBuff,
+                potBagBtns, potBagIcons, potBagCounts,
+                potRecBtns, potRecIcons, potRecLabels);
+
             DiegeticWorldBadgeController wbCtrl = canvasGo.AddComponent<DiegeticWorldBadgeController>();
             wbCtrl.Configure(
                 worldBadgeEv, wbPlate.transform, wbCg, wbAccent, wbFill, wbTrack.gameObject, wbTitle, wbSub,
                 wbPlate.rectTransform, canvasGo.GetComponent<RectTransform>(), canvas,
-                new[] { invPanelImg.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject });
+                new[] { invPanelImg.gameObject, potRoot.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject });
 
             // 14. Clean Edit-Mode State: Hide all modal overlays until opened at runtime
             invPanelImg.gameObject.SetActive(false);
+            potRoot.gameObject.SetActive(false);
             mapRoot.gameObject.SetActive(false);
             buildRoot.gameObject.SetActive(false);
             narRoot.gameObject.SetActive(false);
@@ -928,7 +1120,9 @@ namespace EmberIsle.Editor
             GameObject masterCharFbx = null,
             RuntimeAnimatorController survivor3PCtrl = null,
             Cubemap studioCubemap = null,
-            GameFeelConfigSO feelConfig = null)
+            GameFeelConfigSO feelConfig = null,
+            CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
+            CookingPotActionEventChannelSO cookingPotActEv = null)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);

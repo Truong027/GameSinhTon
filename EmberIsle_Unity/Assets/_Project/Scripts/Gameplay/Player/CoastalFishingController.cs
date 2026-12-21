@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using EmberIsle.Core;
 
@@ -16,17 +17,21 @@ namespace EmberIsle.Gameplay
         [SerializeField] private Transform _rodTipSocket;
         [SerializeField] private ItemDataSO _coastalTrout;
         [SerializeField] private ItemDataSO _lagoonPerch;
+        [SerializeField] private ItemDataSO[] _catchableCatalog;
         [SerializeField] private ItemToastEventChannelSO _itemToastEvent;
 
         private PlayerInputReader _input;
         private PlayerSurvivalController _player;
         private GameSessionManager _session;
+        private DayNightController _dayNight;
         private ISfxService _sfx;
         private ImpactVfxManager _vfx;
+        private readonly Dictionary<string, ItemDataSO> _catchableLookup = new Dictionary<string, ItemDataSO>(64);
 
         private FishingState _state = FishingState.Idle;
         private float _stateTimer;
         private Vector3 _bobberPos;
+        private bool _isDeepCast;
         private GameObject _bobberGo;
         private LineRenderer _lineRenderer;
 
@@ -38,13 +43,16 @@ namespace EmberIsle.Gameplay
             Transform rodTipSocket,
             ItemDataSO coastalTrout,
             ItemDataSO lagoonPerch,
-            ItemToastEventChannelSO itemToastEvent = null)
+            ItemToastEventChannelSO itemToastEvent = null,
+            ItemDataSO[] catchableCatalog = null)
         {
             _cameraTransform = cameraTransform;
             _rodTipSocket = rodTipSocket;
             _coastalTrout = coastalTrout;
             _lagoonPerch = lagoonPerch;
             _itemToastEvent = itemToastEvent;
+            _catchableCatalog = catchableCatalog;
+            RebuildCatchableLookup();
         }
 
         private void Awake()
@@ -52,9 +60,27 @@ namespace EmberIsle.Gameplay
             _input = GetComponent<PlayerInputReader>();
             _player = GetComponent<PlayerSurvivalController>();
             _session = FindAnyObjectByType<GameSessionManager>();
+            _dayNight = FindAnyObjectByType<DayNightController>();
             _sfx = FindAnyObjectByType<AudioManager>();
             _vfx = FindAnyObjectByType<ImpactVfxManager>();
+            RebuildCatchableLookup();
             EnsureVisuals();
+        }
+
+        private void RebuildCatchableLookup()
+        {
+            _catchableLookup.Clear();
+            if (_coastalTrout != null && !string.IsNullOrEmpty(_coastalTrout.itemId)) _catchableLookup[_coastalTrout.itemId] = _coastalTrout;
+            if (_lagoonPerch != null && !string.IsNullOrEmpty(_lagoonPerch.itemId)) _catchableLookup[_lagoonPerch.itemId] = _lagoonPerch;
+            if (_catchableCatalog == null) return;
+            for (int i = 0; i < _catchableCatalog.Length; i++)
+            {
+                ItemDataSO item = _catchableCatalog[i];
+                if (item != null && !string.IsNullOrEmpty(item.itemId))
+                {
+                    _catchableLookup[item.itemId] = item;
+                }
+            }
         }
 
         private void Update()
@@ -112,6 +138,7 @@ namespace EmberIsle.Gameplay
 
             bool foundWater = false;
             Vector3 castSpot = Vector3.zero;
+            float foundDepthY = 0f;
             for (float dist = 4.0f; dist <= 14.0f; dist += 1.0f)
             {
                 Vector3 sample = transform.position + _cameraTransform.forward * dist;
@@ -119,6 +146,7 @@ namespace EmberIsle.Gameplay
                 if (groundY < 0.08f)
                 {
                     castSpot = new Vector3(sample.x, 0.04f, sample.z);
+                    foundDepthY = groundY;
                     foundWater = true;
                     break;
                 }
@@ -130,12 +158,14 @@ namespace EmberIsle.Gameplay
                 return;
             }
 
+            float luck = _player != null ? _player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.AnglerLuck) : 0f;
             _bobberPos = castSpot;
+            _isDeepCast = foundDepthY <= -0.75f;
             _state = FishingState.WaitingForBite;
-            _stateTimer = Random.Range(3.0f, 5.0f);
+            _stateTimer = Random.Range(3.0f, 5.0f) * Mathf.Clamp(1.0f - luck * 0.65f, 0.45f, 1.0f);
             _sfx?.PlaySfx(SfxKind.WaterSplash, _bobberPos, 0.75f);
             _vfx?.PlayImpact(ImpactVfxKind.TreeFallDust, _bobberPos, Vector3.up);
-            _player?.ShowToast("Line cast... wait for a bite!");
+            _player?.ShowToast(_isDeepCast ? "Deep-water cast... wait for a bite!" : "Line cast... wait for a bite!");
         }
 
         private void TickState(float dt)
@@ -184,8 +214,18 @@ namespace EmberIsle.Gameplay
         public ItemDataSO ResolveCatchForPosition(Vector3 worldPos)
         {
             RegionId reg = IslandRegionCatalog.GetRegionAt(worldPos).id;
-            string fishId = FishingRegionResolver.ResolveFishId(reg);
-            if (fishId == "LagoonPerch" && _lagoonPerch != null) return _lagoonPerch;
+            bool isNight = _dayNight != null && _dayNight.IsNight;
+            float luck = _player != null ? _player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.AnglerLuck) : 0f;
+            float depthY = IslandTopology.SampleHeight(worldPos.x, worldPos.z);
+            bool deep = _isDeepCast || depthY <= -0.75f;
+            string fishId = FishingRegionResolver.ResolveWeightedCatchId(reg, deep, isNight, luck, Random.value);
+            if (_catchableLookup.TryGetValue(fishId, out ItemDataSO matched) && matched != null)
+            {
+                return matched;
+            }
+
+            string fallbackId = FishingRegionResolver.ResolveFishId(reg);
+            if (fallbackId == "LagoonPerch" && _lagoonPerch != null) return _lagoonPerch;
             return _coastalTrout != null ? _coastalTrout : _lagoonPerch;
         }
 

@@ -5,59 +5,59 @@
 Assets/_Project/
 ├── Art/
 │   ├── Materials/           # URP Lit PBR multi-material sets (calibrated roughness/AO, MetalCopper/Bronze/Steel/Gold/Silver/ObsidianGlass/CrystalGem, Produce*/Leaf*/Petal*, Mat_PBR_EmberGlow HDR * 5.8f, Mat_FX_Flame/Smoke/Spark), Triplanar Terrain, Realistic Water, Foliage Wind, Skybox
-│   ├── Meshes/              # Character/ (CHAR_Survivor_Master.fbx 69-bone Humanoid w/ 30 finger bones & 14 hair bones, CHAR_Survivor_FPArms.fbx 44-bone 5-finger FP rig, EmberIsle_Survivor3P/FPArms AnimatorControllers), Items/ (62 Blender FBX props: 26 Lô 1 tools/weapons + 36 Lô 2 resources/minerals/gems/ingots), plus .asset meshes (71 remaining items, 13 build pieces, 10 nodes, creatures, 6-region terrain)
+│   ├── Meshes/              # Character/ (CHAR_Survivor_Master.fbx 69-bone Humanoid w/ 30 finger bones & 14 hair bones, CHAR_Survivor_FPArms.fbx 44-bone 5-finger FP rig, EmberIsle_Survivor3P/FPArms AnimatorControllers), Items/ (193 Blender FBX props: 26 Lô 1 tools/weapons + 36 Lô 2 resources/minerals/gems/ingots + 130 Lô 3 seafood/spices/culinary + PROP_Station_CookingPot.fbx), plus .asset meshes (71 remaining items, 13 legacy build pieces, 10 nodes, creatures, 6-region terrain)
 │   ├── Textures/PBR/        # 29+ seamless PBR triplets: 1024x1024 character/fabric triplets (Skin_Human, Hair_Strand, Cloth_Woven, Leather_Fabric, Eye_Sclera, Eye_Iris) + StudioSoftbox.cubemap + 512x512 world/nature triplets
-│   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, category/vital icons + ItemIcons/ (133 baked 256x256 transparent 3D PBR item sprite icons)
+│   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, category/vital icons + ItemIcons/ (263 baked 256x256 transparent 3D PBR item sprite icons)
 ├── Config/
 │   ├── Modes/               # SurvivalModeConfigSO (Survival, BloodMoonHardcore, CozySandbox w/ buildCostMultiplier & freeBuildCost)
 │   ├── Character/           # Default CharacterProfileSO asset (4 bodies, 8 hairs, 8 hair/skin tones, 5 eyes, 4 beards, 4 accessories, 6 outfits)
-│   ├── Items/               # 133 ItemDataSO assets (33 base/Stage 3 + 50 Batch 1 tiered resources/tools + 50 Batch 2 crops, seeds, fruits, flowers, herbs & infusions)
-│   ├── Recipes/             # 88 CraftingRecipeSO assets (22 base/Stage 3 + 32 Batch 1 + 34 Batch 2 recipes)
-│   ├── BuildPieces/         # 13 BuildPieceDataSO assets
-│   ├── Events/              # Dedicated SO Event Channel assets (incl. Stage 3 UI/Craft/Toast/Badge/Character channels)
+│   ├── Items/               # 263 ItemDataSO assets (33 base/Stage 3 + 50 Batch 1 + 50 Batch 2 + 130 Batch 3 seafood, spices & buffed culinary dishes)
+│   ├── Recipes/             # 188 CraftingRecipeSO assets (22 base/Stage 3 + 32 Batch 1 + 34 Batch 2 + 100 Batch 3 recipes)
+│   ├── BuildPieces/         # 14 BuildPieceDataSO assets (incl. interactive CookingPot)
+│   ├── Events/              # Dedicated SO Event Channel assets (incl. Ev_CookingPotSnapshot, Ev_CookingPotAction, UI/Craft/Toast/Badge/Character channels)
 │   └── GameFeelConfig.asset # GameFeelConfigSO (incl. torch light intensity/range/flicker, hair spring & foot IK tuning)
 ├── Narrative/
 │   └── emberisle_story.ink  # 3-Act branching Ink story (3 endings)
 ├── Prefabs/
-│   ├── Items_World/         # 133 physical 3D pickup prefabs (World_Torch w/ 4-layer upward fire VFX + lit flickering PointLight, LightShadows.None)
-│   ├── Items_Viewmodel/     # 133 first-person held 3D prefabs (Viewmodel_Torch w/ 4-layer upward fire VFX, shadowCastingMode Off)
-│   ├── BuildPieces/         # 13 snap-grid / station prefabs (incl. 15-crop CropPlot, DeadfallTrap & BrazierPalisade)
+│   ├── Items_World/         # 263 physical 3D pickup prefabs (World_Torch w/ 4-layer upward fire VFX + lit flickering PointLight, LightShadows.None)
+│   ├── Items_Viewmodel/     # 263 first-person held 3D prefabs (Viewmodel_Torch w/ 4-layer upward fire VFX, shadowCastingMode Off)
+│   ├── BuildPieces/         # 14 snap-grid / station prefabs (incl. 15-crop CropPlot, DeadfallTrap, BrazierPalisade & CookingPot)
 │   ├── Nodes/               # 10 resource node prefabs (incl. CopperVein, CoalVein, WildHerbPatch, WildFlowerPatch, AloeCluster; 215 placed across biomes)
 │   ├── Character/           # Prefab_Survivor_3P.prefab (Blender 5.3 + MPFB2 CC0 Humanoid 3P survivor w/ 4 bodies, 8 hairs w/ union scalp under-cap, 3 facial hairs, 3 accessories, 3 outfit details)
 │   └── Creatures/           # WildBoar & ShadowStalker prefabs
 ├── Scenes/
 │   └── EmberIsle_Main.unity # 6-region survival island scene (URP ACES Filmic, Bloom threshold 1.05 / intensity 0.34 / scatter 0.78)
 ├── Scripts/
-│   ├── Core/                # EmberIsle.Core.asmdef (Enums, Models incl. IslandWorldModel & SurvivalExpansionModels, CharacterProfileSO, EventChannels, HairSpringBone, HumanoidFootIkDriver, ItemGripResolver)
+│   ├── Core/                # EmberIsle.Core.asmdef (Enums incl. FoodBuffType, Models incl. IslandWorldModel, SurvivalExpansionModels & CookingPotModel, CharacterProfileSO, dedicated per-SO EventChannels, HairSpringBone, HumanoidFootIkDriver, ItemGripResolver)
 │   ├── Narrative/           # EmberIsle.Narrative.asmdef (InkStoryRunner, NarrativeManager)
-│   ├── Gameplay/            # EmberIsle.Gameplay.asmdef (Managers, SaveLoadManager, Farming/Fishing, Traps, BlueprintSiteInteractable, CharacterAppearanceSync, ViewmodelRigController, TorchLightFlicker, NightCreatureAI)
-│   ├── UI/                  # EmberIsle.UI.asmdef (Obsidian Slate & Warm Ember HUD, 3-Col Craft, BuildModeHud, ItemToast3DPanel, BloodMoonAlertBanner, DiegeticWorldBadgeController, CharacterCreationPanel, CharacterPreviewStageController, ItemPreviewStageController)
-│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder v21, EmberIsleAssetImporter, EmberIsleUiSceneBuilder, ItemIconBaker, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ProceduralCharacterMeshBuilder)
+│   ├── Gameplay/            # EmberIsle.Gameplay.asmdef (Managers, SaveLoadManager, Farming/Fishing, Traps, CookingPotStation, BlueprintSiteInteractable, CharacterAppearanceSync, ViewmodelRigController, TorchLightFlicker, NightCreatureAI)
+│   ├── UI/                  # EmberIsle.UI.asmdef (Obsidian Slate & Warm Ember HUD, 3-Col Craft, CookingPotPanel, BuildModeHud, ItemToast3DPanel, BloodMoonAlertBanner, DiegeticWorldBadgeController, CharacterCreationPanel, CharacterPreviewStageController, ItemPreviewStageController)
+│   └── Editor/              # EmberIsle.Editor.asmdef (EmberIsleProjectBuilder v22, EmberIsleAssetImporter, EmberIsleUiSceneBuilder, ItemIconBaker, ProceduralMeshPrimitives, ProceduralItemMeshGenerator, ProceduralArchetypeMeshBuilder, ProceduralArchetypeMeshBuilderBatch2, ItemCatalogBatch1Definitions, ItemCatalogBatch2Definitions, ItemCatalogBatch3Definitions, ProceduralCharacterMeshBuilder)
 ├── Shaders/
 │   ├── EmberIsle_StylizedLit.shader
 │   ├── EmberIsle_Water.shader
 │   ├── EmberIsle_PBRTerrain.shader
 │   └── EmberIsle_FoliageWind.shader
 └── Tests/
-    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (10 *Tests.cs files incl. CatalogIntegrityTests & UiAndCharacterTests — 32 tests)
-    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 10 visual + gameplay playtests)
+    ├── EditMode/            # EmberIsle.Tests.EditMode.asmdef (10 *Tests.cs files incl. CatalogIntegrityTests, Stage3ExpansionTests, NutritionAndVitalsTests & UiAndCharacterTests — 36 tests)
+    └── PlayMode/            # EmberIsle.Tests.PlayMode.asmdef (EmberIslePlaytestTests.cs — 11 visual + gameplay playtests)
 ```
 
 ## 2. Core Managers & Data Flow
-- `GameSessionManager`: Selects active `SurvivalModeConfigSO`, orchestrates **once-per-run** `CharacterCreationPanel` flow (`OpenCharacterCreationForTest()` / future `OpenCharacterCreationFromItem()` hook), manages pause/cursor lock/restart, notifies `DayNightController` and `WorldSpawnerDirector`.
+- `GameSessionManager`: Selects active `SurvivalModeConfigSO`, orchestrates **once-per-run** `CharacterCreationPanel` flow (`OpenCharacterCreationForTest()` / future `OpenCharacterCreationFromItem()` hook), manages `IsCookingPotOpen` / pause / cursor lock / restart, notifies `DayNightController` and `WorldSpawnerDirector`.
 - `SaveLoadManager`: Serializes `EmberIsleSaveData` JSON (day/time, weather, player position/yaw, respawn point, vitals, inventory, discovered regions, placed buildings via `PlacedBuildPieceMarker`, plus 6 character customization fields).
 - `WorldExplorationManager` & `WeatherController`: Track transitions across the 6 `IslandRegionCatalog` biomes and dynamic `WeatherState` shifts (rain auto-waters planted `CropPlotStation` beds).
-- `PlayerSurvivalController` -> raises `VitalsEventChannelSO`, `ItemEventChannelSO`, `InventorySnapshotEventChannelSO`, `ItemToastEventChannelSO`, and `CharacterProfileEventChannelSO` (synced to FP arms & 3P avatar via `CharacterAppearanceSync`).
+- `PlayerSurvivalController` -> applies **12 `FoodBuffType`** effects (via `NutritionModel`/`SurvivalVitalsModel` including `SovereignFeast` multi-stat aura, `SwiftStride`, `HunterStrike`, `BloodMoonFury`, `LumberjackMight`, `MinerFocus`, `ShadowWard`, `OceanHydration`, `EmberWarmth`, `IronLungs`, `VitalityRegen`, `AnglerLuck`), raises `VitalsEventChannelSO` (w/ `activeBuffsSummary`), `ItemEventChannelSO`, `InventorySnapshotEventChannelSO`, `ItemToastEventChannelSO`, and `CharacterProfileEventChannelSO` (synced to FP arms & 3P avatar via `CharacterAppearanceSync`).
 - `TorchLightFlicker` + `ViewmodelRigController`: Zero-GC 3-octave Perlin firelight flicker powering a single shadow-casting `HeldTorchLight` parented under `playerGo` (stays lit across both 1P & F5 3P; `tipOffset = (0, 0.52, 0.12)`, `10.6–13.6` intensity, `22m` range, `LightShadows.Soft` / `Medium` res) plus lit flickering `World_Torch` (`6.5` intensity, `11m` range, `LightShadows.None`), preserving `IWarmthSource` / `repelsShadowStalkers = true` (`warmthAura = 12f`).
-- `CoastalFishingController` & `CropPlotStation`: Coastal shoreline fishing (`FishingRod` -> `CoastalTrout` / `LagoonPerch`) and 15-crop multi-species farming (`BerrySeed`, `EmberHerbSeed`, `SunRootSeed`, plus 12 Batch 2 crops from `TurnipSeed` to `ChiliPepperSeed`) with reusable `WaterFlask` (`2x` speed, `Soil_Wet` swap).
-- `BaseBuildingController` & `BlueprintSiteInteractable`: Places `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (`IWarmthSource`), and incremental build sites respecting `CozySandbox` (`0.5x` / `freeBuildCost`), emitting `BuildModeStateEventChannelSO`.
-- `NightCreatureAI`: Patrol/hunt/flee behavior with fire recoil (`IWarmthSource`) and cached `TerrainCollider.Raycast` + non-alloc ground snapping (`SnapToGround`).
-- `EmberIsle.UI` Pure Event-Channel Layer: The 10 new/redesigned UI scripts (`SurvivalHudController`, `CraftingInventoryPanel`, `BuildModeHud`, `ContextualHudController`, `ItemToast3DPanel`, `BloodMoonAlertBanner`, `DiegeticWorldBadgeController`, `UiMicroInteraction`, `CharacterCreationPanel`, `CharacterPreviewStageController`) plus `ItemPreviewStageController` & `NarrativeDialoguePanel` communicate strictly via Event Channels (`0` `EmberIsle.Gameplay` refs); only legacy `CompassAndMapHud` and `GameModeMenuPanel` retain pre-existing `EmberIsle.Gameplay` refs.
+- `CoastalFishingController`, `CropPlotStation` & `CookingPotStation`: Coastal shoreline fishing (`FishingRod` -> **52-species weighted table** by Region × Depth × Day/Night × `AnglerLuck`), 15-crop multi-species farming (`BerrySeed`, `EmberHerbSeed`, `SunRootSeed`, plus 12 Batch 2 crops) with reusable `WaterFlask` (`2x` speed, `Soil_Wet` swap), and interactive `CookingPotStation` (`Fuel` + `3 Ingredients` + `2 Spices` + `Output`, `IWarmthSource`, `IStationProvider`, `IWorldBadgeSource`, filtered purely to `CookingPot` & edible/spice `Campfire` recipes).
+- `BaseBuildingController` & `BlueprintSiteInteractable`: Places `DeadfallTrapStation` (`4` charges, rearm/repair), `BrazierPalisadeStation` (`IWarmthSource`), `CookingPotStation`, and incremental build sites respecting `CozySandbox` (`0.5x` / `freeBuildCost`), emitting `BuildModeStateEventChannelSO`.
+- `NightCreatureAI`: Patrol/hunt/flee behavior with fire recoil (`IWarmthSource`), `ShadowWard` damage reduction hook (`isShadowStalker: true`), and cached `TerrainCollider.Raycast` + non-alloc ground snapping (`SnapToGround`).
+- `EmberIsle.UI` Pure Event-Channel Layer: The **11** new/redesigned UI scripts (`SurvivalHudController`, `CraftingInventoryPanel`, `CookingPotPanel`, `BuildModeHud`, `ContextualHudController`, `ItemToast3DPanel`, `BloodMoonAlertBanner`, `DiegeticWorldBadgeController`, `UiMicroInteraction`, `CharacterCreationPanel`, `CharacterPreviewStageController`) plus `ItemPreviewStageController` & `NarrativeDialoguePanel` communicate strictly via Event Channels (`0` `EmberIsle.Gameplay` refs); only legacy `CompassAndMapHud` and `GameModeMenuPanel` retain pre-existing `EmberIsle.Gameplay` refs.
 
 ## 3. 4-Stage Hard Gate Tracker
 | Stage | Goal | Hard Gate Status |
 | :--- | :--- | :--- |
 | **1. Greybox Prototype** | FPS locomotion, gather-thunk, inventory, campfire warmth | Complete (included in Vertical Slice architecture) |
 | **2. Vertical Slice** | 24 bespoke 3D items, URP PBR shaders, 3 modes, base building, Blood Moon AI, Ink story, HUD + 3D inspect preview | **Verified** |
-| **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1 & 2 + 3D Hotbar Icons + Sculpted Hair/Torch (`v19`) + Spine/Locomotion/Rigidbody (`v20`) + Lô 2 Blender FBX (`v21`) Complete:** Matte Pacific Northwest PBR & Triplanar terrain, F5 3-mode camera (`F6` QuickSave), **Blender 5.3 + MPFB2 CC0 69-bone Humanoid 3P survivor (`30,528` tris on `Body_0`)** w/ normalized finger Bone Rolls (`0.0143–0.0155m`), **all 8 hairstyles (`Hair_0..7`) w/ union scalp under-cap (`0` pokes)**, **17 upgraded 3P clips (`v20`)** + **4-layer `EmberIsle_Survivor3P`** + **HairSpringBone** + **`HumanoidFootIkDriver`** + **`CharacterAppearanceSync`** + **`FirstPersonController` `Rigidbody` + `CapsuleCollider`**, **Realistic Night `Torch` Lighting**, **62/133 Blender FBX PBR props** (`26` Lô 1 tools/weapons + `36` Lô 2 woods/stones/ores/minerals/gems/ingots/fasteners via `ArtSource/Blender/build_batch2_resources.py` & `PROPS_Batch2_Resources.blend`, `36` legacy `Mesh_Item_*.asset` removed, `133/133` icons re-baked 256×256), **133 items / 88 recipes / 13 build pieces / 15 farmable crops**, 215 island nodes. *(Đợt 3–6 queued)* | **Verified (`32/32` EditMode + `10/10` PlayMode Passed, `0` shadow/console warnings)** |
-| **4. Polish & Profiling** | Unity Profiler draw-call / GC pass, extended soak test, clean player build | Planned |
+| **3. Content Production** | **Wave 1 + Wave 2 + Gói 1 + Gói 2 Đợt 1–3 + 3D Hotbar Icons + Sculpted Hair/Torch (`v19`) + Spine/Locomotion/Rigidbody (`v20`) + Lô 2 Blender FBX (`v21`) + Đợt 3 Seafood/Spices/Culinary/`CookingPot` (`v22`) Complete:** Matte Pacific Northwest PBR & Triplanar terrain, F5 3-mode camera (`F6` QuickSave), **Blender 5.3 + MPFB2 CC0 69-bone Humanoid 3P survivor (`30,528` tris on `Body_0`)**, **all 8 hairstyles (`Hair_0..7`) w/ union scalp under-cap (`0` pokes)**, **17 upgraded 3P clips (`v20`)** + **4-layer `EmberIsle_Survivor3P`** (`Land <-> StandingLocomotion` ping-pong fixed in `v22`) + **HairSpringBone** + **`HumanoidFootIkDriver`** + **`CharacterAppearanceSync`** + **`FirstPersonController` `Rigidbody` + `CapsuleCollider`**, **Realistic Night `Torch` Lighting**, **193 Blender FBX PBR props** (`192/263` item FBXs + `PROP_Station_CookingPot.fbx`), **`263/263` top-facing `-X` 256×256 icons**, **263 items / 188 recipes / 14 build pieces / 15 crops / 52 fish species / 12 `FoodBuffType`**, interactive `CookingPotStation`/`CookingPotPanel`, 215 island nodes. *(Đợt 4–6 queued)* | **Verified (`36/36` EditMode + `11/11` PlayMode Passed, `0` `No script asset` warnings)** |
+| **4. Polish & Profiling** | Unity Profiler draw-call / GC pass (`0 B/frame`), 1P Torch flame framing polish, extended soak test, clean Release Player build | **Planned (awaiting Profiler plan approval)** |

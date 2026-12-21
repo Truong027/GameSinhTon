@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_146_CitrusPanFlounder
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 146_CitrusPanFlounder
+  outputItem: {fileID: 11400000, guid: ee9531d2a9826584ebeeb7220e6555d3, type: 2}
+  outputCount: 1
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: fd0ac0abf54a6bd46a692e4927ee4137, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 8f39350ddace49349877d7e5276b028f, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 15272a0eebe0ada47ac59e43c324e1ac, type: 2}
+    count: 1

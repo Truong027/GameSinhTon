@@ -31,10 +31,11 @@ namespace EmberIsle.Gameplay
         public bool IsModeMenuOpen { get; private set; }
         public bool IsCharacterCreatorOpen { get; private set; }
         public bool IsInventoryOpen { get; private set; }
+        public bool IsCookingPotOpen { get; private set; }
         public bool HasCreatedCharacter => _activeAppearance.hasCreatedCharacter;
         public CharacterAppearanceData ActiveAppearance => _activeAppearance;
         public bool IsPaused => IsModeMenuOpen || IsCharacterCreatorOpen;
-        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsCharacterCreatorOpen || IsInventoryOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
+        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsCharacterCreatorOpen || IsInventoryOpen || IsCookingPotOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
 
         public event System.Action OnSessionUiStateChanged;
 
@@ -116,6 +117,11 @@ namespace EmberIsle.Gameplay
                 {
                     _exploration.SetMapOpen(false);
                 }
+                else if (IsCookingPotOpen)
+                {
+                    SetCookingPotOpen(false);
+                    return;
+                }
                 else if (IsInventoryOpen)
                 {
                     IsInventoryOpen = false;
@@ -129,9 +135,16 @@ namespace EmberIsle.Gameplay
             }
             else if (_input.ToggleInventoryPressed && !IsModeMenuOpen && !IsCharacterCreatorOpen && (_narrative == null || !_narrative.IsDialogueOpen))
             {
-                IsInventoryOpen = !IsInventoryOpen;
-                SyncCursorState();
-                OnSessionUiStateChanged?.Invoke();
+                if (IsCookingPotOpen)
+                {
+                    SetCookingPotOpen(false);
+                }
+                else
+                {
+                    IsInventoryOpen = !IsInventoryOpen;
+                    SyncCursorState();
+                    OnSessionUiStateChanged?.Invoke();
+                }
             }
             else
             {
@@ -271,6 +284,27 @@ namespace EmberIsle.Gameplay
         public void SetInventoryOpen(bool open)
         {
             IsInventoryOpen = open;
+            if (open && IsCookingPotOpen)
+            {
+                IsCookingPotOpen = false;
+                CookingPotStation.CloseActivePotWithoutSession();
+            }
+            SyncCursorState();
+            OnSessionUiStateChanged?.Invoke();
+        }
+
+        public void SetCookingPotOpen(bool open)
+        {
+            IsCookingPotOpen = open;
+            if (open)
+            {
+                IsInventoryOpen = false;
+                _exploration?.SetMapOpen(false);
+            }
+            else
+            {
+                CookingPotStation.CloseActivePotWithoutSession();
+            }
             SyncCursorState();
             OnSessionUiStateChanged?.Invoke();
         }

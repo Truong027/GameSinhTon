@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_109_DashiKelpBroth
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 109_DashiKelpBroth
+  outputItem: {fileID: 11400000, guid: 5314b0194a9649f498bf72350aa5173f, type: 2}
+  outputCount: 2
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: 5632bea196d5a3547971812c10b54d65, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: 03423418ed3a1e34eb9a6357cf420326, type: 2}
+    count: 1

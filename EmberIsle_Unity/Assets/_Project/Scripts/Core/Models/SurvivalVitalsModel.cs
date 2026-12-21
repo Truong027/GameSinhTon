@@ -1,3 +1,4 @@
+using System.Text;
 using UnityEngine;
 
 namespace EmberIsle.Core
@@ -6,6 +7,7 @@ namespace EmberIsle.Core
     {
         private float _baseMaxHp;
         private float _baseMaxStamina;
+        private readonly StringBuilder _buffSummarySb = new StringBuilder(128);
 
         public NutritionModel Nutrition { get; } = new NutritionModel(3);
 
@@ -57,7 +59,7 @@ namespace EmberIsle.Core
             RestedRemainingSeconds = 0f;
         }
 
-        public void Tick(float deltaTime, float ambientTempCelsius, float warmthSourceBonus, bool sheltered, bool hasFireNearby, bool sprinting)
+        public void Tick(float deltaTime, float ambientTempCelsius, float warmthSourceBonus, bool sheltered, bool hasFireNearby, bool sprinting, bool isNight = false)
         {
             if (deltaTime <= 0f || IsDead) return;
 
@@ -78,14 +80,22 @@ namespace EmberIsle.Core
                 RestedRemainingSeconds = Mathf.Max(0f, RestedRemainingSeconds - deltaTime);
             }
 
-            // Thirst drain (0.38/sec baseline, slower when sheltered)
+            // Food Buff multipliers (capped for Blood Moon balance)
+            float hydrationReduce = Mathf.Clamp(Nutrition.GetBuffTotal(FoodBuffType.OceanHydration), 0f, 0.55f);
+            float coldReduce = Mathf.Clamp(Nutrition.GetBuffTotal(FoodBuffType.EmberWarmth), 0f, 0.55f);
+            float lungsBonus = Mathf.Clamp(Nutrition.GetBuffTotal(FoodBuffType.IronLungs), 0f, 0.50f);
+            float nightFuryStam = isNight ? Mathf.Min(0.20f, Nutrition.GetBuffTotal(FoodBuffType.BloodMoonFury)) : 0f;
+            float regenBonus = Mathf.Clamp(Nutrition.GetBuffTotal(FoodBuffType.VitalityRegen), 0f, 2.5f);
+
+            // Thirst drain (0.38/sec baseline, slower when sheltered or hydrated buff active)
             float shelterFactor = sheltered ? 0.65f : 1f;
-            float thirstDrain = 0.38f * ThirstDrainMultiplier * shelterFactor * deltaTime;
+            float thirstDrain = 0.38f * ThirstDrainMultiplier * shelterFactor * (1f - hydrationReduce) * deltaTime;
             Thirst = Mathf.Clamp(Thirst - thirstDrain, 0f, MaxThirst);
 
-            // Warmth dynamics: target equilibrium from ambientTemp + shelter + fire/torch
+            // Warmth dynamics: target equilibrium from ambientTemp + shelter + fire/torch + EmberWarmth buff
             float shelterWarmthBonus = sheltered ? 10f : 0f;
-            float effectiveTemp = ambientTempCelsius + warmthSourceBonus + shelterWarmthBonus;
+            float buffWarmthBonus = coldReduce * 14f;
+            float effectiveTemp = ambientTempCelsius + warmthSourceBonus + shelterWarmthBonus + buffWarmthBonus;
             float comfortThreshold = 18f;
 
             if (effectiveTemp >= comfortThreshold)
@@ -96,11 +106,11 @@ namespace EmberIsle.Core
             else
             {
                 float coldSeverity = (comfortThreshold - effectiveTemp) * 0.18f;
-                Warmth = Mathf.Clamp(Warmth - coldSeverity * WarmthDrainMultiplier * deltaTime, 0f, MaxWarmth);
+                Warmth = Mathf.Clamp(Warmth - coldSeverity * WarmthDrainMultiplier * (1f - coldReduce) * deltaTime, 0f, MaxWarmth);
             }
 
             // Stamina regen vs sprint drain
-            float restedStaminaMult = IsRested ? 1.3f : 1f;
+            float restedStaminaMult = (IsRested ? 1.3f : 1f) * (1f + lungsBonus + nightFuryStam);
             float thirstStaminaMult = Thirst <= 15f ? 0.45f : 1f;
             if (sprinting)
             {
@@ -121,10 +131,10 @@ namespace EmberIsle.Core
             {
                 Hp = Mathf.Max(0f, Hp - 1.5f * deltaTime);
             }
-            else if (Nutrition.BonusMaxHp > 0f && Thirst > 30f && Warmth > 30f && Hp < MaxHp)
+            else if (Hp < MaxHp && ((Nutrition.BonusMaxHp > 0f && Thirst > 30f && Warmth > 30f) || (regenBonus > 0f && Thirst > 15f && Warmth > 15f)))
             {
-                float healRate = IsRested ? 1.6f : 0.7f;
-                Hp = Mathf.Min(MaxHp, Hp + healRate * deltaTime);
+                float baseRate = (Nutrition.BonusMaxHp > 0f && Thirst > 30f && Warmth > 30f) ? (IsRested ? 1.6f : 0.7f) : 0f;
+                Hp = Mathf.Min(MaxHp, Hp + (baseRate + regenBonus) * deltaTime);
             }
         }
 
@@ -191,6 +201,7 @@ namespace EmberIsle.Core
 
         public VitalsSnapshot ToSnapshot()
         {
+            Nutrition.WriteActiveBuffSummary(_buffSummarySb);
             return new VitalsSnapshot
             {
                 hp = Hp,
@@ -205,7 +216,8 @@ namespace EmberIsle.Core
                 isRested = IsRested,
                 slot0 = ToSlotSnapshot(0),
                 slot1 = ToSlotSnapshot(1),
-                slot2 = ToSlotSnapshot(2)
+                slot2 = ToSlotSnapshot(2),
+                activeBuffsSummary = _buffSummarySb.Length > 0 ? _buffSummarySb.ToString() : string.Empty
             };
         }
 

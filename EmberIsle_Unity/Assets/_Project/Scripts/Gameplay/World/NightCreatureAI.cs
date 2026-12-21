@@ -108,7 +108,7 @@ namespace EmberIsle.Gameplay
                         _attackCooldown = 1.35f;
                         _animator?.TriggerAttackLunge();
                         _sfx?.PlaySfx(SfxKind.StalkerHiss, transform.position, 0.8f);
-                        _player.ReceiveEnemyDamage(_attackDamage * (bloodMoon ? 1.35f : 1f));
+                        _player.ReceiveEnemyDamage(_attackDamage * (bloodMoon ? 1.35f : 1f), isShadowStalker: true);
                     }
                 }
                 else

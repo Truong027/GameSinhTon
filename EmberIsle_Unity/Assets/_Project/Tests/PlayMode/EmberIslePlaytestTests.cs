@@ -2085,5 +2085,213 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 2 Resources FBX PlayMode playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 2 Resources FBX PlayMode playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_Batch3CulinaryAndCookingPot_VisualCritique()
+        {
+            SceneManager.LoadScene("EmberIsle_Main", LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            DayNightController dnCtrl = Object.FindAnyObjectByType<DayNightController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CookingPotStation pot = Object.FindAnyObjectByType<CookingPotStation>();
+            CookingPotPanel potPanel = Object.FindAnyObjectByType<CookingPotPanel>();
+            CraftingInventoryPanel craftPanel = Object.FindAnyObjectByType<CraftingInventoryPanel>();
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(dnCtrl);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(pot, "Pre-placed CookingPotStation missing in Castaway Cove.");
+            Assert.IsNotNull(potPanel, "CookingPotPanel missing on HUD Canvas.");
+            Assert.IsNotNull(craftPanel, "CraftingInventoryPanel missing.");
+
+            Camera mainCam = Camera.main;
+            Assert.IsNotNull(mainCam);
+            Component cinBrain = mainCam.GetComponent("CinemachineBrain");
+            bool prevBrain = cinBrain is Behaviour bi && bi.enabled;
+            bool prevFpsEnabled = fps.enabled;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            Transform origCamParent = mainCam.transform.parent;
+
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            RenderMode origHudMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+            Camera origHudCam = hudCanvas != null ? hudCanvas.worldCamera : null;
+            float origPlaneDist = hudCanvas != null ? hudCanvas.planeDistance : 1f;
+            bool origHudEnabled = hudCanvas != null && hudCanvas.enabled;
+
+            var spawned = new System.Collections.Generic.List<GameObject>(16);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO found = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (found == null) found = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return found;
+            }
+
+            try
+            {
+                session.ResumeGame();
+                dnCtrl.RestoreTime(1, 0.42f);
+                vmRig.SetEquippedItem(null, 1f);
+                yield return null;
+
+                // 1. Showcase 15 representative Batch 3 FBX props right beside CookingPot
+                string[] ids =
+                {
+                    "Lionfish", "BluefinTuna", "SpinyLobster", "KingCrab", "ReefOctopus",
+                    "RefinedSeaSalt", "SunflowerCookingOil", "SpicyChiliOil", "OysterGlaze", "EmberSpiceRub",
+                    "CharredSardineSkewer", "CoconutCrabCurry", "NoriTunaRoll", "RoyalTidepoolRamen", "SovereignOceanFeast"
+                };
+
+                GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+                MeshCollider terrainCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+                Vector3 anchor = pot.transform.position + new Vector3(-2.6f, 0f, -2.0f);
+                float baseY = TryRaycastTerrain(terrainCol, anchor.x, anchor.z, out RaycastHit aHit) ? aHit.point.y : pot.transform.position.y;
+
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    ItemDataSO it = LoadItem(ids[i]);
+                    Assert.IsNotNull(it, $"Missing Batch 3 item: {ids[i]}");
+                    int r = i / 5;
+                    int c = i % 5;
+                    float x = anchor.x + (c - 2) * 0.56f;
+                    float z = anchor.z + r * 0.58f;
+                    float gy = TryRaycastTerrain(terrainCol, x, z, out RaycastHit gHit) ? gHit.point.y : baseY;
+                    GameObject go = Object.Instantiate(it.worldPrefab, new Vector3(x, gy + 0.14f, z), Quaternion.Euler(14f, 18f - c * 7f, 0f));
+                    foreach (Rigidbody rb in go.GetComponentsInChildren<Rigidbody>(true)) { rb.isKinematic = true; rb.useGravity = false; }
+                    foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                    go.transform.localScale = Vector3.one * 1.45f;
+                    spawned.Add(go);
+                }
+
+                fps.enabled = false;
+                if (cinBrain is Behaviour brainOff) brainOff.enabled = false;
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = new Vector3(anchor.x + 0.25f, baseY + 1.55f, anchor.z - 1.95f);
+                mainCam.transform.LookAt(new Vector3(anchor.x + 0.25f, baseY + 0.22f, anchor.z + 0.72f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v22_seafood_world_props.png");
+
+                // 2. Open CookingPot UI, deposit fuel + seafood + spice, match SovereignOceanFeast, cook & collect
+                CookingPotActionEventChannelSO potActEv = FindLoadedAsset<CookingPotActionEventChannelSO>("Ev_CookingPotAction");
+                Assert.IsNotNull(potActEv, "Ev_CookingPotAction missing.");
+
+                ItemDataSO wood = LoadItem("WoodLog");
+                ItemDataSO oarfish = LoadItem("CrimsonOarfish");
+                ItemDataSO lobster = LoadItem("SpinyLobster");
+                ItemDataSO caviar = LoadItem("GoldenCaviar");
+                ItemDataSO rub = LoadItem("EmberSpiceRub");
+                ItemDataSO feast = LoadItem("SovereignOceanFeast");
+
+                player.Inventory.Clear();
+                player.Inventory.SetSlotDirect(0, wood, 5, 0f);
+                player.Inventory.SetSlotDirect(1, oarfish, 2, 0f);
+                player.Inventory.SetSlotDirect(2, lobster, 2, 0f);
+                player.Inventory.SetSlotDirect(3, caviar, 2, 0f);
+                player.Inventory.SetSlotDirect(4, rub, 3, 0f);
+                player.Inventory.NotifyChanged();
+
+                pot.OpenForPlayer();
+                Assert.IsTrue(session.IsCookingPotOpen);
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.DepositInventorySlot, index = 0 });
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.DepositInventorySlot, index = 1 });
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.DepositInventorySlot, index = 2 });
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.DepositInventorySlot, index = 3 });
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.DepositInventorySlot, index = 4 });
+                Assert.IsNotNull(pot.Model.MatchedRecipe, "CookingPot must match SovereignOceanFeast.");
+                Assert.AreEqual(feast, pot.Model.MatchedRecipe.outputItem);
+
+                if (hudCanvas != null)
+                {
+                    hudCanvas.enabled = true;
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 0.35f;
+                }
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v22_cooking_pot_ui.png");
+
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.StartCook });
+                Assert.IsTrue(pot.Model.IsCooking, "CookingPot should enter simmering state.");
+                pot.Model.Tick(6.0f, out ItemDataSO doneDish, out int doneCount);
+                Assert.AreEqual(feast, doneDish);
+                Assert.AreEqual(1, doneCount);
+                potActEv.Raise(new CookingPotAction { kind = PotActionKind.WithdrawOutput });
+                Assert.GreaterOrEqual(player.Inventory.CountOf(feast), 1, "Player must receive SovereignOceanFeast from pot.");
+                session.SetCookingPotOpen(false);
+
+                // 3. Eat 3 unique buffed culinary dishes & verify Vitals HUD + Buff readout + Hotbar
+                ItemDataSO tunaSteak = LoadItem("EmberSpicedTunaSteak");
+                ItemDataSO ceviche = LoadItem("LagoonCeviche");
+                ItemDataSO miso = LoadItem("KelpDashiMisoSoup");
+                player.Inventory.SetSlotDirect(5, tunaSteak, 2, 0f);
+                player.Inventory.SetSlotDirect(6, ceviche, 2, 0f);
+                player.Inventory.SetSlotDirect(7, miso, 2, 0f);
+                player.Inventory.NotifyChanged();
+                Assert.IsTrue(player.Vitals.ApplyConsumable(feast, out _));
+                Assert.IsTrue(player.Vitals.ApplyConsumable(tunaSteak, out _));
+                Assert.IsTrue(player.Vitals.ApplyConsumable(ceviche, out _));
+                Assert.Greater(player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.HunterStrike), 0.25f);
+                Assert.Greater(player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.OceanHydration), 0.45f);
+                Assert.Greater(player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.SwiftStride), 0.05f);
+                player.SelectHotbar(5);
+                yield return new WaitForSeconds(0.20f);
+                CaptureCameraPng(mainCam, "v22_culinary_hotbar_buffs.png");
+
+                // 4. Verify CraftingInventoryPanel search on Batch 3 Food tab
+                session.SetInventoryOpen(true);
+                craftPanel.SetActiveTab(true);
+                craftPanel.SetFilter(CraftingInventoryPanel.RecipeFilterTab.Food);
+                UnityEngine.UI.InputField searchInput = craftPanel.GetComponentInChildren<UnityEngine.UI.InputField>(true);
+                UnityEngine.UI.ScrollRect recipeScroll = craftPanel.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true);
+                Assert.IsNotNull(searchInput);
+                Assert.IsNotNull(recipeScroll);
+                searchInput.text = "Lobster";
+                yield return null;
+                int lobsterRows = 0;
+                for (int i = 0; i < recipeScroll.content.childCount; i++)
+                {
+                    if (recipeScroll.content.GetChild(i).gameObject.activeSelf) lobsterRows++;
+                }
+                Assert.GreaterOrEqual(lobsterRows, 2, "Search 'Lobster' must show >= 2 culinary recipes.");
+                searchInput.text = string.Empty;
+                session.SetInventoryOpen(false);
+            }
+            finally
+            {
+                for (int i = 0; i < spawned.Count; i++) { if (spawned[i] != null) Object.Destroy(spawned[i]); }
+                session.SetCookingPotOpen(false);
+                session.SetInventoryOpen(false);
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origHudMode;
+                    hudCanvas.worldCamera = origHudCam;
+                    hudCanvas.planeDistance = origPlaneDist;
+                    hudCanvas.enabled = origHudEnabled;
+                }
+                if (mainCam != null)
+                {
+                    mainCam.transform.SetParent(origCamParent, false);
+                    mainCam.transform.position = origCamPos;
+                    mainCam.transform.rotation = origCamRot;
+                }
+                if (cinBrain is Behaviour brainRestore) brainRestore.enabled = prevBrain;
+                fps.enabled = prevFpsEnabled;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during Batch 3 Culinary & CookingPot playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow atlas warnings logged during Batch 3 Culinary & CookingPot playtest.");
+        }
     }
 }

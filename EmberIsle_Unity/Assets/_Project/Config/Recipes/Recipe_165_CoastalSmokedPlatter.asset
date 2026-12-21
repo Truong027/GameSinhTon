@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_165_CoastalSmokedPlatter
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 165_CoastalSmokedPlatter
+  outputItem: {fileID: 11400000, guid: d519ecd070e69424e9176cdebf93d85a, type: 2}
+  outputCount: 1
+  requiredStation: 4
+  ingredients:
+  - item: {fileID: 11400000, guid: 51b51985998853949941cce0edcf17cd, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: c47d7c1af4d54d44d8f5307483fd1b37, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: 3ac14f185c026f548811e843bde5ebf4, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: e229d5fb2dbfb0b4085826c1ed176f91, type: 2}
+    count: 1

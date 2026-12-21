@@ -1,4 +1,5 @@
 using System;
+using System.Text;
 using UnityEngine;
 
 namespace EmberIsle.Core
@@ -151,6 +152,70 @@ namespace EmberIsle.Core
             for (int i = 0; i < _slots.Length; i++)
             {
                 _slots[i] = default;
+            }
+        }
+
+        public bool HasBuff(FoodBuffType type)
+        {
+            if (type == FoodBuffType.None) return false;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (_slots[i].IsActive && _slots[i].food.foodBuffType == type) return true;
+            }
+            return false;
+        }
+
+        public float GetBuffTotal(FoodBuffType type)
+        {
+            if (type == FoodBuffType.None) return 0f;
+            float sum = 0f;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (!_slots[i].IsActive) continue;
+                ItemDataSO f = _slots[i].food;
+                if (f.foodBuffType == type)
+                {
+                    sum += f.foodBuffMagnitude;
+                }
+                else if (f.foodBuffType == FoodBuffType.SovereignFeast)
+                {
+                    // Sovereign Feast blends balanced multi-stat aura
+                    switch (type)
+                    {
+                        case FoodBuffType.SwiftStride: sum += 0.10f; break;
+                        case FoodBuffType.IronLungs: sum += 0.20f; break;
+                        case FoodBuffType.VitalityRegen: sum += 1.0f; break;
+                        case FoodBuffType.HunterStrike: sum += 0.15f; break;
+                        case FoodBuffType.EmberWarmth: sum += 0.20f; break;
+                        case FoodBuffType.OceanHydration: sum += 0.20f; break;
+                        case FoodBuffType.AnglerLuck: sum += 0.25f; break;
+                        case FoodBuffType.ShadowWard: sum += 0.15f; break;
+                    }
+                }
+            }
+            return sum;
+        }
+
+        public void WriteActiveBuffSummary(StringBuilder sb)
+        {
+            if (sb == null) return;
+            sb.Clear();
+            bool any = false;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                if (!_slots[i].IsActive) continue;
+                ItemDataSO f = _slots[i].food;
+                if (f.foodBuffType == FoodBuffType.None) continue;
+                if (any) sb.Append("  ·  ");
+                if (!string.IsNullOrEmpty(f.foodBuffSummary))
+                {
+                    sb.Append(f.foodBuffSummary);
+                }
+                else
+                {
+                    sb.Append(f.foodBuffType.ToString());
+                }
+                any = true;
             }
         }
     }
