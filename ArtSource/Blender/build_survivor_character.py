@@ -2616,6 +2616,399 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
 
     build_directional_stride("Anim_CrouchWalk", 24, 1.0, 0.0, 0.32, 0.020, 0.42, -0.34, 0.28, 0.36, pelvis_yaw=0.10, pelvis_roll=0.055, pitch_pulse_amp=0.022)
 
+    # 3b. v28b Full In-Place Survival Action Suite (9 Bezier actions, XY root = 0, curled fingers on every Layer 3 frame)
+    hips_rest_z = arm.data.bones["Hips"].head_local.z
+    sit_drop = -(hips_rest_z - 0.16)
+
+    # Anim_SitIdle (0..48, looping calm ground sit w/ relaxed C-curve breathing spine)
+    act_sit = bpy.data.actions.new("Anim_SitIdle")
+    act_sit.use_fake_user = True
+    arm.animation_data.action = act_sit
+    for f in range(0, 49, 4):
+        clear_pose()
+        ph = (f / 48.0) * math.tau
+        br = 0.5 - 0.5 * math.cos(ph)
+        br_u = 0.5 - 0.5 * math.cos(ph - 0.35)
+        yaw_s = math.sin(ph) * 0.05
+        arm.pose.bones["Hips"].location = (0.0, 0.0, sit_drop - br * 0.008)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.10 + br * 0.015)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.06 + br * 0.024)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.03 - br_u * 0.016)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.08) @ Quaternion((0, 0, 1), yaw_s * 0.45)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.06) @ Quaternion((0, 0, 1), yaw_s)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.52, -0.84, -0.06)), update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.52, -0.84, -0.06)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", Vector((-0.78, 0.56, -0.10)), update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", Vector((0.78, 0.56, -0.10)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftFoot", Vector((-0.45, -0.85, -0.12)), update=False)
+        aim_bone_world_y(arm, "RightFoot", Vector((0.45, -0.85, -0.12)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.18, -0.26, -0.94)), update=False)
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.18, -0.26, -0.94)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.06, -0.78, -0.60)), update=False)
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.06, -0.78, -0.60)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftHand", Vector((0.04, -0.82, -0.54)), update=False)
+        aim_bone_world_y(arm, "RightHand", Vector((-0.04, -0.82, -0.54)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+        key_all(f)
+    smooth_action_fcurves(act_sit)
+
+    # Anim_GatherPickup (0..22, non-looping full-body stoop to grab items/herbs)
+    act_gather = bpy.data.actions.new("Anim_GatherPickup")
+    act_gather.use_fake_user = True
+    arm.animation_data.action = act_gather
+    for f in range(0, 23, 2):
+        clear_pose()
+        t = f / 22.0
+        if 0.42 <= t <= 0.58:
+            d = 1.0
+        elif t < 0.42:
+            d = max(0.0, math.sin((t / 0.42) * math.pi * 0.5)) ** 1.15
+        else:
+            d = max(0.0, math.cos(((t - 0.58) / 0.42) * math.pi * 0.5)) ** 1.15
+        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.32 * d)
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.30 * d) @ Quaternion((0, 0, 1), -0.10 * d)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.24 * d) @ Quaternion((0, 0, 1), -0.08 * d)
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.12 * d)
+        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.22 * d)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.06, -0.58 * d - 0.04, -0.88 + 0.20 * d)), update=False)
+        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.06, -0.58 * d - 0.04, -0.88 + 0.20 * d)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.02, 0.62 * d + 0.06, -0.86 + 0.16 * d)), update=False)
+        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.02, 0.62 * d + 0.06, -0.86 + 0.16 * d)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftFoot", Vector((0.0, -0.94, -0.18)), update=False)
+        aim_bone_world_y(arm, "RightFoot", Vector((0.0, -0.94, -0.18)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.10, -0.52 * d - 0.08, -0.84)), update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.18, 0.20 * d - 0.08, -0.94)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", Vector((0.02, -0.35 * d - 0.16, -0.92)), update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.06, -0.25, -0.94)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", Vector((0.04, -0.60 * d - 0.25, -0.78)), update=False)
+        aim_bone_world_y(arm, "LeftHand", Vector((0.04, -0.25, -0.94)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "pinch" if 0.42 <= t <= 0.72 else "open")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        key_all(f)
+    smooth_action_fcurves(act_gather)
+
+    # Anim_ChopTree (0..22, non-looping lateral-diagonal woodchop w/ both hands gripping)
+    act_chop = bpy.data.actions.new("Anim_ChopTree")
+    act_chop.use_fake_user = True
+    arm.animation_data.action = act_chop
+    for f in range(0, 23, 2):
+        clear_pose()
+        t = f / 22.0
+        if t < 0.34:
+            w = t / 0.34
+            sp_yaw, ch_yaw, uch_yaw = -0.30 * w, -0.26 * w, -0.14 * w
+            sp_pitch = -0.08 * w
+            r_up = Vector((-0.56, 0.16 * w, -0.42 + 0.88 * w))
+            r_lo = Vector((-0.24, -0.32 + 0.12 * w, -0.20 + 0.84 * w))
+            l_up = Vector((-0.18 * w, -0.52, -0.40 + 0.56 * w))
+            l_lo = Vector((-0.26 * w, -0.62, 0.18 + 0.48 * w))
+        elif t < 0.60:
+            s = (t - 0.34) / 0.26
+            sp_yaw = -0.30 + 0.64 * s
+            ch_yaw = -0.26 + 0.58 * s
+            uch_yaw = -0.14 + 0.34 * s
+            sp_pitch = -0.08 + 0.22 * s
+            r_up = Vector((-0.56 + 0.92 * s, -0.82 * s, 0.46 - 0.96 * s))
+            r_lo = Vector((-0.24 + 0.68 * s, -0.20 - 0.68 * s, 0.64 - 0.94 * s))
+            l_up = Vector((-0.18 + 0.54 * s, -0.52 - 0.24 * s, 0.16 - 0.66 * s))
+            l_lo = Vector((-0.26 + 0.64 * s, -0.62 - 0.18 * s, 0.66 - 0.98 * s))
+        else:
+            r = (t - 0.60) / 0.40
+            sp_yaw = 0.34 * (1.0 - r)
+            ch_yaw = 0.32 * (1.0 - r)
+            uch_yaw = 0.20 * (1.0 - r)
+            sp_pitch = 0.14 * (1.0 - r)
+            r_up = Vector((0.36 * (1.0 - r) - 0.20 * r, -0.82 * (1.0 - r) - 0.26 * r, -0.50 - 0.42 * r))
+            r_lo = Vector((0.44 * (1.0 - r) - 0.12 * r, -0.88, -0.30))
+            l_up = Vector((0.36 * (1.0 - r) + 0.16 * r, -0.76 * (1.0 - r) - 0.24 * r, -0.50 - 0.42 * r))
+            l_lo = Vector((0.38 * (1.0 - r) + 0.08 * r, -0.80, -0.32))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), sp_pitch * 0.55) @ Quaternion((0, 0, 1), sp_yaw)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), sp_pitch * 0.45) @ Quaternion((0, 0, 1), ch_yaw)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((0, 0, 1), uch_yaw)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", l_up, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", l_lo, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftHand", l_lo, update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_chop)
+
+    # Anim_MineOre (0..24, non-looping overhead vertical pickaxe slam)
+    act_mine = bpy.data.actions.new("Anim_MineOre")
+    act_mine.use_fake_user = True
+    arm.animation_data.action = act_mine
+    for f in range(0, 25, 2):
+        clear_pose()
+        t = f / 24.0
+        if t < 0.38:
+            w = t / 0.38
+            sp_p, ch_p = -0.12 * w, -0.10 * w
+            r_up = Vector((-0.14, -0.12, -0.60 + 1.54 * w))
+            r_lo = Vector((-0.08, 0.36 * w - 0.22, -0.35 + 1.24 * w))
+            l_up = Vector((0.14, -0.18, -0.60 + 1.44 * w))
+            l_lo = Vector((0.06, 0.30 * w - 0.24, -0.35 + 1.18 * w))
+        elif t < 0.64:
+            s = (t - 0.38) / 0.26
+            sp_p = -0.12 + 0.32 * s
+            ch_p = -0.10 + 0.26 * s
+            r_up = Vector((-0.14, -0.12 - 0.66 * s, 0.94 - 1.46 * s))
+            r_lo = Vector((-0.06, 0.14 - 0.98 * s, 0.89 - 1.44 * s))
+            l_up = Vector((0.14, -0.18 - 0.58 * s, 0.84 - 1.38 * s))
+            l_lo = Vector((0.06, 0.06 - 0.88 * s, 0.83 - 1.38 * s))
+        else:
+            r = (t - 0.64) / 0.36
+            sp_p = 0.20 * (1.0 - r)
+            ch_p = 0.16 * (1.0 - r)
+            r_up = Vector((-0.14 - 0.08 * r, -0.78 * (1.0 - r) - 0.28 * r, -0.52 - 0.38 * r))
+            r_lo = Vector((-0.06, -0.84, -0.55 + 0.25 * r))
+            l_up = Vector((0.14 + 0.04 * r, -0.76 * (1.0 - r) - 0.22 * r, -0.54 - 0.36 * r))
+            l_lo = Vector((0.06, -0.82, -0.55 + 0.25 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), sp_p)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), ch_p)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", l_up, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", l_lo, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftHand", l_lo, update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_mine)
+
+    # Anim_AttackMelee (0..18, non-looping shoulder-driven thrust & diagonal cross-cut)
+    act_melee = bpy.data.actions.new("Anim_AttackMelee")
+    act_melee.use_fake_user = True
+    arm.animation_data.action = act_melee
+    for f in range(0, 19, 2):
+        clear_pose()
+        t = f / 18.0
+        if t < 0.30:
+            w = t / 0.30
+            twist = -0.36 * w
+            r_up = Vector((-0.34, 0.14 * w - 0.18, -0.68 + 0.42 * w))
+            r_lo = Vector((-0.10, -0.58, 0.36 * w))
+        elif t < 0.56:
+            s = (t - 0.30) / 0.26
+            twist = -0.36 + 0.80 * s
+            r_up = Vector((-0.34 + 0.22 * s, -0.04 - 0.90 * s, -0.26 + 0.40 * s))
+            r_lo = Vector((-0.10 + 0.18 * s, -0.58 - 0.36 * s, 0.36 - 0.26 * s))
+        else:
+            r = (t - 0.56) / 0.44
+            twist = 0.44 * (1.0 - r)
+            r_up = Vector((-0.12 - 0.12 * r, -0.94 * (1.0 - r) - 0.26 * r, 0.14 - 0.98 * r))
+            r_lo = Vector((0.08 - 0.18 * r, -0.94 + 0.08 * r, 0.10 - 0.36 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((0, 0, 1), twist * 0.55)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((0, 0, 1), twist * 0.45)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.20, 0.08, -0.96)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.08, -0.34, -0.92)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftHand", Vector((0.04, -0.38, -0.92)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        key_all(f)
+    smooth_action_fcurves(act_melee)
+
+    # Anim_BowDraw (0..20, non-looping draw -> anchor hold -> elastic release recoil)
+    act_bow_draw = bpy.data.actions.new("Anim_BowDraw")
+    act_bow_draw.use_fake_user = True
+    arm.animation_data.action = act_bow_draw
+    for f in range(0, 21, 2):
+        clear_pose()
+        t = f / 20.0
+        if t < 0.42:
+            w = t / 0.42
+            yaw_sp, yaw_ch = -0.24 * w, -0.22 * w
+            r_up = Vector((-0.52 - 0.14 * w, -0.45 + 0.72 * w, -0.15 + 0.38 * w))
+            r_lo = Vector((0.42 + 0.16 * w, -0.62, 0.34 + 0.18 * w))
+        elif t < 0.68:
+            hold = math.sin((t - 0.42) / 0.26 * math.pi) * 0.02
+            yaw_sp, yaw_ch = -0.24, -0.22
+            r_up = Vector((-0.66 - hold, 0.27 + hold, 0.23))
+            r_lo = Vector((0.58, -0.62, 0.52))
+        else:
+            r = (t - 0.68) / 0.32
+            recoil = math.sin(min(1.0, r * 2.5) * math.pi) * 0.16
+            yaw_sp = -0.24 * (1.0 - r * 0.35)
+            yaw_ch = -0.22 * (1.0 - r * 0.35)
+            r_up = Vector((-0.66 + 0.18 * r - recoil, 0.27 + recoil - 0.52 * r, 0.23 - 0.36 * r))
+            r_lo = Vector((0.58 - 0.16 * r, -0.62 + 0.08 * r, 0.52 - 0.18 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((0, 0, 1), yaw_sp)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((0, 0, 1), yaw_ch)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.06, -0.95, 0.14)), update=False)
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.04, -0.97, 0.16)), update=False)
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "LeftHand", Vector((0.04, -0.96, 0.20)), update=False)
+        aim_bone_world_y(arm, "RightHand", Vector((-0.06, -0.92, 0.26)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "bow_draw")
+        key_all(f)
+    smooth_action_fcurves(act_bow_draw)
+
+    # Anim_FishCast (0..22, non-looping overhead whip cast settling into Anim_FishWait)
+    act_fish_cast = bpy.data.actions.new("Anim_FishCast")
+    act_fish_cast.use_fake_user = True
+    arm.animation_data.action = act_fish_cast
+    for f in range(0, 23, 2):
+        clear_pose()
+        t = f / 22.0
+        if t < 0.38:
+            w = t / 0.38
+            ch_p = -0.14 * w
+            r_up = Vector((-0.18, 0.24 * w - 0.16, -0.50 + 1.40 * w))
+            r_lo = Vector((-0.08, 0.20 * w - 0.28, -0.20 + 1.10 * w))
+            l_up = Vector((0.14, -0.22, -0.50 + 1.20 * w))
+            l_lo = Vector((-0.10, -0.24, -0.20 + 1.00 * w))
+        elif t < 0.66:
+            s = (t - 0.38) / 0.28
+            ch_p = -0.14 + 0.30 * s
+            r_up = Vector((-0.18 + 0.02 * s, 0.08 - 0.72 * s, 0.90 - 1.64 * s))
+            r_lo = Vector((-0.08, -0.08 - 0.78 * s, 0.90 - 0.48 * s))
+            l_up = Vector((0.14 + 0.02 * s, -0.22 - 0.40 * s, 0.70 - 1.44 * s))
+            l_lo = Vector((-0.10 - 0.06 * s, -0.24 - 0.64 * s, 0.80 - 0.48 * s))
+        else:
+            r = (t - 0.66) / 0.34
+            ch_p = 0.16 * (1.0 - r)
+            r_up = Vector((-0.16, -0.64 * (1.0 - r) - 0.52 * r, -0.74 * (1.0 - r) - 0.82 * r))
+            r_lo = Vector((-0.08 + 0.02 * r, -0.86 * (1.0 - r) - 0.90 * r, 0.42 * (1.0 - r) + 0.26 * r))
+            l_up = Vector((0.16, -0.62 * (1.0 - r) - 0.56 * r, -0.74 * (1.0 - r) - 0.78 * r))
+            l_lo = Vector((-0.16 - 0.02 * r, -0.88, 0.32 * (1.0 - r) + 0.28 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), ch_p * 0.45)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), ch_p * 0.55)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", l_up, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", l_lo, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftHand", l_lo, update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_fish_cast)
+
+    # Anim_FishWait (0..40, looping calm breathing rod hold)
+    act_fish_wait = bpy.data.actions.new("Anim_FishWait")
+    act_fish_wait.use_fake_user = True
+    arm.animation_data.action = act_fish_wait
+    for f in range(0, 41, 4):
+        clear_pose()
+        ph = (f / 40.0) * math.tau
+        br = 0.5 - 0.5 * math.cos(ph)
+        sw = math.sin(ph) * 0.035
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.02 + br * 0.015)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), -br * 0.028)
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = Quaternion((1, 0, 0), -br * 0.018)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.16, -0.52, -0.82 + sw)), update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.16, -0.56, -0.78 + sw)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.06, -0.90, 0.26 + sw)), update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", Vector((-0.18, -0.88, 0.28 + sw)), update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", Vector((-0.06, -0.90, 0.28 + sw)), update=False)
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.18, -0.88, 0.30 + sw)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_fish_wait)
+
+    # Anim_FishReel (0..22, non-looping hook-set yank & 2 crisp crank rotations)
+    act_fish_reel = bpy.data.actions.new("Anim_FishReel")
+    act_fish_reel.use_fake_user = True
+    arm.animation_data.action = act_fish_reel
+    for f in range(0, 23, 2):
+        clear_pose()
+        t = f / 22.0
+        if t < 0.34:
+            w = t / 0.34
+            lean = -0.20 * w
+            r_up = Vector((-0.22, 0.08 * w - 0.36, -0.70 + 0.30 * w))
+            r_lo = Vector((-0.08, -0.72, 0.64))
+            l_up = Vector((0.16, -0.54, -0.78))
+            l_lo = Vector((-0.18, -0.86, 0.30))
+        elif t < 0.78:
+            lean = -0.20
+            ang = ((t - 0.34) / 0.44) * 2.0 * math.tau
+            r_up = Vector((-0.22, -0.28, -0.40))
+            r_lo = Vector((-0.08, -0.72, 0.64))
+            l_up = Vector((0.16, -0.52, -0.78))
+            l_lo = Vector((-0.18, -0.82 + math.cos(ang) * 0.18, 0.32 + math.sin(ang) * 0.18))
+        else:
+            r = (t - 0.78) / 0.22
+            lean = -0.20 * (1.0 - r)
+            r_up = Vector((-0.22 + 0.06 * r, -0.28 - 0.24 * r, -0.40 - 0.42 * r))
+            r_lo = Vector((-0.08 + 0.02 * r, -0.72 - 0.18 * r, 0.64 - 0.38 * r))
+            l_up = Vector((0.16, -0.52 - 0.04 * r, -0.78))
+            l_lo = Vector((-0.18, -0.82 - 0.06 * r, 0.32 - 0.04 * r))
+        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), lean * 0.55)
+        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), lean * 0.45)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightUpperArm", r_up, update=False)
+        aim_bone_world_y(arm, "LeftUpperArm", l_up, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightLowerArm", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftLowerArm", l_lo, update=False)
+        bpy.context.view_layer.update()
+        aim_bone_world_y(arm, "RightHand", r_lo, update=False)
+        aim_bone_world_y(arm, "LeftHand", l_lo, update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
+        curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
+        key_all(f)
+    smooth_action_fcurves(act_fish_reel)
+
     # 4. Five 3P Grip Clips (keyed on arm/finger bones for RightHandGrip / LeftHandGrip override AvatarMask layers)
     arm_bone_names = [
         pb.name for pb in arm.pose.bones

@@ -29,6 +29,7 @@ namespace EmberIsle.Gameplay
         private Vector3 _baseTorchLightLocalPos;
         private float _swingTimer;
         private float _swingTotalDuration = 0.34f;
+        private SurvivalActionAnim _activeAction = SurvivalActionAnim.AttackSwing;
         private float _equipRaiseTimer;
         private float _swayTime;
 
@@ -167,9 +168,22 @@ namespace EmberIsle.Gameplay
             UpdateTorchLight(item);
         }
 
-        public void TriggerSwing()
+        public void TriggerSwing() => TriggerActionSwing(SurvivalActionAnim.AttackSwing);
+
+        public void TriggerActionSwing(SurvivalActionAnim action)
         {
-            _swingTotalDuration = _feelConfig != null ? Mathf.Max(0.24f, _feelConfig.viewmodelSwingDuration + 0.08f) : 0.34f;
+            _activeAction = action;
+            float baseDur = _feelConfig != null ? Mathf.Max(0.24f, _feelConfig.viewmodelSwingDuration + 0.08f) : 0.34f;
+            _swingTotalDuration = action switch
+            {
+                SurvivalActionAnim.ChopTree => Mathf.Max(0.42f, baseDur + 0.08f),
+                SurvivalActionAnim.MineOre => Mathf.Max(0.48f, baseDur + 0.14f),
+                SurvivalActionAnim.BowDraw => 0.38f,
+                SurvivalActionAnim.FishCast => 0.44f,
+                SurvivalActionAnim.FishReel => 0.36f,
+                SurvivalActionAnim.AttackMelee => Mathf.Max(0.30f, baseDur),
+                _ => baseDur
+            };
             _swingTimer = _swingTotalDuration;
         }
 
@@ -203,21 +217,53 @@ namespace EmberIsle.Gameplay
                 equipOffset = new Vector3(0f, -eq * 0.18f, -eq * 0.08f);
             }
 
-            // 3-Phase AnimationCurve Strike: Wind-up -> Explosive Slash -> Recovery
+            // 3-Phase AnimationCurve Strike tailored per SurvivalActionAnim (0 B/frame GC)
             Quaternion swingRot = Quaternion.identity;
             Vector3 swingPos = Vector3.zero;
             if (_swingTimer > 0f)
             {
                 _swingTimer = Mathf.Max(0f, _swingTimer - deltaTime);
                 float p = 1f - (_swingTimer / _swingTotalDuration);
+                Vector3 wRot, sRot, wPos, sPos;
+                switch (_activeAction)
+                {
+                    case SurvivalActionAnim.ChopTree:
+                        wRot = new Vector3(-18f, 28f, -26f); sRot = new Vector3(44f, -52f, 38f);
+                        wPos = new Vector3(0.09f, 0.05f, -0.06f); sPos = new Vector3(-0.18f, -0.08f, 0.18f);
+                        break;
+                    case SurvivalActionAnim.MineOre:
+                        wRot = new Vector3(-38f, 6f, -6f); sRot = new Vector3(72f, -6f, 6f);
+                        wPos = new Vector3(0.02f, 0.12f, -0.08f); sPos = new Vector3(-0.04f, -0.15f, 0.22f);
+                        break;
+                    case SurvivalActionAnim.AttackMelee:
+                        wRot = new Vector3(-12f, 12f, -8f); sRot = new Vector3(18f, -22f, 14f);
+                        wPos = new Vector3(0.03f, 0.02f, -0.09f); sPos = new Vector3(-0.06f, -0.02f, 0.24f);
+                        break;
+                    case SurvivalActionAnim.BowDraw:
+                        wRot = new Vector3(-4f, -4f, 2f); sRot = new Vector3(8f, 2f, -2f);
+                        wPos = new Vector3(-0.02f, 0.01f, -0.08f); sPos = new Vector3(0.01f, 0f, 0.04f);
+                        break;
+                    case SurvivalActionAnim.FishCast:
+                        wRot = new Vector3(-44f, 8f, -6f); sRot = new Vector3(46f, -8f, 6f);
+                        wPos = new Vector3(0.03f, 0.10f, -0.10f); sPos = new Vector3(-0.03f, -0.04f, 0.18f);
+                        break;
+                    case SurvivalActionAnim.FishReel:
+                        wRot = new Vector3(-20f, 0f, 0f); sRot = new Vector3(-10f, -6f, 4f);
+                        wPos = new Vector3(0f, 0.05f, -0.08f); sPos = new Vector3(-0.02f, 0.02f, 0.02f);
+                        break;
+                    default:
+                        wRot = new Vector3(-24f, 18f, -14f); sRot = new Vector3(64f, -38f, 26f);
+                        wPos = new Vector3(0.05f, 0.06f, -0.07f); sPos = new Vector3(-0.14f, -0.08f, 0.20f);
+                        break;
+                }
                 if (p < 0.28f)
                 {
                     float w = p / 0.28f;
                     float easeW = _feelConfig != null && _feelConfig.swingWindupCurve != null
                         ? _feelConfig.swingWindupCurve.Evaluate(w)
                         : Mathf.Sin(w * Mathf.PI * 0.5f);
-                    swingRot = Quaternion.Euler(-24f * easeW, 18f * easeW, -14f * easeW);
-                    swingPos = new Vector3(0.05f * easeW, 0.06f * easeW, -0.07f * easeW);
+                    swingRot = Quaternion.Euler(wRot.x * easeW, wRot.y * easeW, wRot.z * easeW);
+                    swingPos = wPos * easeW;
                 }
                 else if (p < 0.55f)
                 {
@@ -225,8 +271,8 @@ namespace EmberIsle.Gameplay
                     float snap = _feelConfig != null && _feelConfig.swingSlashCurve != null
                         ? _feelConfig.swingSlashCurve.Evaluate(s)
                         : Mathf.SmoothStep(0f, 1f, s);
-                    swingRot = Quaternion.Euler(Mathf.Lerp(-24f, 64f, snap), Mathf.Lerp(18f, -38f, snap), Mathf.Lerp(-14f, 26f, snap));
-                    swingPos = Vector3.Lerp(new Vector3(0.05f, 0.06f, -0.07f), new Vector3(-0.14f, -0.08f, 0.20f), snap);
+                    swingRot = Quaternion.Euler(Mathf.Lerp(wRot.x, sRot.x, snap), Mathf.Lerp(wRot.y, sRot.y, snap), Mathf.Lerp(wRot.z, sRot.z, snap));
+                    swingPos = Vector3.Lerp(wPos, sPos, snap);
                 }
                 else
                 {
@@ -234,8 +280,8 @@ namespace EmberIsle.Gameplay
                     float rec = _feelConfig != null && _feelConfig.swingRecoveryCurve != null
                         ? _feelConfig.swingRecoveryCurve.Evaluate(r)
                         : Mathf.SmoothStep(0f, 1f, r);
-                    swingRot = Quaternion.Euler(Mathf.Lerp(64f, 0f, rec), Mathf.Lerp(-38f, 0f, rec), Mathf.Lerp(26f, 0f, rec));
-                    swingPos = Vector3.Lerp(new Vector3(-0.14f, -0.08f, 0.20f), Vector3.zero, rec);
+                    swingRot = Quaternion.Euler(Mathf.Lerp(sRot.x, 0f, rec), Mathf.Lerp(sRot.y, 0f, rec), Mathf.Lerp(sRot.z, 0f, rec));
+                    swingPos = Vector3.Lerp(sPos, Vector3.zero, rec);
                 }
             }
 

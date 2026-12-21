@@ -3,6 +3,18 @@ using UnityEngine;
 
 namespace EmberIsle.Core
 {
+    public enum SurvivalActionAnim
+    {
+        AttackSwing = 0,
+        AttackMelee = 1,
+        ChopTree = 2,
+        MineOre = 3,
+        BowDraw = 4,
+        FishCast = 5,
+        FishReel = 6,
+        GatherPickup = 7
+    }
+
     public enum ItemGripPose
     {
         Open = 0,

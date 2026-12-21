@@ -15,6 +15,7 @@ namespace EmberIsle.Gameplay
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private PlayerInputReader _input;
+        private PlayerSurvivalController _playerSurvival;
         private IItemCollector _collector;
         private GameSessionManager _session;
         private BaseBuildingController _building;
@@ -38,6 +39,7 @@ namespace EmberIsle.Gameplay
         private void Awake()
         {
             _input = GetComponent<PlayerInputReader>();
+            _playerSurvival = GetComponent<PlayerSurvivalController>();
             _collector = GetComponent<IItemCollector>();
             _session = FindAnyObjectByType<GameSessionManager>();
             _building = GetComponent<BaseBuildingController>();
@@ -124,6 +126,10 @@ namespace EmberIsle.Gameplay
 
                 if (_input != null && _input.InteractPressed)
                 {
+                    if (target is WorldItemPickup || target is CropPlotStation || target is DeadfallTrapStation)
+                    {
+                        _playerSurvival?.TriggerGatherAnimation();
+                    }
                     target.Interact(_collector);
                     _promptTimer = 1f;
                 }

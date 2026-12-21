@@ -36,6 +36,16 @@ namespace EmberIsle.Gameplay
         private static readonly int IsCrouchingHash = Animator.StringToHash("IsCrouching");
         private static readonly int VerticalVelHash = Animator.StringToHash("VerticalVel");
         private static readonly int AttackTriggerHash = Animator.StringToHash("Attack");
+        private static readonly int IsSittingHash = Animator.StringToHash("IsSitting");
+        private static readonly int GatherTriggerHash = Animator.StringToHash("Gather");
+        private static readonly int ChopTriggerHash = Animator.StringToHash("Chop");
+        private static readonly int MineTriggerHash = Animator.StringToHash("Mine");
+        private static readonly int AttackMeleeTriggerHash = Animator.StringToHash("AttackMelee");
+        private static readonly int BowDrawTriggerHash = Animator.StringToHash("BowDraw");
+        private static readonly int FishCastTriggerHash = Animator.StringToHash("FishCast");
+        private static readonly int IsFishingWaitHash = Animator.StringToHash("IsFishingWait");
+        private static readonly int FishReelTriggerHash = Animator.StringToHash("FishReel");
+        private static readonly int EmptyStateHash = Animator.StringToHash("Empty");
         private static readonly int RightGripPoseHash = Animator.StringToHash("RightGripPose");
         private static readonly int LeftGripPoseHash = Animator.StringToHash("LeftGripPose");
         private int _skinSubmeshIndex = -1;
@@ -77,6 +87,10 @@ namespace EmberIsle.Gameplay
         private float _attackLayerWeight;
         private float _attackLayerVel;
         private float _attackLayerTimer;
+        private bool _isFishingWait;
+        private bool _isSitting;
+        private float _sitVisualDropY;
+        private float _sitVisualDropVel;
         private Transform _spineBone;
         private Transform _chestBone;
         private Transform _upperChestBone;
@@ -378,18 +392,61 @@ namespace EmberIsle.Gameplay
             }
         }
 
-        public void TriggerThirdPersonSwing()
+        public void TriggerThirdPersonSwing() => TriggerThirdPersonAction(SurvivalActionAnim.AttackSwing);
+
+        public void TriggerThirdPersonAction(SurvivalActionAnim action)
         {
-            if (_thirdPersonAnimator != null && _thirdPersonAnimator.isActiveAndEnabled && _thirdPersonAnimator.runtimeAnimatorController != null)
+            if (_thirdPersonAnimator == null || !_thirdPersonAnimator.isActiveAndEnabled || _thirdPersonAnimator.runtimeAnimatorController == null) return;
+
+            switch (action)
             {
-                _attackLayerTimer = 0.72f;
-                _thirdPersonAnimator.SetTrigger(AttackTriggerHash);
+                case SurvivalActionAnim.GatherPickup:
+                    _thirdPersonAnimator.SetTrigger(GatherTriggerHash);
+                    return;
+                case SurvivalActionAnim.AttackMelee:
+                    _attackLayerTimer = 0.72f;
+                    _thirdPersonAnimator.SetTrigger(AttackMeleeTriggerHash);
+                    return;
+                case SurvivalActionAnim.ChopTree:
+                    _attackLayerTimer = 0.90f;
+                    _thirdPersonAnimator.SetTrigger(ChopTriggerHash);
+                    return;
+                case SurvivalActionAnim.MineOre:
+                    _attackLayerTimer = 0.98f;
+                    _thirdPersonAnimator.SetTrigger(MineTriggerHash);
+                    return;
+                case SurvivalActionAnim.BowDraw:
+                    _attackLayerTimer = 0.90f;
+                    _thirdPersonAnimator.SetTrigger(BowDrawTriggerHash);
+                    return;
+                case SurvivalActionAnim.FishCast:
+                    _attackLayerTimer = 0.90f;
+                    _thirdPersonAnimator.SetTrigger(FishCastTriggerHash);
+                    return;
+                case SurvivalActionAnim.FishReel:
+                    _attackLayerTimer = 0.90f;
+                    _thirdPersonAnimator.SetTrigger(FishReelTriggerHash);
+                    return;
+                default:
+                    _attackLayerTimer = 0.72f;
+                    _thirdPersonAnimator.SetTrigger(AttackTriggerHash);
+                    return;
             }
         }
 
-        public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting, bool isGrounded = true, Vector3 worldVelocity = default, Vector3 worldWind = default, bool isCrouching = false, float verticalVelocity = 0f, bool justJumped = false)
+        public void SetThirdPersonFishingWait(bool waiting)
         {
-            if (_footIkDriver != null) _footIkDriver.SetMotionState(isGrounded, moveSpeedRatio, justJumped);
+            _isFishingWait = waiting;
+            if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
+            {
+                _thirdPersonAnimator.SetBool(IsFishingWaitHash, waiting);
+            }
+        }
+
+        public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting, bool isGrounded = true, Vector3 worldVelocity = default, Vector3 worldWind = default, bool isCrouching = false, float verticalVelocity = 0f, bool justJumped = false, bool isSitting = false)
+        {
+            _isSitting = isSitting;
+            if (_footIkDriver != null) _footIkDriver.SetMotionState(isGrounded, moveSpeedRatio, justJumped, isSitting);
             if (_hairSpringBone != null) _hairSpringBone.SetWind(worldWind);
 
             if (_thirdPersonAvatarRoot == null) return;
@@ -410,16 +467,24 @@ namespace EmberIsle.Gameplay
                 _thirdPersonAnimator.SetFloat(MoveZHash, moveZ, 0.07f, safeDt);
                 _thirdPersonAnimator.SetBool(IsGroundedHash, isGrounded);
                 _thirdPersonAnimator.SetBool(IsCrouchingHash, isCrouching);
+                _thirdPersonAnimator.SetBool(IsSittingHash, isSitting);
+                _thirdPersonAnimator.SetBool(IsFishingWaitHash, _isFishingWait);
                 _thirdPersonAnimator.SetFloat(VerticalVelHash, verticalVelocity);
+                float targetSitDrop = _isSitting ? -0.52f : 0f;
+                _sitVisualDropY = Mathf.SmoothDamp(_sitVisualDropY, targetSitDrop, ref _sitVisualDropVel, 0.12f, Mathf.Infinity, safeDt);
+                if (!_isSitting && Mathf.Abs(_sitVisualDropY) < 0.002f) _sitVisualDropY = 0f;
                 ApplyGripToThirdPersonAnimator(1f - Mathf.Exp(-14f * safeDt));
 
-                // Dynamically gate UpperBodyAttack (Layer 3) to 0 when not swinging so Spine/Chest stay free
+                // Dynamically gate UpperBodyAttack (Layer 3) to 0 when idle/locomoting so Spine/Chest stay free
                 if (_attackLayerTimer > 0f) _attackLayerTimer = Mathf.Max(0f, _attackLayerTimer - safeDt);
-                bool attackActive = _attackLayerTimer > 0.14f;
+                bool attackActive = _isFishingWait || _attackLayerTimer > 0.14f;
                 if (_thirdPersonAnimator.layerCount > 3)
                 {
                     AnimatorStateInfo atkState = _thirdPersonAnimator.GetCurrentAnimatorStateInfo(3);
-                    if (atkState.IsName("AttackSwing") && atkState.normalizedTime < 0.85f) attackActive = true;
+                    if (atkState.shortNameHash != EmptyStateHash && (atkState.loop || atkState.normalizedTime < 0.85f))
+                    {
+                        attackActive = true;
+                    }
                     float atkTarget = attackActive ? 1f : 0f;
                     float atkSmooth = attackActive ? 0.045f : 0.10f;
                     _attackLayerWeight = Mathf.SmoothDamp(_attackLayerWeight, atkTarget, ref _attackLayerVel, atkSmooth, Mathf.Infinity, safeDt);
@@ -440,16 +505,16 @@ namespace EmberIsle.Gameplay
                 float fwdFactor = Mathf.Clamp(localVel.z / 7.5f, -0.6f, 1f);
                 float latFactor = Mathf.Clamp(localVel.x / 5.5f, -1f, 1f);
 
-                float tgtPitch = (_currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
+                float tgtPitch = (!_isSitting && _currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
                     ? maxPitch * curveT * (isSprinting ? 1f : 0.45f) * fwdFactor
                     : 0f;
-                float tgtRoll = (_currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
+                float tgtRoll = (!_isSitting && _currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
                     ? -maxRoll * curveT * latFactor
                     : 0f;
 
                 float tgtTurnBank = 0f;
                 float curYaw = refParent.eulerAngles.y;
-                if (_hasPrevYaw && safeDt > 0.0001f && _currentMode != CameraViewMode.FirstPerson)
+                if (!_isSitting && _hasPrevYaw && safeDt > 0.0001f && _currentMode != CameraViewMode.FirstPerson)
                 {
                     float yawRate = Mathf.DeltaAngle(_prevYawDeg, curYaw) / safeDt;
                     tgtTurnBank = Mathf.Clamp(-yawRate * 0.030f * curveT, -maxBank, maxBank);
@@ -486,7 +551,7 @@ namespace EmberIsle.Gameplay
             // Keep avatar root upright so Foot IK feet remain planted flat; distribute banking lean across spine bones.
             if (_thirdPersonAvatarRoot != null && _thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
             {
-                _thirdPersonAvatarRoot.transform.localPosition = _baseAvatarLocalPos;
+                _thirdPersonAvatarRoot.transform.localPosition = _baseAvatarLocalPos + new Vector3(0f, _sitVisualDropY, 0f);
                 _thirdPersonAvatarRoot.transform.localRotation = Quaternion.identity;
 
                 if (_currentMode != CameraViewMode.FirstPerson && _spineBone != null)
@@ -511,7 +576,8 @@ namespace EmberIsle.Gameplay
                 // 3P Off-Hand Analytical IK & Surface-Aware Finger Stop (zero-GC, runs before HairSpringBone order 200)
                 if (_currentMode != CameraViewMode.FirstPerson && _thirdPersonHeldVisual != null && _equippedItem != null)
                 {
-                    if (_thirdPersonOffHandSocket != null)
+                    float offHandScale = _isFishingWait ? 0.65f : Mathf.Clamp01(1f - _attackLayerWeight);
+                    if (_thirdPersonOffHandSocket != null && offHandScale > 0.02f)
                     {
                         ItemGripPose grip = ItemGripResolver.Resolve(_equippedItem);
                         bool rightIsOffHand = ItemGripResolver.UsesLeftHandSocket(grip);
@@ -519,12 +585,12 @@ namespace EmberIsle.Gameplay
                         if (rightIsOffHand && _tpRightUpperArm != null && _tpRightLowerArm != null && _tpRightHand != null)
                         {
                             Vector3 pole = _tpRightUpperArm.position + refParent.right * 0.55f - refParent.up * 0.52f;
-                            AnalyticalTwoBoneArmIk.Solve(_tpRightUpperArm, _tpRightLowerArm, _tpRightHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.92f, 0.25f);
+                            AnalyticalTwoBoneArmIk.Solve(_tpRightUpperArm, _tpRightLowerArm, _tpRightHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.92f * offHandScale, 0.25f);
                         }
                         else if (!rightIsOffHand && _tpLeftUpperArm != null && _tpLeftLowerArm != null && _tpLeftHand != null)
                         {
                             Vector3 pole = _tpLeftUpperArm.position - refParent.right * 0.55f - refParent.up * 0.52f;
-                            AnalyticalTwoBoneArmIk.Solve(_tpLeftUpperArm, _tpLeftLowerArm, _tpLeftHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.92f, 0f);
+                            AnalyticalTwoBoneArmIk.Solve(_tpLeftUpperArm, _tpLeftLowerArm, _tpLeftHand, _thirdPersonOffHandSocket.position, _thirdPersonOffHandSocket.rotation, pole, 0.92f * offHandScale, 0f);
                         }
                     }
 

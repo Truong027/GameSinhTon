@@ -25,6 +25,30 @@ from mathutils import Vector
 MASTER_BLEND = r"E:\GameNew\ArtSource\Blender\CHAR_Survivor_Master.blend"
 MASTER_FBX = r"E:\GameNew\EmberIsle_Unity\Assets\_Project\Art\Meshes\Character\CHAR_Survivor_Master.fbx"
 
+STANDARD_SURVIVAL_CLIPS: tuple[str, ...] = (
+    "Anim_Idle",
+    "Anim_Walk",
+    "Anim_Sprint",
+    "Anim_WalkBack",
+    "Anim_StrafeLeft",
+    "Anim_StrafeRight",
+    "Anim_Jump",
+    "Anim_Fall",
+    "Anim_Land",
+    "Anim_CrouchIdle",
+    "Anim_CrouchWalk",
+    "Anim_SitIdle",
+    "Anim_GatherPickup",
+    "Anim_AttackSwing",
+    "Anim_AttackMelee",
+    "Anim_ChopTree",
+    "Anim_MineOre",
+    "Anim_BowDraw",
+    "Anim_FishCast",
+    "Anim_FishWait",
+    "Anim_FishReel",
+)
+
 # Maps EmberIsle Humanoid bone -> candidate source names (SOMA 30-joint + Mixamo)
 BONE_MAP: dict[str, tuple[str, ...]] = {
     "Hips": ("Hips", "Pelvis", "mixamorig:Hips", "root_pelvis"),
@@ -56,9 +80,10 @@ def parse_args() -> argparse.Namespace:
         argv = argv[argv.index("--") + 1 :]
     else:
         argv = []
-    parser = argparse.ArgumentParser(description="Retarget Kimodo-SOMA-RP clip onto CHAR_Survivor_Master.blend")
-    parser.add_argument("--input", required=True, help="Source .fbx or .bvh motion file")
-    parser.add_argument("--clip-name", required=True, help="Target Unity clip name (e.g., Anim_Walk)")
+    parser = argparse.ArgumentParser(description="Retarget Kimodo-SOMA-RP clip(s) onto CHAR_Survivor_Master.blend")
+    parser.add_argument("--input", default="", help="Single source .fbx or .bvh motion file")
+    parser.add_argument("--clip-name", default="", help="Target Unity clip name (e.g., Anim_Walk)")
+    parser.add_argument("--batch-dir", default="", help="Optional folder of FBX/BVH clips matching STANDARD_SURVIVAL_CLIPS stems")
     parser.add_argument("--in-place", action="store_true", default=True, help="Lock horizontal pelvis XZ drift")
     parser.add_argument("--export-unity", action="store_true", default=False, help="Export updated CHAR_Survivor_Master.fbx")
     return parser.parse_args(argv)
@@ -77,21 +102,8 @@ def import_source_armature(path: str) -> bpy.types.Object:
     return added[0]
 
 
-def main() -> int:
-    args = parse_args()
-    if not os.path.exists(MASTER_BLEND):
-        raise FileNotFoundError(f"Missing {MASTER_BLEND}")
-    if not os.path.exists(args.input):
-        raise FileNotFoundError(f"Missing input motion: {args.input}")
-
-    bpy.ops.wm.open_mainfile(filepath=MASTER_BLEND)
-    target_arm = bpy.data.objects.get("Armature_Survivor") or next(
-        (o for o in bpy.data.objects if o.type == "ARMATURE"), None
-    )
-    if target_arm is None:
-        raise RuntimeError("No target armature found in CHAR_Survivor_Master.blend")
-
-    src_arm = import_source_armature(args.input)
+def retarget_single_clip(target_arm: bpy.types.Object, src_path: str, clip_name: str, in_place: bool) -> None:
+    src_arm = import_source_armature(src_path)
     src_action = src_arm.animation_data.action if src_arm.animation_data else None
     frame_start, frame_end = (1, 30)
     if src_action is not None:
@@ -99,7 +111,6 @@ def main() -> int:
         frame_end = int(round(src_action.frame_range[1]))
 
     bpy.context.scene.frame_set(frame_start)
-    hips_rest = target_arm.pose.bones["Hips"].matrix.translation.copy()
 
     # Attach temporary COPY_ROTATION constraints ONLY on mapped Humanoid bones
     # (14 HairSpringBone, 30 finger bones & 3 grip/palm sockets stay completely untouched!)
@@ -120,13 +131,13 @@ def main() -> int:
         added_constraints.append((tgt_pb, con))
         mapped += 1
 
-    print(f"[KimodoBridge] Mapped {mapped}/{len(BONE_MAP)} Humanoid bones for '{args.clip_name}' ({frame_start}..{frame_end}).")
+    print(f"[KimodoBridge] Mapped {mapped}/{len(BONE_MAP)} Humanoid bones for '{clip_name}' ({frame_start}..{frame_end}).")
 
     target_arm.animation_data_create()
-    old_act = bpy.data.actions.get(args.clip_name)
+    old_act = bpy.data.actions.get(clip_name)
     if old_act is not None:
         bpy.data.actions.remove(old_act)
-    new_act = bpy.data.actions.new(name=args.clip_name)
+    new_act = bpy.data.actions.new(name=clip_name)
     new_act.use_fake_user = True
     target_arm.animation_data.action = new_act
 
@@ -140,7 +151,7 @@ def main() -> int:
             cur_hips = (src_arm.matrix_world @ src_arm.pose.bones[src_hips_name].matrix).translation
             hips_pb = target_arm.pose.bones["Hips"]
             dz = cur_hips.z - src_hips_start.z
-            if args.in_place:
+            if in_place:
                 hips_pb.location = Vector((0.0, dz, 0.0))
             else:
                 hips_pb.location = Vector((cur_hips.x - src_hips_start.x, dz, cur_hips.y - src_hips_start.y))
@@ -153,9 +164,45 @@ def main() -> int:
     for tgt_pb, con in added_constraints:
         tgt_pb.constraints.remove(con)
     bpy.data.objects.remove(src_arm, do_unlink=True)
+    print(f"[KimodoBridge] Baked Action '{clip_name}'.")
+
+
+def main() -> int:
+    args = parse_args()
+    if not os.path.exists(MASTER_BLEND):
+        raise FileNotFoundError(f"Missing {MASTER_BLEND}")
+
+    jobs: list[tuple[str, str]] = []
+    if args.batch_dir:
+        if not os.path.isdir(args.batch_dir):
+            raise FileNotFoundError(f"Missing batch dir: {args.batch_dir}")
+        for fname in sorted(os.listdir(args.batch_dir)):
+            stem, ext = os.path.splitext(fname)
+            if ext.lower() not in (".fbx", ".bvh"):
+                continue
+            if stem in STANDARD_SURVIVAL_CLIPS:
+                jobs.append((os.path.join(args.batch_dir, fname), stem))
+        if not jobs:
+            raise RuntimeError(f"No matching clips from STANDARD_SURVIVAL_CLIPS found in {args.batch_dir}")
+    elif args.input and args.clip_name:
+        if not os.path.exists(args.input):
+            raise FileNotFoundError(f"Missing input motion: {args.input}")
+        jobs.append((args.input, args.clip_name))
+    else:
+        raise ValueError("Provide either --batch-dir <folder> OR both --input <file> and --clip-name <name>.")
+
+    bpy.ops.wm.open_mainfile(filepath=MASTER_BLEND)
+    target_arm = bpy.data.objects.get("Armature_Survivor") or next(
+        (o for o in bpy.data.objects if o.type == "ARMATURE"), None
+    )
+    if target_arm is None:
+        raise RuntimeError("No target armature found in CHAR_Survivor_Master.blend")
+
+    for src_path, clip_name in jobs:
+        retarget_single_clip(target_arm, src_path, clip_name, args.in_place)
 
     bpy.ops.wm.save_as_mainfile(filepath=MASTER_BLEND)
-    print(f"[KimodoBridge] Saved baked Action '{args.clip_name}' to {MASTER_BLEND}")
+    print(f"[KimodoBridge] Saved {len(jobs)} baked Action(s) to {MASTER_BLEND}")
 
     if args.export_unity:
         bpy.ops.object.select_all(action="DESELECT")

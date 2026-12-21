@@ -55,6 +55,7 @@ namespace EmberIsle.Gameplay
         private bool _cachedSprintHeld;
         private bool _cachedCrouchHeld;
         private bool _cachedJumpHeld;
+        private bool _cachedSitTogglePressed;
         private bool _cachedCanSprint = true;
 
         // Optional synthetic input override for automated PlayMode physics tests
@@ -64,11 +65,13 @@ namespace EmberIsle.Gameplay
         private bool _synCrouch;
         private bool _synJumpHeld;
         private bool _synJumpPending;
+        private bool _synSitTogglePending;
 
         public bool ControlsLocked { get; set; }
         public float ExternalSpeedMultiplier { get; set; } = 1f;
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
+        public bool IsSitting { get; private set; }
         public bool IsInWater { get; private set; }
         public bool IsSwimming { get; private set; }
         public bool IsCameraUnderwater { get; private set; }
@@ -87,7 +90,22 @@ namespace EmberIsle.Gameplay
             return v;
         }
 
-        public void SetSyntheticInput(Vector2 move, bool sprint, bool jumpPressed, bool crouch = false, bool jumpHeld = false)
+        public void SetSitting(bool sitting)
+        {
+            if (sitting)
+            {
+                if (!IsGrounded || IsSwimming) return;
+                IsSitting = true;
+                IsCrouching = false;
+                IsSprinting = false;
+            }
+            else
+            {
+                IsSitting = false;
+            }
+        }
+
+        public void SetSyntheticInput(Vector2 move, bool sprint, bool jumpPressed, bool crouch = false, bool jumpHeld = false, bool sitToggle = false)
         {
             _useSyntheticInput = true;
             _synMove = Vector2.ClampMagnitude(move, 1f);
@@ -95,6 +113,7 @@ namespace EmberIsle.Gameplay
             _synCrouch = crouch;
             _synJumpHeld = jumpHeld;
             if (jumpPressed) _synJumpPending = true;
+            if (sitToggle) _synSitTogglePending = true;
         }
 
         public void ClearSyntheticInput()
@@ -105,6 +124,7 @@ namespace EmberIsle.Gameplay
             _synCrouch = false;
             _synJumpHeld = false;
             _synJumpPending = false;
+            _synSitTogglePending = false;
         }
 
         public void SetYaw(float yawDeg)
@@ -178,6 +198,7 @@ namespace EmberIsle.Gameplay
                 _cachedSprintHeld = false;
                 _cachedCrouchHeld = false;
                 _cachedJumpHeld = false;
+                _cachedSitTogglePressed = false;
                 IsSprinting = false;
                 return;
             }
@@ -193,6 +214,11 @@ namespace EmberIsle.Gameplay
                     float bufferWindow = _feelConfig != null ? _feelConfig.jumpBufferTime : 0.12f;
                     _jumpBufferTimer = bufferWindow;
                     _synJumpPending = false;
+                }
+                if (_synSitTogglePending)
+                {
+                    _cachedSitTogglePressed = true;
+                    _synSitTogglePending = false;
                 }
             }
             else if (_input != null)
@@ -211,6 +237,7 @@ namespace EmberIsle.Gameplay
                 _cachedSprintHeld = _input.SprintHeld;
                 _cachedCrouchHeld = _input.CrouchHeld;
                 _cachedJumpHeld = _input.JumpHeld;
+                _cachedSitTogglePressed |= _input.SitTogglePressed;
 
                 if (_input.JumpPressed)
                 {
@@ -299,21 +326,41 @@ namespace EmberIsle.Gameplay
             Vector2 moveInput = _cachedMoveInput;
             bool hasInput = moveInput.sqrMagnitude > 0.01f;
 
-            bool wantsCrouch = !IsSwimming && _cachedCrouchHeld;
+            if (_cachedSitTogglePressed)
+            {
+                _cachedSitTogglePressed = false;
+                if (IsSitting)
+                {
+                    IsSitting = false;
+                }
+                else if (hitGround && !IsSwimming)
+                {
+                    IsSitting = true;
+                    IsCrouching = false;
+                }
+            }
+
+            if (IsSitting && (hasInput || _jumpBufferTimer > 0f || _cachedCrouchHeld || IsSwimming || !hitGround))
+            {
+                IsSitting = false;
+            }
+
+            bool wantsCrouch = !IsSwimming && !IsSitting && _cachedCrouchHeld;
             if (!wantsCrouch && IsCrouching && !CanStandUp(rbPos))
             {
                 wantsCrouch = true;
             }
             IsCrouching = wantsCrouch;
-            IsSprinting = !IsCrouching && hasInput && _cachedSprintHeld && _cachedCanSprint && moveInput.y > 0.1f;
+            IsSprinting = !IsCrouching && !IsSitting && hasInput && _cachedSprintHeld && _cachedCanSprint && moveInput.y > 0.1f;
 
-            float targetHeight = IsCrouching ? CrouchingHeight : StandingHeight;
+            float targetHeight = (IsCrouching || IsSitting) ? CrouchingHeight : StandingHeight;
             float crouchLerp = 1f - Mathf.Exp(-12f * fdt);
             _capsule.height = Mathf.Lerp(_capsule.height, targetHeight, crouchLerp);
             Vector3 capCenter = _capsule.center;
             capCenter.y = _capsule.height * 0.5f;
             _capsule.center = capCenter;
-            _crouchOffset = Mathf.Lerp(_crouchOffset, IsCrouching ? -0.48f : 0f, crouchLerp);
+            float targetOffsetY = IsSitting ? -0.64f : (IsCrouching ? -0.48f : 0f);
+            _crouchOffset = Mathf.Lerp(_crouchOffset, targetOffsetY, crouchLerp);
 
             float accelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.accelDuration) : 0.12f;
             float decelDuration = _feelConfig != null ? Mathf.Max(0.02f, _feelConfig.decelDuration) : 0.10f;

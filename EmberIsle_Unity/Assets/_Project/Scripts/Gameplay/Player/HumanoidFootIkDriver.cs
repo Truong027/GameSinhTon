@@ -28,6 +28,7 @@ namespace EmberIsle.Gameplay
         private float _ungroundedTimer;
         private bool _isAirborneIkOff;
         private bool _pendingJumpDrop;
+        private bool _isSitting;
         private Vector3 _leftGroundNormal = Vector3.up;
         private Vector3 _rightGroundNormal = Vector3.up;
 
@@ -40,10 +41,11 @@ namespace EmberIsle.Gameplay
             _groundMask = groundMask;
         }
 
-        public void SetMotionState(bool isGrounded, float speedRatio, bool isJumping = false)
+        public void SetMotionState(bool isGrounded, float speedRatio, bool isJumping = false, bool isSitting = false)
         {
             _isGrounded = isGrounded;
             _speedRatio = Mathf.Clamp01(speedRatio);
+            _isSitting = isSitting;
             if (isJumping) _pendingJumpDrop = true;
         }
 
@@ -77,6 +79,18 @@ namespace EmberIsle.Gameplay
             float blendSpeed = _feelConfig != null ? _feelConfig.footIkBlendSpeed : 12f;
             float ungroundedGrace = _feelConfig != null ? _feelConfig.footIkUngroundedGraceTime : 0.07f;
             float groundRampRate = _feelConfig != null ? _feelConfig.footIkGroundRampRate : 4.5f;
+
+            if (_isSitting)
+            {
+                _ikBlend = Mathf.MoveTowards(_ikBlend, 0f, 12f * dt);
+                _pelvisOffset = Mathf.SmoothDamp(_pelvisOffset, 0f, ref _pelvisVel, 0.08f, Mathf.Infinity, dt);
+                _leftFootYOffset = 0f;
+                _leftFootYVel = 0f;
+                _rightFootYOffset = 0f;
+                _rightFootYVel = 0f;
+                ZeroAllIkWeights();
+                return;
+            }
 
             if (_pendingJumpDrop)
             {

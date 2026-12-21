@@ -169,6 +169,22 @@ PrefabInstance:
       propertyPath: m_UpdateWhenOffscreen
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -4645875715825862803, guid: dad0398124d8bf64fb951cb4ee76867d, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.6890253
+      objectReference: {fileID: 0}
+    - target: {fileID: -4645875715825862803, guid: dad0398124d8bf64fb951cb4ee76867d, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.59997547
+      objectReference: {fileID: 0}
+    - target: {fileID: -4645875715825862803, guid: dad0398124d8bf64fb951cb4ee76867d, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.034266684
+      objectReference: {fileID: 0}
+    - target: {fileID: -4645875715825862803, guid: dad0398124d8bf64fb951cb4ee76867d, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0.40509197
+      objectReference: {fileID: 0}
     - target: {fileID: -4525545995750404724, guid: dad0398124d8bf64fb951cb4ee76867d, type: 3}
       propertyPath: m_IsActive
       value: 0

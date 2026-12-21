@@ -20,7 +20,16 @@ EmberIsle — Kimodo-SOMA-RP / ComfyUI-Kimodo-Bridge Import Guide (v27)
        Anim_Land.fbx
        Anim_CrouchIdle.fbx
        Anim_CrouchWalk.fbx
+       Anim_SitIdle.fbx
+       Anim_GatherPickup.fbx
        Anim_AttackSwing.fbx
+       Anim_AttackMelee.fbx
+       Anim_ChopTree.fbx
+       Anim_MineOre.fbx
+       Anim_BowDraw.fbx
+       Anim_FishCast.fbx
+       Anim_FishWait.fbx
+       Anim_FishReel.fbx
    - DO NOT drop ComfyUI's standalone KimodoHumanoidImporter.cs into Assets/ outside isolation:
      EmberIsleAssetImporter.KimodoImportIsolationPostprocessor automatically configures every FBX in this folder
      as Humanoid (copying CHAR_Survivor_Master.fbx Avatar), locks XZ root drift In-Place, and sets locomotion loop flags.

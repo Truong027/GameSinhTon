@@ -221,7 +221,7 @@ namespace EmberIsle.Gameplay
             Vector3 hairWind = _weather != null
                 ? new Vector3(1.8f + _weather.RainIntensity * 3.6f + _weather.AshIntensity * 2.4f, 0f, 0.9f + _weather.MistIntensity * 1.4f)
                 : new Vector3(1.4f, 0f, 0.6f);
-            _characterSync?.TickThirdPersonMotion(dt, speedRatio, _fps.IsSprinting, _fps.IsGrounded, _fps.HorizontalVelocity, hairWind, _fps.IsCrouching, _fps.VerticalVelocity, _fps.ConsumeJustJumped());
+            _characterSync?.TickThirdPersonMotion(dt, speedRatio, _fps.IsSprinting, _fps.IsGrounded, _fps.HorizontalVelocity, hairWind, _fps.IsCrouching, _fps.VerticalVelocity, _fps.ConsumeJustJumped(), _fps.IsSitting);
         }
 
         private void HandleHotbarSelection()
@@ -308,10 +308,12 @@ namespace EmberIsle.Gameplay
                 return;
             }
 
+            if (_fps != null && _fps.IsSitting) _fps.SetSitting(false);
             float cooldown = item != null && item.useCooldown > 0f ? item.useCooldown : 0.42f;
             _actionCooldownTimer = cooldown;
-            _viewmodelRig?.TriggerSwing();
-            _characterSync?.TriggerThirdPersonSwing();
+            SurvivalActionAnim actionAnim = ResolveActionAnimForItem(item);
+            _viewmodelRig?.TriggerActionSwing(actionAnim);
+            _characterSync?.TriggerThirdPersonAction(actionAnim);
 
             if (!Vitals.TryConsumeStamina(6f))
             {
@@ -359,6 +361,28 @@ namespace EmberIsle.Gameplay
             }
         }
 
+        public void TriggerGatherAnimation()
+        {
+            if (_fps != null && _fps.IsSitting) _fps.SetSitting(false);
+            _characterSync?.TriggerThirdPersonAction(SurvivalActionAnim.GatherPickup);
+        }
+
+        private static SurvivalActionAnim ResolveActionAnimForItem(ItemDataSO item)
+        {
+            if (item == null || string.IsNullOrEmpty(item.itemId)) return SurvivalActionAnim.AttackSwing;
+            string id = item.itemId;
+            if (id.EndsWith("Axe")) return SurvivalActionAnim.ChopTree;
+            if (id.EndsWith("Pickaxe") || id == "IronShovel" || id == "CopperHoe" || id == "RepairHammer")
+            {
+                return SurvivalActionAnim.MineOre;
+            }
+            if (id.EndsWith("Knife") || id.EndsWith("Sword") || id.EndsWith("Machete") || id.EndsWith("Spear"))
+            {
+                return SurvivalActionAnim.AttackMelee;
+            }
+            return SurvivalActionAnim.AttackSwing;
+        }
+
         private void TryFireBow(ItemDataSO bow)
         {
             ItemDataSO ammo = bow.ammoItem != null ? bow.ammoItem : _arrowProjectileItem;
@@ -375,11 +399,12 @@ namespace EmberIsle.Gameplay
                 return;
             }
 
+            if (_fps != null && _fps.IsSitting) _fps.SetSitting(false);
             Inventory.RemoveItem(ammo, 1);
             Inventory.ConsumeDurability(SelectedHotbarIndex, 2f);
             _actionCooldownTimer = bow.useCooldown > 0f ? bow.useCooldown : 0.65f;
-            _viewmodelRig?.TriggerSwing();
-            _characterSync?.TriggerThirdPersonSwing();
+            _viewmodelRig?.TriggerActionSwing(SurvivalActionAnim.BowDraw);
+            _characterSync?.TriggerThirdPersonAction(SurvivalActionAnim.BowDraw);
             _sfx?.PlaySfx(SfxKind.BowShot, transform.position, 0.8f);
 
             if (_arrowPool != null && _cameraTransform != null)

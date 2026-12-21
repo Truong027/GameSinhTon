@@ -114,6 +114,7 @@ namespace EmberIsle.Editor
                 "Anim_Idle", "Anim_Walk", "Anim_Sprint",
                 "Anim_WalkBack", "Anim_StrafeLeft", "Anim_StrafeRight",
                 "Anim_Fall", "Anim_CrouchIdle", "Anim_CrouchWalk",
+                "Anim_SitIdle", "Anim_FishWait",
                 "3P_Grip_Open", "3P_Grip_Grip", "3P_Grip_Pinch", "3P_Grip_BowHold", "3P_Grip_TwoHanded"
             };
             if (ConfigureLoopClips(importer, loopClips)) changed = true;
@@ -368,7 +369,9 @@ namespace EmberIsle.Editor
                                       n.IndexOf("Walk", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Sprint", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Strafe", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                      n.IndexOf("Fall", StringComparison.OrdinalIgnoreCase) >= 0;
+                                      n.IndexOf("Fall", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Sit", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Wait", StringComparison.OrdinalIgnoreCase) >= 0;
 
                     if (clips[c].loopTime != shouldLoop) { clips[c].loopTime = shouldLoop; clipChanged = true; }
                     if (!clips[c].lockRootPositionXZ) { clips[c].lockRootPositionXZ = true; clipChanged = true; }
@@ -444,6 +447,15 @@ namespace EmberIsle.Editor
             ctrl.AddParameter("RightGripPose", AnimatorControllerParameterType.Int);
             ctrl.AddParameter("LeftGripPose", AnimatorControllerParameterType.Int);
             ctrl.AddParameter("Attack", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("IsSitting", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("Gather", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("Chop", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("Mine", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("AttackMelee", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("BowDraw", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("FishCast", AnimatorControllerParameterType.Trigger);
+            ctrl.AddParameter("IsFishingWait", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("FishReel", AnimatorControllerParameterType.Trigger);
 
             AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
             AnimatorState locoState = ctrl.CreateBlendTreeInController("StandingLocomotion", out BlendTree tree, 0);
@@ -468,6 +480,15 @@ namespace EmberIsle.Editor
             AnimationClip crouchWalk = FindClip(clips, "Anim_CrouchWalk") ?? crouchIdle;
             AnimationClip attackSwing = FindClip(clips, "Anim_AttackSwing") ?? idle;
             AnimationClip land = FindClip(clips, "Anim_Land") ?? idle;
+            AnimationClip sitIdle = FindClip(clips, "Anim_SitIdle") ?? crouchIdle;
+            AnimationClip gatherPickup = FindClip(clips, "Anim_GatherPickup") ?? crouchIdle;
+            AnimationClip chopTree = FindClip(clips, "Anim_ChopTree") ?? attackSwing;
+            AnimationClip mineOre = FindClip(clips, "Anim_MineOre") ?? attackSwing;
+            AnimationClip attackMelee = FindClip(clips, "Anim_AttackMelee") ?? attackSwing;
+            AnimationClip bowDraw = FindClip(clips, "Anim_BowDraw") ?? attackSwing;
+            AnimationClip fishCast = FindClip(clips, "Anim_FishCast") ?? attackSwing;
+            AnimationClip fishWait = FindClip(clips, "Anim_FishWait") ?? idle;
+            AnimationClip fishReel = FindClip(clips, "Anim_FishReel") ?? attackSwing;
 
             if (idle != null) tree.AddChild(idle, new Vector2(0f, 0f));
             if (walk != null) tree.AddChild(walk, new Vector2(0f, 1.0f));
@@ -492,9 +513,44 @@ namespace EmberIsle.Editor
             fallState.motion = fall;
             AnimatorState landState = sm.AddState("Land");
             landState.motion = land;
+            AnimatorState sitState = sm.AddState("SitIdle");
+            sitState.motion = sitIdle;
+            AnimatorState gatherState = sm.AddState("GatherPickup");
+            gatherState.motion = gatherPickup;
 
             AddBoolTransition(locoState, crouchState, "IsCrouching", true, 0.16f);
             AddBoolTransition(crouchState, locoState, "IsCrouching", false, 0.16f);
+
+            AddBoolTransition(locoState, sitState, "IsSitting", true, 0.22f);
+            AddBoolTransition(crouchState, sitState, "IsSitting", true, 0.20f);
+            AnimatorStateTransition sitToLoco = sitState.AddTransition(locoState);
+            sitToLoco.hasExitTime = false;
+            sitToLoco.duration = 0.18f;
+            sitToLoco.interruptionSource = TransitionInterruptionSource.Source;
+            sitToLoco.AddCondition(AnimatorConditionMode.IfNot, 0, "IsSitting");
+            AnimatorStateTransition sitToJump = sitState.AddTransition(jumpState);
+            sitToJump.hasExitTime = false;
+            sitToJump.duration = 0.10f;
+            sitToJump.interruptionSource = TransitionInterruptionSource.Source;
+            sitToJump.AddCondition(AnimatorConditionMode.IfNot, 0, "IsGrounded");
+            sitToJump.AddCondition(AnimatorConditionMode.Greater, 0.5f, "VerticalVel");
+
+            AnimatorStateTransition locoToGather = locoState.AddTransition(gatherState);
+            locoToGather.hasExitTime = false;
+            locoToGather.duration = 0.10f;
+            locoToGather.AddCondition(AnimatorConditionMode.If, 0, "Gather");
+            AnimatorStateTransition crouchToGather = crouchState.AddTransition(gatherState);
+            crouchToGather.hasExitTime = false;
+            crouchToGather.duration = 0.10f;
+            crouchToGather.AddCondition(AnimatorConditionMode.If, 0, "Gather");
+            AnimatorStateTransition gatherToLoco = gatherState.AddTransition(locoState);
+            gatherToLoco.hasExitTime = true;
+            gatherToLoco.exitTime = 0.88f;
+            gatherToLoco.duration = 0.14f;
+            AnimatorStateTransition gatherToMoveFast = gatherState.AddTransition(locoState);
+            gatherToMoveFast.hasExitTime = false;
+            gatherToMoveFast.duration = 0.12f;
+            gatherToMoveFast.AddCondition(AnimatorConditionMode.Greater, 0.35f, "MoveSpeed");
 
             AnimatorStateTransition toJump = locoState.AddTransition(jumpState);
             toJump.hasExitTime = false;
@@ -612,10 +668,74 @@ namespace EmberIsle.Editor
             exitAtk.exitTime = 0.95f;
             exitAtk.duration = 0.12f;
 
+            AddUpperOneShot(atkSm, emptyAtk, "ChopTree", chopTree, "Chop");
+            AddUpperOneShot(atkSm, emptyAtk, "MineOre", mineOre, "Mine");
+            AddUpperOneShot(atkSm, emptyAtk, "AttackMelee", attackMelee, "AttackMelee", 0.92f, 0.07f, 0.12f);
+            AddUpperOneShot(atkSm, emptyAtk, "BowDraw", bowDraw, "BowDraw", 0.94f);
+            AddUpperOneShot(atkSm, emptyAtk, "FishReel", fishReel, "FishReel");
+
+            AnimatorState fishCastState = atkSm.AddState("FishCast");
+            fishCastState.motion = fishCast;
+            AnimatorState fishWaitState = atkSm.AddState("FishWait");
+            fishWaitState.motion = fishWait;
+
+            AnimatorStateTransition enterCast = atkSm.AddAnyStateTransition(fishCastState);
+            enterCast.hasExitTime = false;
+            enterCast.duration = 0.08f;
+            enterCast.canTransitionToSelf = false;
+            enterCast.AddCondition(AnimatorConditionMode.If, 0, "FishCast");
+
+            AnimatorStateTransition castToWait = fishCastState.AddTransition(fishWaitState);
+            castToWait.hasExitTime = true;
+            castToWait.exitTime = 0.88f;
+            castToWait.duration = 0.14f;
+            castToWait.AddCondition(AnimatorConditionMode.If, 0, "IsFishingWait");
+
+            AnimatorStateTransition castToEmpty = fishCastState.AddTransition(emptyAtk);
+            castToEmpty.hasExitTime = true;
+            castToEmpty.exitTime = 0.92f;
+            castToEmpty.duration = 0.14f;
+            castToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingWait");
+
+            AnimatorStateTransition emptyToWait = emptyAtk.AddTransition(fishWaitState);
+            emptyToWait.hasExitTime = false;
+            emptyToWait.duration = 0.16f;
+            emptyToWait.AddCondition(AnimatorConditionMode.If, 0, "IsFishingWait");
+
+            AnimatorStateTransition waitToEmpty = fishWaitState.AddTransition(emptyAtk);
+            waitToEmpty.hasExitTime = false;
+            waitToEmpty.duration = 0.14f;
+            waitToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingWait");
+
             EditorUtility.SetDirty(tree);
             EditorUtility.SetDirty(crouchTree);
             EditorUtility.SetDirty(ctrl);
             return ctrl;
+        }
+
+        private static void AddUpperOneShot(
+            AnimatorStateMachine sm,
+            AnimatorState emptyState,
+            string stateName,
+            AnimationClip clip,
+            string triggerName,
+            float exitTime = 0.92f,
+            float enterDuration = 0.08f,
+            float exitDuration = 0.14f)
+        {
+            AnimatorState state = sm.AddState(stateName);
+            state.motion = clip;
+
+            AnimatorStateTransition enter = sm.AddAnyStateTransition(state);
+            enter.hasExitTime = false;
+            enter.duration = enterDuration;
+            enter.canTransitionToSelf = false;
+            enter.AddCondition(AnimatorConditionMode.If, 0, triggerName);
+
+            AnimatorStateTransition exit = state.AddTransition(emptyState);
+            exit.hasExitTime = true;
+            exit.exitTime = exitTime;
+            exit.duration = exitDuration;
         }
 
         private static void AddBoolTransition(AnimatorState from, AnimatorState to, string param, bool value, float duration)
@@ -1004,6 +1124,10 @@ namespace EmberIsle.Editor
                     }
                 }
 
+                bool isSitClip = src.name == "Anim_SitIdle"
+                    || src.name.EndsWith("Anim_SitIdle", StringComparison.Ordinal)
+                    || src.takeName.EndsWith("Anim_SitIdle", StringComparison.Ordinal);
+
                 var clip = new ModelImporterClipAnimation
                 {
                     name = src.name,
@@ -1013,17 +1137,19 @@ namespace EmberIsle.Editor
                     wrapMode = src.wrapMode,
                     loopTime = shouldLoop,
                     loopPose = src.loopPose,
-                    keepOriginalPositionY = src.keepOriginalPositionY,
+                    keepOriginalPositionY = isSitClip ? true : src.keepOriginalPositionY,
                     keepOriginalPositionXZ = src.keepOriginalPositionXZ,
                     keepOriginalOrientation = src.keepOriginalOrientation,
-                    lockRootPositionXZ = src.lockRootPositionXZ,
-                    lockRootHeightY = src.lockRootHeightY,
-                    lockRootRotation = src.lockRootRotation
+                    lockRootPositionXZ = isSitClip ? true : src.lockRootPositionXZ,
+                    lockRootHeightY = isSitClip ? true : src.lockRootHeightY,
+                    lockRootRotation = isSitClip ? true : src.lockRootRotation
                 };
 
                 if (!existingByTake.TryGetValue(clip.takeName, out ModelImporterClipAnimation prev)
                     || prev.name != clip.name
-                    || prev.loopTime != clip.loopTime)
+                    || prev.loopTime != clip.loopTime
+                    || prev.keepOriginalPositionY != clip.keepOriginalPositionY
+                    || prev.lockRootHeightY != clip.lockRootHeightY)
                 {
                     modified = true;
                 }

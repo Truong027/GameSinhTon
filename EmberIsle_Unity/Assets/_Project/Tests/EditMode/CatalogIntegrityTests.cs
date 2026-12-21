@@ -537,5 +537,75 @@ namespace EmberIsle.Tests.EditMode
             Assert.IsTrue(AssetDatabase.IsValidFolder("Assets/_Project/Art/Animations/Kimodo"),
                 "Missing isolated Kimodo animation import folder.");
         }
+
+        [Test]
+        public void Survivor3PAnimator_HasFullV28bSurvivalActionStates_AndTriggers()
+        {
+            const string ctrlPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller";
+            const string fbxPath = "Assets/_Project/Art/Meshes/Character/CHAR_Survivor_Master.fbx";
+            var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(ctrlPath);
+            Assert.IsNotNull(ctrl, "Missing EmberIsle_Survivor3P.controller.");
+            Assert.AreEqual(4, ctrl.layers.Length, "Must preserve exactly 4 Animator layers.");
+            Assert.IsTrue(ctrl.layers[0].iKPass, "Layer 0 must preserve iKPass = true.");
+            Assert.AreEqual(0f, ctrl.layers[3].defaultWeight, 0.0001f, "Layer 3 defaultWeight must remain 0f.");
+
+            string[] requiredParams =
+            {
+                "IsSitting", "Gather", "Chop", "Mine", "AttackMelee",
+                "BowDraw", "FishCast", "IsFishingWait", "FishReel"
+            };
+            var paramNames = new HashSet<string>();
+            for (int i = 0; i < ctrl.parameters.Length; i++) paramNames.Add(ctrl.parameters[i].name);
+            for (int i = 0; i < requiredParams.Length; i++)
+            {
+                Assert.IsTrue(paramNames.Contains(requiredParams[i]), $"Missing Animator parameter '{requiredParams[i]}'.");
+            }
+
+            var clips = new Dictionary<string, AnimationClip>();
+            foreach (Object sub in AssetDatabase.LoadAllAssetsAtPath(fbxPath))
+            {
+                if (sub is AnimationClip c && !string.IsNullOrEmpty(c.name) && !c.name.StartsWith("__preview__"))
+                {
+                    clips[c.name] = c;
+                    int pipeIdx = c.name.LastIndexOf('|');
+                    if (pipeIdx >= 0 && pipeIdx < c.name.Length - 1)
+                    {
+                        clips[c.name.Substring(pipeIdx + 1)] = c;
+                    }
+                }
+            }
+            string[] newClips =
+            {
+                "Anim_SitIdle", "Anim_GatherPickup", "Anim_ChopTree", "Anim_MineOre",
+                "Anim_AttackMelee", "Anim_BowDraw", "Anim_FishCast", "Anim_FishWait", "Anim_FishReel"
+            };
+            for (int i = 0; i < newClips.Length; i++)
+            {
+                Assert.IsTrue(clips.TryGetValue(newClips[i], out AnimationClip clip) && clip != null,
+                    $"Missing Blender FBX AnimationClip '{newClips[i]}' on CHAR_Survivor_Master.fbx.");
+                if (newClips[i] == "Anim_SitIdle" || newClips[i] == "Anim_FishWait")
+                {
+                    Assert.IsTrue(clip.isLooping, $"Clip '{newClips[i]}' must loop.");
+                }
+            }
+
+            var baseStates = new Dictionary<string, UnityEditor.Animations.AnimatorState>();
+            foreach (var cs in ctrl.layers[0].stateMachine.states) baseStates[cs.state.name] = cs.state;
+            Assert.IsTrue(baseStates.ContainsKey("SitIdle") && baseStates["SitIdle"].motion is AnimationClip, "Missing Layer 0 SitIdle state.");
+            Assert.IsTrue(baseStates.ContainsKey("GatherPickup") && baseStates["GatherPickup"].motion is AnimationClip, "Missing Layer 0 GatherPickup state.");
+
+            var upperStates = new Dictionary<string, UnityEditor.Animations.AnimatorState>();
+            foreach (var cs in ctrl.layers[3].stateMachine.states) upperStates[cs.state.name] = cs.state;
+            string[] requiredUpper = { "Empty", "AttackSwing", "ChopTree", "MineOre", "AttackMelee", "BowDraw", "FishCast", "FishWait", "FishReel" };
+            for (int i = 0; i < requiredUpper.Length; i++)
+            {
+                Assert.IsTrue(upperStates.ContainsKey(requiredUpper[i]), $"Missing Layer 3 state '{requiredUpper[i]}'.");
+                if (requiredUpper[i] != "Empty")
+                {
+                    Assert.IsInstanceOf<AnimationClip>(upperStates[requiredUpper[i]].motion,
+                        $"Layer 3 state '{requiredUpper[i]}' must bind a non-null AnimationClip.");
+                }
+            }
+        }
     }
 }

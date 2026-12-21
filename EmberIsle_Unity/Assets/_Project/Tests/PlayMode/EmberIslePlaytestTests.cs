@@ -2890,5 +2890,171 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v27 Precision Grip & Sunlight playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v27 Precision Grip & Sunlight playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_V28b_SurvivalActionAnimations_F5VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            HumanoidFootIkDriver footIk = player != null ? player.GetComponentInChildren<HumanoidFootIkDriver>(true) : null;
+            Animator tpAnim = footIk != null ? footIk.GetComponent<Animator>() : null;
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(footIk);
+            Assert.IsNotNull(tpAnim);
+            Assert.IsNotNull(mainCam);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayerEnabled = player.enabled;
+            Vector3 origPos = fps.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            Vector3 origCamPos = mainCam.transform.position;
+
+            IEnumerator WaitSim(float sec)
+            {
+                float acc = 0f;
+                while (acc < sec)
+                {
+                    float dt = Mathf.Min(Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f, 0.025f);
+                    charSync.TickThirdPersonMotion(dt, 0f, false, fps.IsGrounded, Vector3.zero, Vector3.zero, fps.IsCrouching, fps.VerticalVelocity, false, fps.IsSitting);
+                    acc += dt;
+                    yield return null;
+                }
+            }
+
+            void Frame3Quarter()
+            {
+                Vector3 p = fps.transform.position;
+                mainCam.transform.position = p + fps.transform.forward * 2.25f + fps.transform.right * 1.45f + Vector3.up * 1.15f;
+                mainCam.transform.LookAt(p + Vector3.up * 0.85f);
+            }
+
+            try
+            {
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+
+                GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+                MeshCollider terCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+                float gx = -18f, gz = -82f;
+                float gy = TryRaycastTerrain(terCol, gx, gz, out RaycastHit gh) ? gh.point.y : 2.1f;
+                fps.SetYaw(0f);
+                fps.TeleportTo(new Vector3(gx, gy + 0.06f, gz));
+                yield return new WaitForFixedUpdate();
+
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                player.enabled = false;
+                yield return WaitSim(0.20f);
+
+                // 1. SitIdle (X key API) -> Foot IK suppresses cleanly -> auto-stands on movement
+                charSync.SetThirdPersonEquippedItem(null);
+                fps.SetSitting(true);
+                Assert.IsTrue(fps.IsSitting, "Player should enter sitting state on grounded terrain.");
+                yield return WaitSim(0.45f);
+                Assert.Less(footIk.CurrentIkBlend, 0.05f, $"Foot IK must suppress while sitting, got {footIk.CurrentIkBlend:F3}.");
+                Assert.IsTrue(tpAnim.GetCurrentAnimatorStateInfo(0).IsName("SitIdle") || tpAnim.GetNextAnimatorStateInfo(0).IsName("SitIdle"),
+                    "Animator Layer 0 must transition into SitIdle.");
+                Frame3Quarter();
+                CaptureCameraPng(mainCam, "v28b_3p_sit_idle.png");
+
+                fps.SetSyntheticInput(new Vector2(0f, 1f), false, false);
+                fps.TickMovement(0.02f, true);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.IsFalse(fps.IsSitting, "Player must auto-stand when moving.");
+                fps.SetSyntheticInput(Vector2.zero, false, false);
+                fps.TickMovement(0.02f, true);
+                fps.ClearSyntheticInput();
+                fps.TeleportTo(new Vector3(gx, gy + 0.06f, gz));
+                yield return new WaitForFixedUpdate();
+                yield return WaitSim(0.35f);
+
+                // 2. GatherPickup (Layer 0 stoop)
+                charSync.TriggerThirdPersonAction(SurvivalActionAnim.GatherPickup);
+                yield return WaitSim(0.38f);
+                Frame3Quarter();
+                CaptureCameraPng(mainCam, "v28b_3p_gather_pickup.png");
+                yield return WaitSim(0.65f);
+
+                // Helper to capture each Layer 3 survival action & assert weight gates 0 -> >0.5 -> <0.02
+                IEnumerator TestUpperAction(string itemId, SurvivalActionAnim action, float captureDelay, string fileName, bool keepFishWait = false)
+                {
+                    ItemDataSO it = string.IsNullOrEmpty(itemId) ? null : FindLoadedAsset<ItemDataSO>("Item_" + itemId);
+                    charSync.SetThirdPersonEquippedItem(it);
+                    yield return WaitSim(0.15f);
+                    if (keepFishWait) charSync.SetThirdPersonFishingWait(true);
+                    charSync.TriggerThirdPersonAction(action);
+                    yield return WaitSim(captureDelay);
+                    Assert.Greater(charSync.CurrentAttackLayerWeight, 0.5f,
+                        $"UpperBodyAttack Layer 3 weight must exceed 0.5 during {action}, got {charSync.CurrentAttackLayerWeight:F3}.");
+                    Frame3Quarter();
+                    CaptureCameraPng(mainCam, fileName);
+                    if (!keepFishWait)
+                    {
+                        yield return WaitSim(1.30f);
+                        Assert.Less(charSync.CurrentAttackLayerWeight, 0.02f,
+                            $"UpperBodyAttack Layer 3 weight must return to 0 after {action}, got {charSync.CurrentAttackLayerWeight:F3}.");
+                    }
+                }
+
+                // 3. ChopTree
+                yield return TestUpperAction("StoneAxe", SurvivalActionAnim.ChopTree, 0.42f, "v28b_3p_chop_tree.png");
+
+                // 4. MineOre
+                yield return TestUpperAction("StonePickaxe", SurvivalActionAnim.MineOre, 0.46f, "v28b_3p_mine_ore.png");
+
+                // 4b. AttackMelee
+                yield return TestUpperAction("IronSword", SurvivalActionAnim.AttackMelee, 0.36f, "v28b_3p_attack_melee.png");
+
+                // 5. BowDraw
+                yield return TestUpperAction("HuntingBow", SurvivalActionAnim.BowDraw, 0.42f, "v28b_3p_bow_draw.png");
+
+                // 6. FishCast -> FishWait -> FishReel
+                yield return TestUpperAction("FishingRod", SurvivalActionAnim.FishCast, 0.42f, "v28b_3p_fish_cast.png", keepFishWait: true);
+                yield return WaitSim(0.85f);
+                Assert.Greater(charSync.CurrentAttackLayerWeight, 0.5f, "Layer 3 must stay active during FishWait.");
+                Frame3Quarter();
+                CaptureCameraPng(mainCam, "v28b_3p_fish_wait.png");
+
+                charSync.SetThirdPersonFishingWait(false);
+                charSync.TriggerThirdPersonAction(SurvivalActionAnim.FishReel);
+                yield return WaitSim(0.42f);
+                Assert.Greater(charSync.CurrentAttackLayerWeight, 0.5f, "Layer 3 must stay active during FishReel.");
+                Frame3Quarter();
+                CaptureCameraPng(mainCam, "v28b_3p_fish_reel.png");
+                yield return WaitSim(1.30f);
+                Assert.Less(charSync.CurrentAttackLayerWeight, 0.02f, "Layer 3 must return to 0 after FishReel.");
+            }
+            finally
+            {
+                fps.ClearSyntheticInput();
+                fps.SetSitting(false);
+                charSync.SetThirdPersonFishingWait(false);
+                player.enabled = prevPlayerEnabled;
+                fps.TeleportTo(origPos);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v28b Survival Action Animations playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v28b Survival Action Animations playtest.");
+        }
     }
 }

@@ -22,6 +22,9 @@ namespace EmberIsle.Gameplay
 
         private PlayerInputReader _input;
         private PlayerSurvivalController _player;
+        private FirstPersonController _fps;
+        private CharacterAppearanceSync _characterSync;
+        private ViewmodelRigController _viewmodelRig;
         private GameSessionManager _session;
         private DayNightController _dayNight;
         private ISfxService _sfx;
@@ -59,6 +62,9 @@ namespace EmberIsle.Gameplay
         {
             _input = GetComponent<PlayerInputReader>();
             _player = GetComponent<PlayerSurvivalController>();
+            _fps = GetComponent<FirstPersonController>();
+            _characterSync = GetComponent<CharacterAppearanceSync>();
+            _viewmodelRig = GetComponent<ViewmodelRigController>();
             _session = FindAnyObjectByType<GameSessionManager>();
             _dayNight = FindAnyObjectByType<DayNightController>();
             _sfx = FindAnyObjectByType<AudioManager>();
@@ -125,6 +131,8 @@ namespace EmberIsle.Gameplay
                 case FishingState.WaitingForBite:
                     _player?.ShowToast("Reeled in too early!");
                     CancelCast();
+                    _characterSync?.TriggerThirdPersonAction(SurvivalActionAnim.FishReel);
+                    _viewmodelRig?.TriggerActionSwing(SurvivalActionAnim.FishReel);
                     break;
                 case FishingState.Biting:
                     ReelInCatch();
@@ -158,11 +166,15 @@ namespace EmberIsle.Gameplay
                 return;
             }
 
+            if (_fps != null && _fps.IsSitting) _fps.SetSitting(false);
             float luck = _player != null ? _player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.AnglerLuck) : 0f;
             _bobberPos = castSpot;
             _isDeepCast = foundDepthY <= -0.75f;
             _state = FishingState.WaitingForBite;
             _stateTimer = Random.Range(3.0f, 5.0f) * Mathf.Clamp(1.0f - luck * 0.65f, 0.45f, 1.0f);
+            _characterSync?.TriggerThirdPersonAction(SurvivalActionAnim.FishCast);
+            _viewmodelRig?.TriggerActionSwing(SurvivalActionAnim.FishCast);
+            _characterSync?.SetThirdPersonFishingWait(true);
             _sfx?.PlaySfx(SfxKind.WaterSplash, _bobberPos, 0.75f);
             _vfx?.PlayImpact(ImpactVfxKind.TreeFallDust, _bobberPos, Vector3.up);
             _player?.ShowToast(_isDeepCast ? "Deep-water cast... wait for a bite!" : "Line cast... wait for a bite!");
@@ -209,6 +221,8 @@ namespace EmberIsle.Gameplay
                 });
             }
             CancelCast();
+            _characterSync?.TriggerThirdPersonAction(SurvivalActionAnim.FishReel);
+            _viewmodelRig?.TriggerActionSwing(SurvivalActionAnim.FishReel);
         }
 
         public ItemDataSO ResolveCatchForPosition(Vector3 worldPos)
@@ -233,6 +247,7 @@ namespace EmberIsle.Gameplay
         {
             _state = FishingState.Idle;
             _stateTimer = 0f;
+            _characterSync?.SetThirdPersonFishingWait(false);
             if (_bobberGo != null) _bobberGo.SetActive(false);
             if (_lineRenderer != null) _lineRenderer.enabled = false;
         }

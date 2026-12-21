@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_PrecisionGrip_v28a";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_SurvivalAnimSuite_v28b";
 
         static EmberIsleProjectBuilder()
         {
