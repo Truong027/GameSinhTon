@@ -192,8 +192,8 @@ namespace EmberIsle.Gameplay
                 ? entry.harvestItem.displayName
                 : "Crop";
             string sub = IsMature
-                ? "Mature — Press [E] to Harvest"
-                : (_growth.IsWatered ? $"Growing {Mathf.RoundToInt(_growth.Progress * 100f)}% · Watered (2x)" : $"Growing {Mathf.RoundToInt(_growth.Progress * 100f)}% · Needs Water");
+                ? "MATURE · Press [E] to Harvest"
+                : (_growth.IsWatered ? $"WET (2x) · Growth {Mathf.RoundToInt(_growth.Progress * 100f)}%" : $"DRY (1x) · Growth {Mathf.RoundToInt(_growth.Progress * 100f)}% · Water [E]");
 
             snapshot = new WorldBadgeSnapshot
             {

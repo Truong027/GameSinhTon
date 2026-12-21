@@ -16,12 +16,16 @@ namespace EmberIsle.UI
 
         [Header("Vital Bars")]
         [SerializeField] private Image _hpFill;
+        [SerializeField] private Image _hpGhostFill;
         [SerializeField] private Text _hpText;
         [SerializeField] private Image _staminaFill;
+        [SerializeField] private Image _staminaGhostFill;
         [SerializeField] private Text _staminaText;
         [SerializeField] private Image _thirstFill;
+        [SerializeField] private Image _thirstGhostFill;
         [SerializeField] private Text _thirstText;
         [SerializeField] private Image _warmthFill;
+        [SerializeField] private Image _warmthGhostFill;
         [SerializeField] private Text _warmthText;
         [SerializeField] private Image _edgeVignette;
 
@@ -59,6 +63,12 @@ namespace EmberIsle.UI
         private float _heldBadgeTimer;
         private int _lastSelectedHotbarIndex = -1;
         private ItemDataSO _lastHeldItem;
+        private float _hpTarget = 1f, _hpGhost = 1f, _hpGhostHold;
+        private float _stamTarget = 1f, _stamGhost = 1f, _stamGhostHold;
+        private float _thirstTarget = 1f, _thirstGhost = 1f, _thirstGhostHold;
+        private float _warmthTarget = 1f, _warmthGhost = 1f, _warmthGhostHold;
+        private bool _hasGhostBaseline;
+        private float _foodSlot0Ratio, _foodSlot1Ratio, _foodSlot2Ratio;
         private TimeSnapshot _lastTime = new TimeSnapshot { dayCount = 1, normalizedTime = 0.28f, ambientTempCelsius = 20f };
         private VitalsSnapshot _lastVitals;
         private InventorySnapshot _lastInventory;
@@ -67,6 +77,11 @@ namespace EmberIsle.UI
 
         private const float HeldBadgeDuration = 1.5f;
         private const float HeldBadgeFadeDuration = 0.45f;
+        private const float GhostHoldSeconds = 0.18f;
+        private const float GhostCatchupDuration = 0.65f;
+
+        public float GetHpFillForTest() => _hpFill != null ? _hpFill.fillAmount : _hpTarget;
+        public float GetHpGhostFillForTest() => _hpGhostFill != null ? _hpGhostFill.fillAmount : _hpGhost;
 
         private static readonly string[] CachedCountStrings = BuildCountCache(999);
         private static readonly Color EmptyRingColor = new Color(0.16f, 0.22f, 0.30f, 0.85f);
@@ -99,9 +114,17 @@ namespace EmberIsle.UI
             UiMicroInteraction[] hotbarMicroInteractions = null,
             GameObject heldItemBadgeRoot = null,
             CanvasGroup heldItemBadgeGroup = null,
-            Text activeBuffsText = null)
+            Text activeBuffsText = null,
+            Image hpGhostFill = null,
+            Image staminaGhostFill = null,
+            Image thirstGhostFill = null,
+            Image warmthGhostFill = null)
         {
             _activeBuffsText = activeBuffsText;
+            _hpGhostFill = hpGhostFill;
+            _staminaGhostFill = staminaGhostFill;
+            _thirstGhostFill = thirstGhostFill;
+            _warmthGhostFill = warmthGhostFill;
             _vitalsEvent = vitalsEv;
             _timeEvent = timeEv;
             _promptEvent = promptEv;
@@ -185,15 +208,25 @@ namespace EmberIsle.UI
 
         private void Update()
         {
+            float dt = Time.unscaledDeltaTime;
             if (_toastTimer > 0f)
             {
-                _toastTimer -= Time.unscaledDeltaTime;
+                _toastTimer -= dt;
                 if (_toastTimer <= 0f && _toastRoot != null) _toastRoot.SetActive(false);
             }
 
+            TickGhostBar(_hpGhostFill, _hpTarget, ref _hpGhost, ref _hpGhostHold, dt);
+            TickGhostBar(_staminaGhostFill, _stamTarget, ref _stamGhost, ref _stamGhostHold, dt);
+            TickGhostBar(_thirstGhostFill, _thirstTarget, ref _thirstGhost, ref _thirstGhostHold, dt);
+            TickGhostBar(_warmthGhostFill, _warmthTarget, ref _warmthGhost, ref _warmthGhostHold, dt);
+
+            PulseLowFoodRing(0, _foodSlot0Ratio);
+            PulseLowFoodRing(1, _foodSlot1Ratio);
+            PulseLowFoodRing(2, _foodSlot2Ratio);
+
             if (_heldBadgeTimer > 0f)
             {
-                _heldBadgeTimer -= Time.unscaledDeltaTime;
+                _heldBadgeTimer -= dt;
                 if (_heldBadgeTimer <= 0f)
                 {
                     _heldBadgeTimer = 0f;
@@ -209,18 +242,83 @@ namespace EmberIsle.UI
             }
         }
 
+        private static void SetGhostTarget(float newTarget, ref float target, ref float ghost, ref float hold, bool resetImmediate)
+        {
+            target = newTarget;
+            if (resetImmediate || newTarget >= ghost)
+            {
+                ghost = newTarget;
+                hold = 0f;
+            }
+            else
+            {
+                hold = GhostHoldSeconds;
+            }
+        }
+
+        private static void TickGhostBar(Image img, float target, ref float ghost, ref float hold, float dt)
+        {
+            if (img == null) return;
+            if (ghost > target)
+            {
+                if (hold > 0f)
+                {
+                    hold = Mathf.Max(0f, hold - dt);
+                }
+                else
+                {
+                    ghost = Mathf.MoveTowards(ghost, target, dt / GhostCatchupDuration);
+                }
+            }
+            else
+            {
+                ghost = target;
+            }
+            if (!Mathf.Approximately(img.fillAmount, ghost))
+            {
+                img.fillAmount = ghost;
+            }
+        }
+
+        private void PulseLowFoodRing(int idx, float ratio)
+        {
+            if (ratio <= 0.001f || ratio >= 0.25f) return;
+            if (_foodSlotRings == null || idx >= _foodSlotRings.Length || _foodSlotRings[idx] == null) return;
+            float p = 0.72f + Mathf.PingPong(Time.unscaledTime * 2.4f, 0.28f);
+            Color c = LowRingColor;
+            c.a = p;
+            _foodSlotRings[idx].color = c;
+        }
+
         private void HandleVitals(VitalsSnapshot s)
         {
             _lastVitals = s;
             _hasVitals = true;
 
-            if (_hpFill != null) _hpFill.fillAmount = s.maxHp > 0f ? Mathf.Clamp01(s.hp / s.maxHp) : 0f;
+            float hpR = s.maxHp > 0f ? Mathf.Clamp01(s.hp / s.maxHp) : 0f;
+            float stR = s.maxStamina > 0f ? Mathf.Clamp01(s.stamina / s.maxStamina) : 0f;
+            float thR = s.maxThirst > 0f ? Mathf.Clamp01(s.thirst / s.maxThirst) : 0f;
+            float waR = s.maxWarmth > 0f ? Mathf.Clamp01(s.warmth / s.maxWarmth) : 0f;
+
+            bool reset = !_hasGhostBaseline;
+            _hasGhostBaseline = true;
+            SetGhostTarget(hpR, ref _hpTarget, ref _hpGhost, ref _hpGhostHold, reset);
+            SetGhostTarget(stR, ref _stamTarget, ref _stamGhost, ref _stamGhostHold, reset);
+            SetGhostTarget(thR, ref _thirstTarget, ref _thirstGhost, ref _thirstGhostHold, reset);
+            SetGhostTarget(waR, ref _warmthTarget, ref _warmthGhost, ref _warmthGhostHold, reset);
+
+            if (_hpGhostFill != null && reset) _hpGhostFill.fillAmount = _hpGhost;
+            if (_staminaGhostFill != null && reset) _staminaGhostFill.fillAmount = _stamGhost;
+            if (_thirstGhostFill != null && reset) _thirstGhostFill.fillAmount = _thirstGhost;
+            if (_warmthGhostFill != null && reset) _warmthGhostFill.fillAmount = _warmthGhost;
+
+            if (_hpFill != null) _hpFill.fillAmount = hpR;
             if (_hpText != null) _hpText.text = $"{Mathf.CeilToInt(s.hp)}/{Mathf.CeilToInt(s.maxHp)}";
-            if (_staminaFill != null) _staminaFill.fillAmount = s.maxStamina > 0f ? Mathf.Clamp01(s.stamina / s.maxStamina) : 0f;
+            if (_staminaFill != null) _staminaFill.fillAmount = stR;
             if (_staminaText != null) _staminaText.text = $"{Mathf.CeilToInt(s.stamina)}/{Mathf.CeilToInt(s.maxStamina)}";
-            if (_thirstFill != null) _thirstFill.fillAmount = s.maxThirst > 0f ? Mathf.Clamp01(s.thirst / s.maxThirst) : 0f;
+            if (_thirstFill != null) _thirstFill.fillAmount = thR;
             if (_thirstText != null) _thirstText.text = $"{Mathf.CeilToInt(s.thirst)}%";
-            if (_warmthFill != null) _warmthFill.fillAmount = s.maxWarmth > 0f ? Mathf.Clamp01(s.warmth / s.maxWarmth) : 0f;
+            if (_warmthFill != null) _warmthFill.fillAmount = waR;
             if (_warmthText != null) _warmthText.text = $"{Mathf.CeilToInt(s.warmth)}°";
 
             UpdateFoodSlot(0, s.slot0);
@@ -247,6 +345,10 @@ namespace EmberIsle.UI
         private void UpdateFoodSlot(int idx, FoodSlotSnapshot slot)
         {
             bool filled = slot.food != null && slot.remainingRatio > 0.001f;
+            float ratio = filled ? Mathf.Clamp01(slot.remainingRatio) : 0f;
+            if (idx == 0) _foodSlot0Ratio = ratio;
+            else if (idx == 1) _foodSlot1Ratio = ratio;
+            else if (idx == 2) _foodSlot2Ratio = ratio;
             if (_foodSlotRings != null && idx < _foodSlotRings.Length && _foodSlotRings[idx] != null)
             {
                 Image ring = _foodSlotRings[idx];

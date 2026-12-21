@@ -129,6 +129,16 @@ namespace EmberIsle.Gameplay
             PublishBuildState();
         }
 
+        public void EnterBuildModeAndSelect(int index)
+        {
+            if (_buildPieces == null || _buildPieces.Length == 0) return;
+            _selectedIndex = Mathf.Clamp(index, 0, _buildPieces.Length - 1);
+            IsBuildModeActive = true;
+            SetGhostVisible(true);
+            UpdateGhostMesh();
+            PublishBuildState();
+        }
+
         public void SetBuildModeForTest(bool active, int pieceIndex = 0)
         {
             if (_buildPieces != null && _buildPieces.Length > 0)
@@ -145,7 +155,8 @@ namespace EmberIsle.Gameplay
         {
             if (_buildStateEvent == null) return;
             SurvivalModeConfigSO mode = _session != null ? _session.ActiveMode : null;
-            _cachedState.isActive = IsBuildModeActive;
+            bool blockedByModal = _session != null && _session.IsInventoryOrPauseOpen;
+            _cachedState.isActive = IsBuildModeActive && !blockedByModal;
             _cachedState.selectedIndex = _selectedIndex;
             _cachedState.pieces = _buildPieces;
             _cachedState.freeBuildCost = mode != null && mode.freeBuildCost;

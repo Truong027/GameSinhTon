@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage3_ToolPalmGrip_v23";
+        private const string CurrentBuildVersion = "EmberIsle_Stage3_UiUxOverhaul_v24";
 
         static EmberIsleProjectBuilder()
         {
@@ -99,6 +99,9 @@ namespace EmberIsle.Editor
             var creatorStateEv = CreateOrLoadAsset<CharacterCreatorStateEventChannelSO>(Root + "/Config/Events/Ev_CharacterCreatorState.asset");
             var cookingPotSnapEv = CreateOrLoadAsset<CookingPotSnapshotEventChannelSO>(Root + "/Config/Events/Ev_CookingPotSnapshot.asset");
             var cookingPotActEv = CreateOrLoadAsset<CookingPotActionEventChannelSO>(Root + "/Config/Events/Ev_CookingPotAction.asset");
+            var radialSnapEv = CreateOrLoadAsset<RadialWheelSnapshotEventChannelSO>(Root + "/Config/Events/Ev_RadialWheelSnapshot.asset");
+            var radialSelEv = CreateOrLoadAsset<RadialWheelSelectionEventChannelSO>(Root + "/Config/Events/Ev_RadialWheelSelection.asset");
+            var radialConfig = CreateOrLoadAsset<RadialMenuConfigSO>(Root + "/Config/Config_RadialMenu.asset");
             var charProfile = BuildCharacterProfileAsset();
             var feelConfig = BuildGameFeelConfigAsset();
 
@@ -166,7 +169,8 @@ namespace EmberIsle.Editor
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
                 volumeProfile, previewRt, toastPreviewRt, charPreviewRt, uiSprites,
                 masterCharFbx, fpArmsFbx, survivor3PCtrl, fpArmsCtrl, studioCubemap,
-                cookingPotSnapEv, cookingPotActEv);
+                cookingPotSnapEv, cookingPotActEv,
+                radialConfig, radialSnapEv, radialSelEv);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -1326,7 +1330,10 @@ namespace EmberIsle.Editor
             ItemToastEventChannelSO itemToastEv,
             CraftingRecipeSO[] potRecipes = null,
             CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
-            CookingPotActionEventChannelSO cookingPotActEv = null)
+            CookingPotActionEventChannelSO cookingPotActEv = null,
+            RadialMenuConfigSO radialConfig = null,
+            RadialWheelSnapshotEventChannelSO radialSnapEv = null,
+            RadialWheelSelectionEventChannelSO radialSelEv = null)
         {
             string path = $"{Root}/Prefabs/BuildPieces/Build_{id}.prefab";
             var root = new GameObject($"Build_{id}");
@@ -1592,7 +1599,10 @@ namespace EmberIsle.Editor
             RuntimeAnimatorController survivor3PCtrl = null, RuntimeAnimatorController fpArmsCtrl = null,
             Cubemap studioCubemap = null,
             CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
-            CookingPotActionEventChannelSO cookingPotActEv = null)
+            CookingPotActionEventChannelSO cookingPotActEv = null,
+            RadialMenuConfigSO radialConfig = null,
+            RadialWheelSnapshotEventChannelSO radialSnapEv = null,
+            RadialWheelSelectionEventChannelSO radialSelEv = null)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             RenderSettings.skybox = skyboxMat;
@@ -1912,6 +1922,7 @@ namespace EmberIsle.Editor
             ViewmodelRigController vmRig = playerGo.AddComponent<ViewmodelRigController>();
             vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator, leftHandSocket != null ? leftHandSocket.transform : null, torchFlicker, palmSocket != null ? palmSocket.transform : null);
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
+            playerGo.AddComponent<RadialWheelController>().Configure(radialSnapEv, radialSelEv);
             playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
             string[] fishIds = FishingRegionResolver.GetAllCatchableIds();
@@ -2214,7 +2225,8 @@ namespace EmberIsle.Editor
                 charPreviewRt,
                 bodyMeshes, bodyMatsPerPreset, hairMeshes, hairMatsPerStyle, facialHairMeshes, facialHairMatsPerStyle, accessoryMeshes, accessoryMatsPerStyle,
                 uiSprites, masterCharFbx, survivor3PCtrl, studioCubemap, feelConfig,
-                cookingPotSnapEv, cookingPotActEv);
+                cookingPotSnapEv, cookingPotActEv,
+                radialConfig, radialSnapEv, radialSelEv);
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };

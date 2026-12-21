@@ -24,6 +24,8 @@ namespace EmberIsle.Gameplay
         public bool QuickLoadPressed { get; private set; }
         public bool ToggleCameraViewPressed { get; private set; }
         public bool PausePressed { get; private set; }
+        public bool RadialWheelHeld { get; private set; }
+        public bool RadialSwitchRingPressed { get; private set; }
         public int HotbarNumberPressed { get; private set; } = -1;
         public float ScrollDelta { get; private set; }
 
@@ -73,6 +75,8 @@ namespace EmberIsle.Gameplay
             QuickLoadPressed = kb != null && kb.f9Key.wasPressedThisFrame;
             ToggleCameraViewPressed = kb != null && kb.f5Key.wasPressedThisFrame;
             PausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.startButton.wasPressedThisFrame);
+            RadialWheelHeld = (kb != null && kb.vKey.isPressed) || (mouse != null && mouse.middleButton.isPressed) || (pad != null && pad.leftShoulder.isPressed);
+            RadialSwitchRingPressed = RadialWheelHeld && ((mouse != null && mouse.rightButton.wasPressedThisFrame) || (pad != null && pad.rightShoulder.wasPressedThisFrame));
             float padScroll = 0f;
             if (pad != null)
             {

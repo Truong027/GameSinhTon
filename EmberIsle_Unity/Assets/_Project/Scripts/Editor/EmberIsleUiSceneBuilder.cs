@@ -70,7 +70,10 @@ namespace EmberIsle.Editor
             Cubemap studioCubemap = null,
             GameFeelConfigSO feelConfig = null,
             CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
-            CookingPotActionEventChannelSO cookingPotActEv = null)
+            CookingPotActionEventChannelSO cookingPotActEv = null,
+            RadialMenuConfigSO radialConfig = null,
+            RadialWheelSnapshotEventChannelSO radialSnapEv = null,
+            RadialWheelSelectionEventChannelSO radialSelEv = null)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -148,10 +151,10 @@ namespace EmberIsle.Editor
             // Bottom-Left Vitals Card (pivot 0,0) + Icon Badges + Glossy Bars + Nutrition Medallions + Active Buff Strip
             Image vitalsCard = CreateGlassPanel(canvasGo.transform, "VitalsPanel", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 24f), new Vector2(354f, 252f), glassDark, sprites);
             CanvasGroup vitalsCg = vitalsCard.gameObject.AddComponent<CanvasGroup>();
-            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 94f), new Color(0.86f, 0.22f, 0.24f), sprites.iconHeart, font, sprites, out Image hpFill, out Text hpText);
-            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 62f), new Color(0.86f, 0.58f, 0.10f), sprites.iconStamina, font, sprites, out Image stamFill, out Text stamText);
-            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 30f), new Color(0.14f, 0.62f, 0.90f), sprites.iconThirst, font, sprites, out Image thirstFill, out Text thirstText);
-            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -2f), new Color(0.94f, 0.42f, 0.14f), sprites.iconWarmth, font, sprites, out Image warmthFill, out Text warmthText);
+            CreateBar(vitalsCard.transform, "HP", new Vector2(0f, 94f), new Color(0.86f, 0.22f, 0.24f), sprites.iconHeart, font, sprites, out Image hpFill, out Image hpGhostFill, out Text hpText);
+            CreateBar(vitalsCard.transform, "STAM", new Vector2(0f, 62f), new Color(0.86f, 0.58f, 0.10f), sprites.iconStamina, font, sprites, out Image stamFill, out Image stamGhostFill, out Text stamText);
+            CreateBar(vitalsCard.transform, "THIRST", new Vector2(0f, 30f), new Color(0.14f, 0.62f, 0.90f), sprites.iconThirst, font, sprites, out Image thirstFill, out Image thirstGhostFill, out Text thirstText);
+            CreateBar(vitalsCard.transform, "WARMTH", new Vector2(0f, -2f), new Color(0.94f, 0.42f, 0.14f), sprites.iconWarmth, font, sprites, out Image warmthFill, out Image warmthGhostFill, out Text warmthText);
 
             Image divider = CreatePanel(vitalsCard.transform, "VitalsDivider", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -21f), new Vector2(318f, 1f), new Color(0.65f, 0.78f, 0.92f, 0.18f), sprites.whiteFill);
             divider.raycastTarget = false;
@@ -256,7 +259,7 @@ namespace EmberIsle.Editor
             Image legendCard = CreateGlassPanel(canvasGo.transform, "ControlsLegend", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 24f), new Vector2(288f, 48f), glassDark, sprites);
             legendCard.raycastTarget = false;
             CanvasGroup legendCg = legendCard.gameObject.AddComponent<CanvasGroup>();
-            Text legendTxt = CreateText(legendCard.transform, "LegendText", "[Tab] Craft · [B] Build · [F5] Camera\n[M] Map · [F6] Save · [F9] Load", 11, TextAnchor.MiddleCenter, new Color(0.76f, 0.86f, 0.94f), font);
+            Text legendTxt = CreateText(legendCard.transform, "LegendText", "[V] Wheel · [Tab] Craft · [B] Build\n[F5] Cam · [M] Map · [F6/F9] Save/Load", 11, TextAnchor.MiddleCenter, new Color(0.76f, 0.86f, 0.94f), font);
 
             // Center-Bottom Interaction Prompt & Legacy Toast
             Image promptCard = CreateGlassPanel(canvasGo.transform, "InteractPrompt", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(440f, 64f), glassDark, sprites);
@@ -282,10 +285,13 @@ namespace EmberIsle.Editor
                 hotbarFrames, hotbarLabels, hotbarDurBars, heldItemBadgeText, invActEv,
                 timePhaseIcon, sprites.iconSun, sprites.iconMoon,
                 foodIcons, hotbarIcons, hotbarSelOverlays, sprites.categoryIcons,
-                hotbarMicros, heldBadgeBg.gameObject, heldBadgeCg, activeBuffsText);
+                hotbarMicros, heldBadgeBg.gameObject, heldBadgeCg, activeBuffsText,
+                hpGhostFill, stamGhostFill, thirstGhostFill, warmthGhostFill);
 
             // 4. Redesigned 3-Column Crafting + Spacious Inventory Panel (Tab)
-            Image invPanelImg = CreateGlassPanel(canvasGo.transform, "InventoryCraftingPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1280f, 720f), modalBg, sprites);
+            Image invPanelImg = CreateGlassPanel(canvasGo.transform, "InventoryCraftingPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1300f, 736f), modalBg, sprites);
+            Image invTopTrim = CreatePanel(invPanelImg.transform, "EmberTopTrim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -2f), new Vector2(-24f, 3f), new Color(0.96f, 0.62f, 0.14f, 0.85f), sprites.whiteFill);
+            invTopTrim.raycastTarget = false;
             Image headerBar = CreateGlassPanel(invPanelImg.transform, "HeaderBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(1236f, 52f), glassSub, sprites);
 
             Button modeCraftBtn = CreateButton(headerBar.transform, "Tab_Crafting", new Vector2(-490f, 0f), new Vector2(190f, 38f), glassDark, font, "CRAFTING", 14, sprites, out _);
@@ -542,14 +548,14 @@ namespace EmberIsle.Editor
                 invSwatches, dragGhostRoot.gameObject, dragGhostSwatch, dragGhostLabel, searchInput, contentRt,
                 invIcons, sprites.categoryIcons);
 
-            // 5. Build Mode Bar (B) — 14 Pieces clear above HeldItemBadge & VitalsPanel
-            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 144f), new Vector2(1210f, 114f), glassDark, sprites);
+            // 5. Build Mode Bar (B) — 14 Pieces compact & clear above Hotbar and between VitalsPanel / ControlsLegend
+            Image buildRoot = CreateGlassPanel(canvasGo.transform, "BuildModeBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 150f), new Vector2(1092f, 108f), glassDark, sprites);
             Button[] pieceBtns = new Button[14];
             Text[] pieceTxts = new Text[14];
             for (int i = 0; i < 14; i++)
             {
-                float bx = -539.5f + i * 83f;
-                pieceBtns[i] = CreateButton(buildRoot.transform, $"BuildPiece_{i}", new Vector2(bx, 18f), new Vector2(78f, 52f), glassSub, font, "Piece", 9, sprites, out pieceTxts[i]);
+                float bx = -487.5f + i * 75f;
+                pieceBtns[i] = CreateButton(buildRoot.transform, $"BuildPiece_{i}", new Vector2(bx, 17f), new Vector2(71f, 50f), glassSub, font, "Piece", 9, sprites, out pieceTxts[i]);
             }
             Text buildCostText = CreateText(buildRoot.transform, "BuildCostText", "Select a build piece", 13, TextAnchor.LowerCenter, Color.white, font);
             buildCostText.rectTransform.offsetMin = new Vector2(16f, 8f);
@@ -840,7 +846,7 @@ namespace EmberIsle.Editor
             bmBannerCtrl.Configure(timeEv, bmBanner.rectTransform, bmCg, bmGlowTrim, bmTitle, bmSub);
 
             // 13. Screen-Space Overlay Projected World Badge (renders ABOVE all 3D geometry, BELOW modal panels!)
-            Image wbPlate = CreateGlassPanel(canvasGo.transform, "WorldBadgeCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(310f, 82f), modalBg, sprites);
+            Image wbPlate = CreateGlassPanel(canvasGo.transform, "WorldBadgeCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(326f, 86f), modalBg, sprites);
             wbPlate.raycastTarget = false;
             wbPlate.transform.SetSiblingIndex(2); // Right after EdgeVignette & Crosshair -> under all modals & HUD alerts!
             CanvasGroup wbCg = wbPlate.gameObject.AddComponent<CanvasGroup>();
@@ -850,19 +856,67 @@ namespace EmberIsle.Editor
 
             Image wbAccent = CreatePanel(wbPlate.transform, "Accent", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(3f, 0f), new Vector2(6f, 0f), new Color(1f, 0.65f, 0.24f, 1f), sprites.whiteFill);
             wbAccent.raycastTarget = false;
-            Text wbTitle = CreateText(wbPlate.transform, "Title", "Station", 17, TextAnchor.UpperLeft, Color.white, font);
+            Text wbTitle = CreateText(wbPlate.transform, "Title", "Station", 16, TextAnchor.UpperLeft, Color.white, font);
             wbTitle.fontStyle = FontStyle.Bold;
             wbTitle.raycastTarget = false;
             wbTitle.rectTransform.offsetMin = new Vector2(16f, 34f);
             wbTitle.rectTransform.offsetMax = new Vector2(-12f, -8f);
-            Text wbSub = CreateText(wbPlate.transform, "Subtitle", "Status", 12, TextAnchor.MiddleLeft, new Color(0.80f, 0.90f, 0.96f), font);
+            Text wbSub = CreateText(wbPlate.transform, "Subtitle", "Status", 11, TextAnchor.UpperLeft, new Color(0.80f, 0.90f, 0.96f), font);
             wbSub.raycastTarget = false;
-            wbSub.rectTransform.offsetMin = new Vector2(16f, 18f);
-            wbSub.rectTransform.offsetMax = new Vector2(-12f, -32f);
+            wbSub.rectTransform.offsetMin = new Vector2(16f, 20f);
+            wbSub.rectTransform.offsetMax = new Vector2(-12f, -30f);
             Image wbTrack = CreatePanel(wbPlate.transform, "ProgressTrack", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(2f, 9f), new Vector2(-28f, 7f), new Color(0.03f, 0.05f, 0.08f, 0.95f), sprites.whiteFill);
             wbTrack.raycastTarget = false;
             Image wbFill = CreateFillBar(wbTrack.transform, new Color(1f, 0.65f, 0.24f, 1f), sprites);
             wbFill.raycastTarget = false;
+
+            // Campfire 3-Slot Visual Cooking Card sub-hierarchy
+            var cookRowGo = new GameObject("CookSlotsRow");
+            cookRowGo.transform.SetParent(wbPlate.transform, false);
+            RectTransform cookRowRt = cookRowGo.AddComponent<RectTransform>();
+            cookRowRt.anchorMin = new Vector2(0f, 0f);
+            cookRowRt.anchorMax = new Vector2(1f, 0f);
+            cookRowRt.pivot = new Vector2(0.5f, 0f);
+            cookRowRt.anchoredPosition = new Vector2(4f, 28f);
+            cookRowRt.sizeDelta = new Vector2(-26f, 68f);
+
+            var cookIcons = new Image[3];
+            var cookBars = new Image[3];
+            var cookLabels = new Text[3];
+            for (int cs = 0; cs < 3; cs++)
+            {
+                float cx = -114f + cs * 114f;
+                Image slotBox = CreateSlotPanel(cookRowGo.transform, $"CookSlot_{cs}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(cx, 0f), new Vector2(106f, 64f), glassSub, sprites);
+                slotBox.raycastTarget = false;
+
+                Image sIcon = CreatePanel(slotBox.transform, "Icon", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 4f), new Vector2(36f, 36f), Color.white, sprites.whiteFill);
+                sIcon.preserveAspect = true;
+                sIcon.raycastTarget = false;
+                sIcon.enabled = false;
+
+                Text sLbl = CreateText(slotBox.transform, "State", "EMPTY", 11, TextAnchor.MiddleRight, new Color(0.76f, 0.86f, 0.94f), font);
+                sLbl.fontStyle = FontStyle.Bold;
+                sLbl.rectTransform.offsetMin = new Vector2(42f, 16f);
+                sLbl.rectTransform.offsetMax = new Vector2(-8f, -6f);
+
+                Image sBarTrack = CreatePanel(slotBox.transform, "BarTrack", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 7f), new Vector2(-12f, 6f), new Color(0.02f, 0.03f, 0.05f, 0.95f), sprites.whiteFill);
+                sBarTrack.raycastTarget = false;
+                Image sBarFill = CreateFillBar(sBarTrack.transform, new Color(0.96f, 0.72f, 0.22f, 1f), sprites);
+                sBarFill.raycastTarget = false;
+
+                cookIcons[cs] = sIcon;
+                cookBars[cs] = sBarFill;
+                cookLabels[cs] = sLbl;
+            }
+            cookRowGo.SetActive(false);
+
+            Image wbFuelTrack = CreatePanel(wbPlate.transform, "FuelTrack", new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(4f, 12f), new Vector2(-28f, 12f), new Color(0.03f, 0.05f, 0.08f, 0.95f), sprites.whiteFill);
+            wbFuelTrack.raycastTarget = false;
+            Image wbFuelFill = CreateFillBar(wbFuelTrack.transform, new Color(0.98f, 0.46f, 0.14f, 1f), sprites);
+            wbFuelFill.raycastTarget = false;
+            Text wbFuelText = CreateText(wbFuelTrack.transform, "FuelText", "FUEL 75s", 9, TextAnchor.MiddleCenter, Color.white, font);
+            wbFuelText.fontStyle = FontStyle.Bold;
+            wbFuelTrack.gameObject.SetActive(false);
 
             // 13B. Interactive Cooking Pot Panel (Pure SO Event Channels)
             Image potRoot = CreateGlassPanel(canvasGo.transform, "CookingPotPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1260f, 690f), modalBg, sprites);
@@ -1047,11 +1101,90 @@ namespace EmberIsle.Editor
                 potBagBtns, potBagIcons, potBagCounts,
                 potRecBtns, potRecIcons, potRecLabels);
 
+            // 13C. Radial Quick-Wheel Menu (Hold V / MMB / Gamepad LB)
+            var radialRootGo = new GameObject("RadialQuickWheelRoot");
+            radialRootGo.transform.SetParent(canvasGo.transform, false);
+            RectTransform radialRt = radialRootGo.AddComponent<RectTransform>();
+            radialRt.anchorMin = Vector2.zero;
+            radialRt.anchorMax = Vector2.one;
+            radialRt.offsetMin = Vector2.zero;
+            radialRt.offsetMax = Vector2.zero;
+            CanvasGroup radialCg = radialRootGo.AddComponent<CanvasGroup>();
+            Image radialDim = radialRootGo.AddComponent<Image>();
+            radialDim.color = new Color(0.01f, 0.02f, 0.04f, 0.36f);
+
+            Image ringHeaderPill = CreateGlassPanel(radialRootGo.transform, "RingHeaderPill", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 268f), new Vector2(400f, 36f), modalBg, sprites);
+            Text ringTitleTxt = CreateText(ringHeaderPill.transform, "RingTitle", "QUICK WHEEL · HOTBAR (1-8)", 14, TextAnchor.MiddleCenter, new Color(1f, 0.78f, 0.32f), font);
+            ringTitleTxt.fontStyle = FontStyle.Bold;
+
+            float wheelRadius = radialConfig != null ? radialConfig.wheelRadius : 168f;
+            var wedgeRoots = new RectTransform[8];
+            var wedgeBgs = new Image[8];
+            var wedgeIcons = new Image[8];
+            var wedgeLabels = new Text[8];
+            var wedgeBadges = new Text[8];
+            var wedgeBtns = new Button[8];
+            for (int w = 0; w < 8; w++)
+            {
+                float rad = (w * 45f) * Mathf.Deg2Rad;
+                Vector2 pos = new Vector2(Mathf.Sin(rad) * wheelRadius, Mathf.Cos(rad) * wheelRadius);
+                Image wBg = CreateGlassPanel(radialRootGo.transform, $"RadialWedge_{w}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(104f, 88f), glassDark, sprites);
+                Button wBtn = wBg.gameObject.AddComponent<Button>();
+                Image wIcon = CreatePanel(wBg.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(46f, 46f), Color.white, sprites.whiteFill);
+                wIcon.preserveAspect = true;
+                wIcon.raycastTarget = false;
+                wIcon.enabled = false;
+                Text wLbl = CreateText(wBg.transform, "Label", $"Slot {w + 1}", 10, TextAnchor.LowerCenter, Color.white, font);
+                wLbl.rectTransform.offsetMin = new Vector2(4f, 6f);
+                wLbl.rectTransform.offsetMax = new Vector2(-4f, -58f);
+                Text wBadge = CreateText(wBg.transform, "Badge", $"{w + 1}", 10, TextAnchor.UpperRight, new Color(0.96f, 0.78f, 0.34f), font);
+                wBadge.fontStyle = FontStyle.Bold;
+                wBadge.rectTransform.offsetMin = new Vector2(60f, 62f);
+                wBadge.rectTransform.offsetMax = new Vector2(-6f, -4f);
+
+                wedgeRoots[w] = wBg.rectTransform;
+                wedgeBgs[w] = wBg;
+                wedgeIcons[w] = wIcon;
+                wedgeLabels[w] = wLbl;
+                wedgeBadges[w] = wBadge;
+                wedgeBtns[w] = wBtn;
+            }
+
+            Image hubCard = CreateGlassPanel(radialRootGo.transform, "RadialHub", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(158f, 158f), modalBg, sprites);
+            Image hubIcon = CreatePanel(hubCard.transform, "HubIcon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 22f), new Vector2(56f, 56f), Color.white, sprites.whiteFill);
+            hubIcon.preserveAspect = true;
+            hubIcon.raycastTarget = false;
+            hubIcon.enabled = false;
+            Text hubTitle = CreateText(hubCard.transform, "HubTitle", "HOTBAR", 13, TextAnchor.MiddleCenter, Color.white, font);
+            hubTitle.fontStyle = FontStyle.Bold;
+            hubTitle.rectTransform.offsetMin = new Vector2(8f, 36f);
+            hubTitle.rectTransform.offsetMax = new Vector2(-8f, -86f);
+            Text hubSub = CreateText(hubCard.transform, "HubSub", "Aim & release V", 10, TextAnchor.LowerCenter, new Color(0.80f, 0.90f, 0.98f), font);
+            hubSub.rectTransform.offsetMin = new Vector2(8f, 14f);
+            hubSub.rectTransform.offsetMax = new Vector2(-8f, -110f);
+
+            Button switchRingBtn = CreateButton(radialRootGo.transform, "SwitchRingBtn", new Vector2(0f, -268f), new Vector2(300f, 34f), glassSub, font, "RMB / Scroll: Build Ring 1/2", 12, sprites, out Text switchHintTxt);
+
+            RadialQuickWheelPanel radialPanel = canvasGo.AddComponent<RadialQuickWheelPanel>();
+            radialPanel.Configure(
+                radialConfig, radialSnapEv, radialSelEv,
+                radialRootGo, radialCg, ringTitleTxt, switchHintTxt,
+                hubIcon, hubTitle, hubSub, switchRingBtn,
+                wedgeRoots, wedgeBgs, wedgeIcons, wedgeLabels, wedgeBadges, wedgeBtns);
+            radialRootGo.SetActive(false);
+
+            // Consistent Warm Ember top trim on key modals
+            CreatePanel(potRoot.transform, "EmberTopTrim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -2f), new Vector2(-24f, 3f), new Color(0.96f, 0.62f, 0.14f, 0.85f), sprites.whiteFill).raycastTarget = false;
+            CreatePanel(buildRoot.transform, "EmberTopTrim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -1f), new Vector2(-18f, 2f), new Color(0.96f, 0.62f, 0.14f, 0.80f), sprites.whiteFill).raycastTarget = false;
+            CreatePanel(narRoot.transform, "EmberTopTrim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -2f), new Vector2(-24f, 3f), new Color(0.96f, 0.62f, 0.14f, 0.85f), sprites.whiteFill).raycastTarget = false;
+            CreatePanel(mapRoot.transform, "EmberTopTrim", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -2f), new Vector2(-24f, 3f), new Color(0.45f, 0.92f, 0.78f, 0.80f), sprites.whiteFill).raycastTarget = false;
+
             DiegeticWorldBadgeController wbCtrl = canvasGo.AddComponent<DiegeticWorldBadgeController>();
             wbCtrl.Configure(
                 worldBadgeEv, wbPlate.transform, wbCg, wbAccent, wbFill, wbTrack.gameObject, wbTitle, wbSub,
                 wbPlate.rectTransform, canvasGo.GetComponent<RectTransform>(), canvas,
-                new[] { invPanelImg.gameObject, potRoot.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject });
+                new[] { invPanelImg.gameObject, potRoot.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject, radialRootGo },
+                cookRowGo, cookIcons, cookBars, cookLabels, wbFuelTrack.gameObject, wbFuelFill, wbFuelText);
 
             // 14. Clean Edit-Mode State: Hide all modal overlays until opened at runtime
             invPanelImg.gameObject.SetActive(false);
@@ -1093,8 +1226,8 @@ namespace EmberIsle.Editor
             Light keyLight = keyLightGo.AddComponent<Light>();
             keyLight.type = LightType.Point;
             keyLight.color = new Color(1.0f, 0.95f, 0.88f);
-            keyLight.range = 6f;
-            keyLight.intensity = 4.2f;
+            keyLight.range = 7f;
+            keyLight.intensity = 5.2f;
 
             var rimLightGo = new GameObject("PreviewRimLight");
             rimLightGo.transform.SetParent(studioGo.transform, false);
@@ -1102,8 +1235,8 @@ namespace EmberIsle.Editor
             Light rimLight = rimLightGo.AddComponent<Light>();
             rimLight.type = LightType.Point;
             rimLight.color = new Color(0.55f, 0.78f, 1.0f);
-            rimLight.range = 5f;
-            rimLight.intensity = 1.8f;
+            rimLight.range = 6f;
+            rimLight.intensity = 2.4f;
 
             ItemPreviewStageController stage = studioGo.AddComponent<ItemPreviewStageController>();
             stage.Configure(pivotGo.transform, previewCam);
@@ -1122,7 +1255,10 @@ namespace EmberIsle.Editor
             Cubemap studioCubemap = null,
             GameFeelConfigSO feelConfig = null,
             CookingPotSnapshotEventChannelSO cookingPotSnapEv = null,
-            CookingPotActionEventChannelSO cookingPotActEv = null)
+            CookingPotActionEventChannelSO cookingPotActEv = null,
+            RadialMenuConfigSO radialConfig = null,
+            RadialWheelSnapshotEventChannelSO radialSnapEv = null,
+            RadialWheelSelectionEventChannelSO radialSelEv = null)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);
@@ -1330,7 +1466,7 @@ namespace EmberIsle.Editor
             return btn;
         }
 
-        private static void CreateBar(Transform parent, string label, Vector2 pos, Color fillColor, Sprite iconSprite, Font font, UiSpriteSet sprites, out Image fillImg, out Text valueText)
+        private static void CreateBar(Transform parent, string label, Vector2 pos, Color fillColor, Sprite iconSprite, Font font, UiSpriteSet sprites, out Image fillImg, out Image ghostFillImg, out Text valueText)
         {
             Image badgeBg = CreateSlotPanel(parent, $"{label}IconBg", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-148f, pos.y), new Vector2(26f, 24f), new Color(fillColor.r * 0.28f, fillColor.g * 0.28f, fillColor.b * 0.28f, 0.94f), sprites);
             badgeBg.raycastTarget = false;
@@ -1348,6 +1484,12 @@ namespace EmberIsle.Editor
             ol.effectColor = new Color(0.58f, 0.78f, 0.96f, 0.20f);
             ol.effectDistance = new Vector2(1f, -1f);
             bg.raycastTarget = false;
+
+            // Damage-Ghosting delayed catch-up bar rendered behind the crisp live Fill
+            ghostFillImg = CreateFillBar(bg.transform, new Color(1.0f, 0.90f, 0.78f, 0.82f), sprites);
+            ghostFillImg.gameObject.name = "GhostFill";
+            ghostFillImg.rectTransform.offsetMin = new Vector2(2f, 2f);
+            ghostFillImg.rectTransform.offsetMax = new Vector2(-2f, -2f);
 
             fillImg = CreateFillBar(bg.transform, fillColor, sprites);
             fillImg.rectTransform.offsetMin = new Vector2(2f, 2f);

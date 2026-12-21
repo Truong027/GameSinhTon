@@ -623,12 +623,12 @@ namespace EmberIsle.UI
                 _stationBadgeText.text = stationOk
                     ? $"{r.requiredStation.ToString().ToUpperInvariant()} · READY"
                     : $"REQUIRES {r.requiredStation.ToString().ToUpperInvariant()} NEARBY";
-                _stationBadgeText.color = stationOk ? ReadyEmerald : EmberAmber;
+                _stationBadgeText.color = stationOk ? ReadyEmerald : MissingCoral;
                 if (_stationBadgeBg != null)
                 {
                     _stationBadgeBg.color = stationOk
-                        ? new Color(0.08f, 0.24f, 0.18f, 0.88f)
-                        : new Color(0.28f, 0.18f, 0.08f, 0.88f);
+                        ? new Color(0.08f, 0.24f, 0.18f, 0.90f)
+                        : new Color(0.28f, 0.11f, 0.12f, 0.90f);
                 }
             }
 

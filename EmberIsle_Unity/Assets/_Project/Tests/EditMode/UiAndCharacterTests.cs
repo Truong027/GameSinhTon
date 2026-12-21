@@ -114,6 +114,9 @@ namespace EmberIsle.Tests.EditMode
                 "Assets/_Project/Scripts/UI/SurvivalHudController.cs",
                 "Assets/_Project/Scripts/UI/CraftingInventoryPanel.cs",
                 "Assets/_Project/Scripts/UI/CookingPotPanel.cs",
+                "Assets/_Project/Scripts/UI/RadialQuickWheelPanel.cs",
+                "Assets/_Project/Scripts/UI/DiegeticWorldBadgeController.cs",
+                "Assets/_Project/Scripts/UI/BuildModeHud.cs",
                 "Assets/_Project/Scripts/UI/CharacterPreviewStageController.cs",
                 "Assets/_Project/Scripts/Core/Animation/HairSpringBone.cs"
             };
@@ -122,6 +125,36 @@ namespace EmberIsle.Tests.EditMode
             {
                 string src = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(pureScripts[i]));
                 Assert.IsFalse(src.Contains("EmberIsle.Gameplay"), $"{pureScripts[i]} must not reference EmberIsle.Gameplay.");
+            }
+        }
+
+        [Test]
+        public void RadialMenuConfig_AndWorldBadgeCookSlot_SupportBurnWarnings()
+        {
+            RadialMenuConfigSO cfg = ScriptableObject.CreateInstance<RadialMenuConfigSO>();
+            try
+            {
+                Assert.Greater(cfg.wheelRadius, 100f);
+                Assert.Greater(cfg.hoverScale, 1.0f);
+                Assert.Greater(cfg.centerDeadzone, 10f);
+
+                var snap = new WorldBadgeSnapshot
+                {
+                    visible = true,
+                    showCookingSlots = true,
+                    fuelRatio = 0.62f,
+                    slot0 = new WorldBadgeCookSlot { occupied = true, progress = 0.65f, isReady = false, isBurningWarning = false },
+                    slot1 = new WorldBadgeCookSlot { occupied = true, progress = 0.25f, isReady = true, isBurningWarning = false },
+                    slot2 = new WorldBadgeCookSlot { occupied = true, progress = 0.80f, isReady = true, isBurningWarning = true }
+                };
+                Assert.IsTrue(snap.showCookingSlots);
+                Assert.IsFalse(snap.slot0.isBurningWarning);
+                Assert.IsTrue(snap.slot1.isReady);
+                Assert.IsTrue(snap.slot2.isBurningWarning);
+            }
+            finally
+            {
+                Object.DestroyImmediate(cfg);
             }
         }
 

@@ -134,8 +134,8 @@ namespace EmberIsle.Gameplay
             {
                 visible = true,
                 worldPosition = transform.position + Vector3.up * 1.75f,
-                title = $"Blueprint: {name}",
-                subtitle = _progress != null ? _progress.GetSummaryText() : string.Empty,
+                title = $"Blueprint · {name} ({Mathf.RoundToInt((_progress != null ? _progress.Progress : 0f) * 100f)}%)",
+                subtitle = _progress != null ? $"{_progress.GetSummaryText()} · [E] Deliver" : string.Empty,
                 progress = _progress != null ? _progress.Progress : 0f,
                 showProgress = true,
                 accentColor = new Color(0.24f, 0.78f, 0.98f, 1f)

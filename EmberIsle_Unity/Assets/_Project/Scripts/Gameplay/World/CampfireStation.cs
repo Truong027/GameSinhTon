@@ -306,42 +306,87 @@ namespace EmberIsle.Gameplay
             else if (!lit && ps.isPlaying) ps.Stop();
         }
 
+        public bool ForcePlaceGrillItemForTest(int slotIndex, ItemDataSO item, float elapsedSeconds)
+        {
+            if (slotIndex < 0 || slotIndex >= _slots.Length) return false;
+            if (item == null)
+            {
+                _slots[slotIndex].item = null;
+                _slots[slotIndex].elapsed = 0f;
+                ClearSlotVisual(slotIndex);
+                return true;
+            }
+            if (_fuelRemainingSeconds < 60f) _fuelRemainingSeconds = 75f;
+            ReplaceSlotItem(slotIndex, item);
+            _slots[slotIndex].elapsed = elapsedSeconds;
+            UpdateFireVisuals();
+            return true;
+        }
+
         public bool TryGetWorldBadge(out WorldBadgeSnapshot snapshot)
         {
             int occupied = CountOccupiedSlots();
             float maxProgress = 0f;
             string cookNote = string.Empty;
-            for (int i = 0; i < _slots.Length; i++)
-            {
-                ItemDataSO sItem = _slots[i].item;
-                if (sItem == null) continue;
-                if (sItem.isCookable && sItem.cookSeconds > 0f)
-                {
-                    float p = Mathf.Clamp01(_slots[i].elapsed / sItem.cookSeconds);
-                    if (p >= maxProgress)
-                    {
-                        maxProgress = p;
-                        cookNote = $" · Grilling {sItem.displayName} {Mathf.RoundToInt(p * 100f)}%";
-                    }
-                }
-                else
-                {
-                    cookNote = $" · {sItem.displayName} Ready!";
-                    maxProgress = 1f;
-                }
-            }
+            WorldBadgeCookSlot s0 = BuildCookSlot(0, ref maxProgress, ref cookNote);
+            WorldBadgeCookSlot s1 = BuildCookSlot(1, ref maxProgress, ref cookNote);
+            WorldBadgeCookSlot s2 = BuildCookSlot(2, ref maxProgress, ref cookNote);
 
+            bool anyWarning = s0.isBurningWarning || s1.isBurningWarning || s2.isBurningWarning;
             snapshot = new WorldBadgeSnapshot
             {
                 visible = true,
-                worldPosition = transform.position + Vector3.up * 1.45f,
+                worldPosition = transform.position + Vector3.up * 1.62f,
                 title = IsWarmthActive ? $"Campfire · Fuel {_fuelRemainingSeconds:0}s" : "Campfire (Unlit)",
                 subtitle = occupied > 0 ? $"Grill {occupied}/3{cookNote}" : (IsWarmthActive ? "Hold Raw Meat/Fish or Wood [E]" : "Add Wood or Stick Bundle [E]"),
                 progress = occupied > 0 ? maxProgress : Mathf.Clamp01(_fuelRemainingSeconds / 120f),
                 showProgress = IsWarmthActive || occupied > 0,
-                accentColor = IsWarmthActive ? new Color(1.0f, 0.58f, 0.20f, 1f) : new Color(0.62f, 0.68f, 0.75f, 1f)
+                accentColor = anyWarning
+                    ? new Color(0.98f, 0.34f, 0.28f, 1f)
+                    : (IsWarmthActive ? new Color(1.0f, 0.58f, 0.20f, 1f) : new Color(0.62f, 0.68f, 0.75f, 1f)),
+                showCookingSlots = true,
+                slot0 = s0,
+                slot1 = s1,
+                slot2 = s2,
+                fuelRatio = Mathf.Clamp01(_fuelRemainingSeconds / 120f),
+                fuelLabel = IsWarmthActive ? $"FUEL {_fuelRemainingSeconds:0}s" : "UNLIT"
             };
             return true;
+        }
+
+        private WorldBadgeCookSlot BuildCookSlot(int idx, ref float maxProgress, ref string cookNote)
+        {
+            ItemDataSO sItem = _slots[idx].item;
+            if (sItem == null) return default;
+
+            var cs = new WorldBadgeCookSlot { occupied = true, item = sItem };
+            if (sItem.isCookable && sItem.cookSeconds > 0f)
+            {
+                cs.progress = Mathf.Clamp01(_slots[idx].elapsed / sItem.cookSeconds);
+                cs.isReady = false;
+                cs.isBurningWarning = false;
+                if (cs.progress >= maxProgress)
+                {
+                    maxProgress = cs.progress;
+                    cookNote = $" · Grilling {sItem.displayName} {Mathf.RoundToInt(cs.progress * 100f)}%";
+                }
+            }
+            else if (sItem.burntOutput != null && sItem.burnAfterCookSeconds > 0f)
+            {
+                cs.progress = Mathf.Clamp01(_slots[idx].elapsed / sItem.burnAfterCookSeconds);
+                cs.isReady = true;
+                cs.isBurningWarning = cs.progress >= 0.45f;
+                maxProgress = 1f;
+                cookNote = cs.isBurningWarning ? $" · {sItem.displayName} BURNING!" : $" · {sItem.displayName} Ready!";
+            }
+            else
+            {
+                cs.progress = 1f;
+                cs.isReady = false;
+                cs.isBurningWarning = false;
+                maxProgress = 1f;
+            }
+            return cs;
         }
     }
 }

@@ -6,7 +6,8 @@ using EmberIsle.Core;
 namespace EmberIsle.UI
 {
     public sealed class InventorySlotInteractHandler : MonoBehaviour,
-        IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+        IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler,
+        IPointerEnterHandler, IPointerExitHandler
     {
         private static int s_dragSourceSlot = -1;
         private static bool s_dropConsumed;
@@ -20,6 +21,9 @@ namespace EmberIsle.UI
         private Action<int> _onSelectCallback;
         private Action<Vector2, int> _onDragUpdateCallback;
         private Action _onDragEndCallback;
+        private UnityEngine.UI.Outline _hoverOutline;
+        private Color _baseOutlineColor;
+        private static readonly Color DropHighlightColor = new Color(1.0f, 0.72f, 0.22f, 0.96f);
 
         public void Configure(
             int slotIndex,
@@ -35,6 +39,24 @@ namespace EmberIsle.UI
             _onSelectCallback = onSelectCallback;
             _onDragUpdateCallback = onDragUpdateCallback;
             _onDragEndCallback = onDragEndCallback;
+            if (_hoverOutline == null)
+            {
+                _hoverOutline = GetComponent<UnityEngine.UI.Outline>();
+                if (_hoverOutline != null) _baseOutlineColor = _hoverOutline.effectColor;
+            }
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            if (_hoverOutline != null && IsDragging && s_dragSourceSlot != _slotIndex && CanInteractNow())
+            {
+                _hoverOutline.effectColor = DropHighlightColor;
+            }
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_hoverOutline != null) _hoverOutline.effectColor = _baseOutlineColor;
         }
 
         private bool CanInteractNow() => _canInteractPredicate == null || _canInteractPredicate();
@@ -85,6 +107,7 @@ namespace EmberIsle.UI
 
         public void OnDrop(PointerEventData eventData)
         {
+            if (_hoverOutline != null) _hoverOutline.effectColor = _baseOutlineColor;
             if (!CanInteractNow()) return;
             if (s_dragSourceSlot >= 0 && s_dragSourceSlot != _slotIndex)
             {

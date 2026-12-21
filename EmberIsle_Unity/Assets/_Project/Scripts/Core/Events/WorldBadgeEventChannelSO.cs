@@ -4,6 +4,16 @@ using UnityEngine;
 namespace EmberIsle.Core
 {
     [Serializable]
+    public struct WorldBadgeCookSlot
+    {
+        public bool occupied;
+        public ItemDataSO item;
+        public float progress;
+        public bool isReady;
+        public bool isBurningWarning;
+    }
+
+    [Serializable]
     public struct WorldBadgeSnapshot
     {
         public bool visible;
@@ -13,6 +23,12 @@ namespace EmberIsle.Core
         public float progress;
         public bool showProgress;
         public Color accentColor;
+        public bool showCookingSlots;
+        public WorldBadgeCookSlot slot0;
+        public WorldBadgeCookSlot slot1;
+        public WorldBadgeCookSlot slot2;
+        public float fuelRatio;
+        public string fuelLabel;
     }
 
     [CreateAssetMenu(menuName = "EmberIsle/Events/World Badge Event Channel", fileName = "Ev_WorldBadge")]

@@ -2406,5 +2406,177 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v23 ToolGrip & PalmCarry playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v23 ToolGrip & PalmCarry playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_UiUxGlassmorphismOverhaul_VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            SurvivalHudController hudCtrl = Object.FindAnyObjectByType<SurvivalHudController>();
+            RadialWheelController radialCtrl = Object.FindAnyObjectByType<RadialWheelController>();
+            RadialQuickWheelPanel radialPanel = Object.FindAnyObjectByType<RadialQuickWheelPanel>();
+            CraftingInventoryPanel craftPanel = Object.FindAnyObjectByType<CraftingInventoryPanel>();
+            BaseBuildingController building = Object.FindAnyObjectByType<BaseBuildingController>();
+            WorldExplorationManager exploration = Object.FindAnyObjectByType<WorldExplorationManager>();
+            CampfireStation campfire = Object.FindAnyObjectByType<CampfireStation>();
+            DiegeticWorldBadgeController wbCtrl = Object.FindAnyObjectByType<DiegeticWorldBadgeController>();
+            WorldBadgeEventChannelSO wbEv = FindLoadedAsset<WorldBadgeEventChannelSO>("Ev_WorldBadge");
+            InventoryActionEventChannelSO invActEv = FindLoadedAsset<InventoryActionEventChannelSO>("Ev_InventoryAction");
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(hudCtrl);
+            Assert.IsNotNull(radialCtrl);
+            Assert.IsNotNull(radialPanel);
+            Assert.IsNotNull(craftPanel);
+            Assert.IsNotNull(building);
+            Assert.IsNotNull(exploration);
+            Assert.IsNotNull(campfire);
+            Assert.IsNotNull(wbCtrl);
+            Assert.IsNotNull(wbEv);
+            Assert.IsNotNull(hudCanvas);
+            Assert.IsNotNull(mainCam);
+
+            RenderMode origMode = hudCanvas.renderMode;
+            Camera origCam = hudCanvas.worldCamera;
+            float origPlane = hudCanvas.planeDistance;
+            bool prevFps = fps.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origPos = mainCam.transform.position;
+            Quaternion origRot = mainCam.transform.rotation;
+            Behaviour cinBrain = mainCam.GetComponent("CinemachineBrain") as Behaviour;
+            bool prevBrain = cinBrain != null && cinBrain.enabled;
+
+            try
+            {
+                hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                hudCanvas.worldCamera = mainCam;
+                hudCanvas.planeDistance = Mathf.Max(0.06f, mainCam.nearClipPlane + 0.02f);
+
+                // Populate hotbar with varied baked 3D icons
+                string[] ids = { "StoneAxe", "CopperPickaxe", "Torch", "HuntingBow", "FishingRod", "GoldIngot", "SovereignOceanFeast", "WildBerry" };
+                for (int i = 0; i < ids.Length; i++)
+                {
+                    ItemDataSO it = FindLoadedAsset<ItemDataSO>($"Item_{ids[i]}");
+                    if (it != null) player.Inventory.SetSlotDirect(i, it, i == 7 ? 12 : 1, it.hasDurability ? it.maxDurability * 0.72f : 0f);
+                }
+                player.Inventory.NotifyChanged();
+                yield return null;
+
+                // 1. HUD Default + Damage-Ghosting delayed trail
+                player.ReceiveEnemyDamage(42f, isShadowStalker: false);
+                player.Vitals.TryConsumeStamina(45f);
+                yield return null;
+                yield return new WaitForSecondsRealtime(0.08f);
+                float liveHp = hudCtrl.GetHpFillForTest();
+                float ghostHp = hudCtrl.GetHpGhostFillForTest();
+                Assert.Greater(ghostHp, liveHp + 0.08f, $"Damage-Ghosting must trail above live HP fill (live={liveHp:F2}, ghost={ghostHp:F2}).");
+                CaptureCameraPng(mainCam, "v24_hud_damage_ghosting.png");
+
+                // 2. Radial Quick-Wheel Menu (Hotbar Tools ring w/ hovered wedge 2 + Build ring 1)
+                radialCtrl.SetRadialOpenForTest(true, RadialWheelRingMode.HotbarTools);
+                radialPanel.SetHoveredWedgeForTest(2);
+                yield return new WaitForSecondsRealtime(0.20f);
+                Assert.IsTrue(radialPanel.IsOpen);
+                CaptureCameraPng(mainCam, "v24_radial_wheel_open.png");
+
+                radialCtrl.CycleRing();
+                radialPanel.SetHoveredWedgeForTest(4);
+                yield return new WaitForSecondsRealtime(0.16f);
+                CaptureCameraPng(mainCam, "v24_radial_wheel_build.png");
+                radialCtrl.SetRadialOpenForTest(false, RadialWheelRingMode.HotbarTools);
+                building.SetBuildModeForTest(false, 0);
+                yield return null;
+
+                // 3. 3-Column Craft Panel (188 recipes) & Inventory DragGhost
+                session.SetInventoryOpen(true);
+                craftPanel.SetActiveTab(true);
+                craftPanel.SetFilter(CraftingInventoryPanel.RecipeFilterTab.Food);
+                yield return new WaitForSecondsRealtime(0.15f);
+                CaptureCameraPng(mainCam, "v24_craft_3col.png");
+
+                craftPanel.SetActiveTab(false);
+                invActEv?.Raise(new InventorySlotAction { slotIndex = 5, kind = SlotActionKind.LeftClickSlot });
+                yield return null;
+                CaptureCameraPng(mainCam, "v24_inventory_drag_ghost.png");
+                invActEv?.Raise(new InventorySlotAction { slotIndex = 5, kind = SlotActionKind.LeftClickSlot });
+                session.SetInventoryOpen(false);
+                yield return null;
+
+                // 4. Campfire 3-Slot Screen-Space Overlay Cooking Card (Grilling 65% / READY! / !BURN warning)
+                PlayerInteractionController interactCtrl = Object.FindAnyObjectByType<PlayerInteractionController>();
+                bool prevInteract = interactCtrl != null && interactCtrl.enabled;
+                if (interactCtrl != null) interactCtrl.enabled = false;
+
+                ItemDataSO rawMeat = FindLoadedAsset<ItemDataSO>("Item_RawMeat");
+                ItemDataSO cookedMeat = FindLoadedAsset<ItemDataSO>("Item_CookedMeat");
+                ItemDataSO rawTrout = FindLoadedAsset<ItemDataSO>("Item_CoastalTrout");
+                Assert.IsNotNull(rawMeat);
+                Assert.IsNotNull(cookedMeat);
+                Assert.IsNotNull(rawTrout);
+
+                campfire.ForcePlaceGrillItemForTest(0, rawMeat, rawMeat.cookSeconds * 0.65f);
+                campfire.ForcePlaceGrillItemForTest(1, cookedMeat, 1.5f);
+                campfire.ForcePlaceGrillItemForTest(2, cookedMeat, cookedMeat.burnAfterCookSeconds * 0.72f);
+
+                fps.enabled = false;
+                if (cinBrain != null) cinBrain.enabled = false;
+                mainCam.transform.SetParent(null, true);
+                Vector3 firePos = campfire.transform.position;
+                mainCam.transform.position = firePos + new Vector3(-2.6f, 1.95f, -3.2f);
+                mainCam.transform.LookAt(firePos + Vector3.up * 0.85f);
+                yield return null;
+                Assert.IsTrue(campfire.TryGetWorldBadge(out WorldBadgeSnapshot fireSnap));
+                Assert.IsTrue(fireSnap.showCookingSlots);
+                Assert.IsTrue(fireSnap.slot2.isBurningWarning);
+                wbEv.Raise(fireSnap);
+                yield return new WaitForSecondsRealtime(0.32f);
+                CaptureCameraPng(mainCam, "v24_campfire_cooking_card_3slots.png");
+                if (interactCtrl != null) interactCtrl.enabled = prevInteract;
+
+                // 5. Build Mode (B) & World Map (M)
+                wbEv.Raise(new WorldBadgeSnapshot { visible = false });
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                if (cinBrain != null) cinBrain.enabled = prevBrain;
+                fps.enabled = prevFps;
+
+                building.EnterBuildModeAndSelect(13); // CookingPot
+                yield return new WaitForSecondsRealtime(0.15f);
+                CaptureCameraPng(mainCam, "v24_build_mode.png");
+                building.SetBuildModeForTest(false, 0);
+
+                exploration.SetMapOpen(true);
+                yield return new WaitForSecondsRealtime(0.15f);
+                CaptureCameraPng(mainCam, "v24_world_map.png");
+                exploration.SetMapOpen(false);
+            }
+            finally
+            {
+                radialCtrl.SetRadialOpenForTest(false, RadialWheelRingMode.HotbarTools);
+                session.SetInventoryOpen(false);
+                building.SetBuildModeForTest(false, 0);
+                exploration.SetMapOpen(false);
+                wbEv.Raise(new WorldBadgeSnapshot { visible = false });
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                if (cinBrain != null) cinBrain.enabled = prevBrain;
+                fps.enabled = prevFps;
+                hudCanvas.renderMode = origMode;
+                hudCanvas.worldCamera = origCam;
+                hudCanvas.planeDistance = origPlane;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v24 UI/UX Glassmorphism playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v24 UI/UX Glassmorphism playtest.");
+        }
     }
 }

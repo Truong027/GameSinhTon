@@ -32,10 +32,11 @@ namespace EmberIsle.Gameplay
         public bool IsCharacterCreatorOpen { get; private set; }
         public bool IsInventoryOpen { get; private set; }
         public bool IsCookingPotOpen { get; private set; }
+        public bool IsRadialWheelOpen { get; private set; }
         public bool HasCreatedCharacter => _activeAppearance.hasCreatedCharacter;
         public CharacterAppearanceData ActiveAppearance => _activeAppearance;
         public bool IsPaused => IsModeMenuOpen || IsCharacterCreatorOpen;
-        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsCharacterCreatorOpen || IsInventoryOpen || IsCookingPotOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
+        public bool IsInventoryOrPauseOpen => IsModeMenuOpen || IsCharacterCreatorOpen || IsInventoryOpen || IsCookingPotOpen || IsRadialWheelOpen || (_narrative != null && _narrative.IsDialogueOpen) || (_exploration != null && _exploration.IsMapOpen);
 
         public event System.Action OnSessionUiStateChanged;
 
@@ -122,6 +123,11 @@ namespace EmberIsle.Gameplay
                     SetCookingPotOpen(false);
                     return;
                 }
+                else if (IsRadialWheelOpen)
+                {
+                    SetRadialWheelOpen(false);
+                    return;
+                }
                 else if (IsInventoryOpen)
                 {
                     IsInventoryOpen = false;
@@ -150,6 +156,14 @@ namespace EmberIsle.Gameplay
             {
                 SyncCursorState();
             }
+        }
+
+        public void SetRadialWheelOpen(bool open)
+        {
+            if (IsRadialWheelOpen == open) return;
+            IsRadialWheelOpen = open;
+            SyncCursorState();
+            OnSessionUiStateChanged?.Invoke();
         }
 
         public void SelectAndStartMode(SurvivalModeConfigSO mode)
