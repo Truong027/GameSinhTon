@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_RealisticSeafood52_v28c";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_BuildNodesFbx_Release_v29";
 
         static EmberIsleProjectBuilder()
         {
@@ -1054,8 +1054,14 @@ namespace EmberIsle.Editor
                     mesh = potFbxMesh;
                     mats = potFbxMats;
                 }
+                else if (EmberIsleAssetImporter.TryLoadBuildPieceFbx(id, pbrMats, out Mesh bpFbxMesh, out Material[] bpFbxMats))
+                {
+                    mesh = bpFbxMesh;
+                    mats = bpFbxMats;
+                }
                 else
                 {
+                    Debug.LogWarning($"[EmberIsleProjectBuilder] Missing BUILD_{id}.fbx; falling back to procedural mesh.");
                     Mesh rawMesh = ProceduralItemMeshGenerator.BuildBuildPieceMesh(type == BuildPieceType.CookingPot ? BuildPieceType.Campfire : type, out PbrMatId[] slots);
                     mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Build_{id}.asset");
                     mats = ResolveMaterialArray(slots, pbrMats);
@@ -1091,10 +1097,19 @@ namespace EmberIsle.Editor
             {
                 string path = $"{Root}/Prefabs/Nodes/Node_{name}.prefab";
                 var go = new GameObject($"Node_{name}");
-                Mesh rawMesh = ProceduralItemMeshGenerator.BuildResourceNodeMesh(kind, out PbrMatId[] slots);
-                Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Node_{name}.asset");
-                go.AddComponent<MeshFilter>().sharedMesh = mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+                if (EmberIsleAssetImporter.TryLoadNodeFbx(name, pbrMats, out Mesh fbxNodeMesh, out Material[] fbxNodeMats))
+                {
+                    go.AddComponent<MeshFilter>().sharedMesh = fbxNodeMesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = fbxNodeMats;
+                }
+                else
+                {
+                    Debug.LogWarning($"[EmberIsleProjectBuilder] Missing NODE_{name}.fbx; falling back to procedural mesh.");
+                    Mesh rawMesh = ProceduralItemMeshGenerator.BuildResourceNodeMesh(kind, out PbrMatId[] slots);
+                    Mesh mesh = SaveMeshAsset(rawMesh, $"{Root}/Art/Meshes/Mesh_Node_{name}.asset");
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    go.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(slots, pbrMats);
+                }
                 BoxCollider col = go.AddComponent<BoxCollider>();
                 col.center = colliderCenter;
                 col.size = colliderSize;
@@ -1568,9 +1583,21 @@ namespace EmberIsle.Editor
                 var logGo = new GameObject("HeavyLogPivot");
                 logGo.transform.SetParent(root.transform, false);
                 logGo.transform.localPosition = new Vector3(0f, 1.38f, 0f);
-                Mesh logMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildDeadfallHeavyLogMesh(out PbrMatId[] logSlots), Root + "/Art/Meshes/Mesh_Build_DeadfallHeavyLog.asset");
+                Mesh logMesh;
+                Material[] logMats;
+                if (EmberIsleAssetImporter.TryLoadBuildPieceFbx("DeadfallHeavyLog", pbrMats, out Mesh fbxLogMesh, out Material[] fbxLogMats))
+                {
+                    logMesh = fbxLogMesh;
+                    logMats = fbxLogMats;
+                }
+                else
+                {
+                    Debug.LogWarning("[EmberIsleProjectBuilder] Missing BUILD_DeadfallHeavyLog.fbx; falling back to procedural mesh.");
+                    logMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildDeadfallHeavyLogMesh(out PbrMatId[] logSlots), Root + "/Art/Meshes/Mesh_Build_DeadfallHeavyLog.asset");
+                    logMats = ResolveMaterialArray(logSlots, pbrMats);
+                }
                 logGo.AddComponent<MeshFilter>().sharedMesh = logMesh;
-                logGo.AddComponent<MeshRenderer>().sharedMaterials = ResolveMaterialArray(logSlots, pbrMats);
+                logGo.AddComponent<MeshRenderer>().sharedMaterials = logMats;
                 root.AddComponent<DeadfallTrapStation>().Configure(logGo.transform, items["StickBundle"], 75f);
             }
             else if (type == BuildPieceType.BrazierPalisade)

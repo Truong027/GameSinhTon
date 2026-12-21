@@ -17,6 +17,8 @@ namespace EmberIsle.Editor
         public const string FpArmsFbxPath = "Assets/_Project/Art/Meshes/Character/CHAR_Survivor_FPArms.fbx";
         public const string KimodoAnimFolder = "Assets/_Project/Art/Animations/Kimodo";
         public const string PropsFolder = "Assets/_Project/Art/Meshes/Items";
+        public const string BuildPiecesFolder = "Assets/_Project/Art/Meshes/BuildPieces";
+        public const string NodesFolder = "Assets/_Project/Art/Meshes/Nodes";
         public const string Survivor3PControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller";
         public const string FpArmsControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_FPArms.controller";
         public const string RightHandMaskPath = "Assets/_Project/Art/Meshes/Character/Mask_Survivor_RightHand.mask";
@@ -955,8 +957,43 @@ namespace EmberIsle.Editor
             mesh = null;
             mats = null;
             if (string.IsNullOrEmpty(itemId)) return false;
+            return TryLoadStaticPbrFbx($"{PropsFolder}/PROP_{itemId}.fbx", pbrMats, out mesh, out mats);
+        }
 
-            string fbxPath = $"{PropsFolder}/PROP_{itemId}.fbx";
+        public static bool TryLoadBuildPieceFbx(
+            string pieceId,
+            Dictionary<PbrMatId, Material> pbrMats,
+            out Mesh mesh,
+            out Material[] mats)
+        {
+            mesh = null;
+            mats = null;
+            if (string.IsNullOrEmpty(pieceId)) return false;
+            return TryLoadStaticPbrFbx($"{BuildPiecesFolder}/BUILD_{pieceId}.fbx", pbrMats, out mesh, out mats);
+        }
+
+        public static bool TryLoadNodeFbx(
+            string nodeName,
+            Dictionary<PbrMatId, Material> pbrMats,
+            out Mesh mesh,
+            out Material[] mats)
+        {
+            mesh = null;
+            mats = null;
+            if (string.IsNullOrEmpty(nodeName)) return false;
+            return TryLoadStaticPbrFbx($"{NodesFolder}/NODE_{nodeName}.fbx", pbrMats, out mesh, out mats);
+        }
+
+        private static bool TryLoadStaticPbrFbx(
+            string fbxPath,
+            Dictionary<PbrMatId, Material> pbrMats,
+            out Mesh mesh,
+            out Material[] mats)
+        {
+            mesh = null;
+            mats = null;
+            if (string.IsNullOrEmpty(fbxPath)) return false;
+
             var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (importer == null) return false;
 

@@ -655,5 +655,69 @@ namespace EmberIsle.Tests.EditMode
                 Assert.LessOrEqual(tris, 1400, $"Seafood FBX '{id}' triCount exceeds budget ({tris}).");
             }
         }
+
+        [Test]
+        public void MainScene_HasZeroEmbeddedMonoScripts_AndNoMissingScripts()
+        {
+            string scenePath = System.IO.Path.GetFullPath("Assets/_Project/Scenes/EmberIsle_Main.unity");
+            Assert.IsTrue(System.IO.File.Exists(scenePath), $"Missing scene at {scenePath}");
+            string yaml = System.IO.File.ReadAllText(scenePath);
+            Assert.IsFalse(yaml.Contains("--- !u!115 "),
+                "EmberIsle_Main.unity must contain zero embedded synthetic MonoScript (!u!115) blocks (corrupts Win64 Standalone level0).");
+            Assert.IsFalse(yaml.Contains("m_Script: {fileID: 0}"),
+                "EmberIsle_Main.unity must contain zero missing script references.");
+        }
+
+        [Test]
+        public void All14BuildPieces_And10ResourceNodes_UseBlenderFbxMeshes_ZeroLegacyAssets()
+        {
+            string[] bpIds =
+            {
+                "Floor", "Wall", "Doorway", "Roof", "Campfire", "Workbench", "RespawnBed",
+                "StorageChest", "SpikeTrap", "CropPlot", "StoneSmelter", "DeadfallTrap",
+                "BrazierPalisade", "CookingPot"
+            };
+            for (int i = 0; i < bpIds.Length; i++)
+            {
+                string id = bpIds[i];
+                BuildPieceDataSO bp = AssetDatabase.LoadAssetAtPath<BuildPieceDataSO>($"Assets/_Project/Config/BuildPieces/Build_{id}.asset");
+                Assert.IsNotNull(bp, $"Missing Build_{id}.asset");
+                Assert.IsNotNull(bp.previewMesh, $"Missing previewMesh on Build_{id}");
+                string expectedFbx = id == "CookingPot"
+                    ? "Assets/_Project/Art/Meshes/Items/PROP_Station_CookingPot.fbx"
+                    : $"Assets/_Project/Art/Meshes/BuildPieces/BUILD_{id}.fbx";
+                Assert.AreEqual(expectedFbx, AssetDatabase.GetAssetPath(bp.previewMesh),
+                    $"Build_{id} previewMesh must use imported Blender FBX {expectedFbx}");
+                Assert.IsFalse(System.IO.File.Exists(System.IO.Path.GetFullPath($"Assets/_Project/Art/Meshes/Mesh_Build_{id}.asset")),
+                    $"Legacy procedural mesh should be deleted: Mesh_Build_{id}.asset");
+            }
+
+            BuildPieceDataSO deadfallBp = AssetDatabase.LoadAssetAtPath<BuildPieceDataSO>("Assets/_Project/Config/BuildPieces/Build_DeadfallTrap.asset");
+            Assert.IsNotNull(deadfallBp?.placedPrefab);
+            Transform heavyLog = deadfallBp.placedPrefab.transform.Find("HeavyLogPivot");
+            Assert.IsNotNull(heavyLog, "DeadfallTrap missing HeavyLogPivot.");
+            MeshFilter heavyMf = heavyLog.GetComponent<MeshFilter>();
+            Assert.IsNotNull(heavyMf?.sharedMesh);
+            Assert.AreEqual("Assets/_Project/Art/Meshes/BuildPieces/BUILD_DeadfallHeavyLog.fbx", AssetDatabase.GetAssetPath(heavyMf.sharedMesh));
+            Assert.IsFalse(System.IO.File.Exists(System.IO.Path.GetFullPath("Assets/_Project/Art/Meshes/Mesh_Build_DeadfallHeavyLog.asset")));
+
+            string[] nodeNames =
+            {
+                "PineTree", "FlintBoulder", "IronVein", "CopperVein", "CoalVein",
+                "BerryBush", "MushroomCluster", "WildHerbPatch", "WildFlowerPatch", "AloeCluster"
+            };
+            for (int i = 0; i < nodeNames.Length; i++)
+            {
+                string nn = nodeNames[i];
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Nodes/Node_{nn}.prefab");
+                Assert.IsNotNull(prefab, $"Missing Node_{nn}.prefab");
+                MeshFilter mf = prefab.GetComponentInChildren<MeshFilter>(true);
+                Assert.IsNotNull(mf?.sharedMesh, $"Missing MeshFilter on Node_{nn}");
+                Assert.AreEqual($"Assets/_Project/Art/Meshes/Nodes/NODE_{nn}.fbx", AssetDatabase.GetAssetPath(mf.sharedMesh),
+                    $"Node_{nn} must use imported Blender FBX.");
+                Assert.IsFalse(System.IO.File.Exists(System.IO.Path.GetFullPath($"Assets/_Project/Art/Meshes/Mesh_Node_{nn}.asset")),
+                    $"Legacy procedural mesh should be deleted: Mesh_Node_{nn}.asset");
+            }
+        }
     }
 }

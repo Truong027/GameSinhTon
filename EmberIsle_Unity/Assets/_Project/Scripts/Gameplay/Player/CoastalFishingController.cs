@@ -263,9 +263,14 @@ namespace EmberIsle.Gameplay
                 Renderer r = _bobberGo.GetComponent<Renderer>();
                 if (r != null)
                 {
-                    Material mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                    mat.SetColor("_BaseColor", new Color(0.92f, 0.24f, 0.18f, 1f));
-                    r.sharedMaterial = mat;
+                    Shader bobberShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                    if (bobberShader != null)
+                    {
+                        Material mat = new Material(bobberShader);
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.92f, 0.24f, 0.18f, 1f));
+                        else if (mat.HasProperty("_Color")) mat.SetColor("_Color", new Color(0.92f, 0.24f, 0.18f, 1f));
+                        r.sharedMaterial = mat;
+                    }
                 }
                 _bobberGo.SetActive(false);
             }
@@ -276,9 +281,16 @@ namespace EmberIsle.Gameplay
                 _lineRenderer.positionCount = 2;
                 _lineRenderer.startWidth = 0.012f;
                 _lineRenderer.endWidth = 0.008f;
-                Material lineMat = new Material(Shader.Find("Universal Render Pipeline/Unlit"));
-                lineMat.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.90f, 0.9f));
-                _lineRenderer.sharedMaterial = lineMat;
+                Shader lineShader = Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Universal Render Pipeline/Lit")
+                    ?? Shader.Find("Sprites/Default");
+                if (lineShader != null)
+                {
+                    Material lineMat = new Material(lineShader);
+                    if (lineMat.HasProperty("_BaseColor")) lineMat.SetColor("_BaseColor", new Color(0.86f, 0.88f, 0.90f, 0.9f));
+                    if (lineMat.HasProperty("_Color")) lineMat.SetColor("_Color", new Color(0.86f, 0.88f, 0.90f, 0.9f));
+                    _lineRenderer.sharedMaterial = lineMat;
+                }
                 _lineRenderer.enabled = false;
             }
         }

@@ -3165,5 +3165,123 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v28c Realistic Seafood playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v28c Realistic Seafood playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_V29_BuildPiecesAndNodesFbx_VisualCritique()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            GameObject terrainGo = GameObject.Find("EmberIsle_Terrain");
+            MeshCollider terrainCol = terrainGo != null ? terrainGo.GetComponent<MeshCollider>() : null;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(mainCam);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevFps = fps.enabled;
+            Vector3 origPos = mainCam.transform.position;
+            Quaternion origRot = mainCam.transform.rotation;
+            Transform origParent = mainCam.transform.parent;
+            var spawned = new List<GameObject>();
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                fps.enabled = false;
+                mainCam.transform.SetParent(null, true);
+
+                // Showcase 1: All 14 BuildPieces in an open clearing
+                Vector3 bpAnchor = new Vector3(0f, 0f, -86f);
+                float bpBaseY = TryRaycastTerrain(terrainCol, bpAnchor.x, bpAnchor.z, out RaycastHit bpHit) ? bpHit.point.y : 2.0f;
+                string[] bpIds =
+                {
+                    "Floor", "Wall", "Doorway", "Roof", "Campfire", "Workbench", "RespawnBed",
+                    "StorageChest", "SpikeTrap", "CropPlot", "StoneSmelter", "DeadfallTrap",
+                    "BrazierPalisade", "CookingPot"
+                };
+
+                for (int i = 0; i < bpIds.Length; i++)
+                {
+                    BuildPieceDataSO bp = FindLoadedAsset<BuildPieceDataSO>("Build_" + bpIds[i]);
+#if UNITY_EDITOR
+                    if (bp == null) bp = UnityEditor.AssetDatabase.LoadAssetAtPath<BuildPieceDataSO>($"Assets/_Project/Config/BuildPieces/Build_{bpIds[i]}.asset");
+#endif
+                    Assert.IsNotNull(bp?.placedPrefab, $"Missing Build_{bpIds[i]} prefab.");
+                    int r = i / 5;
+                    int c = i % 5;
+                    float x = bpAnchor.x + (c - 2) * 3.8f;
+                    float z = bpAnchor.z + r * 3.8f;
+                    float gy = TryRaycastTerrain(terrainCol, x, z, out RaycastHit gHit) ? gHit.point.y : bpBaseY;
+                    GameObject go = Object.Instantiate(bp.placedPrefab, new Vector3(x, gy, z), Quaternion.identity);
+                    foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                    spawned.Add(go);
+                }
+
+                mainCam.transform.position = new Vector3(bpAnchor.x + 2.0f, bpBaseY + 7.2f, bpAnchor.z - 12.2f);
+                mainCam.transform.LookAt(new Vector3(bpAnchor.x, bpBaseY + 1.1f, bpAnchor.z + 3.8f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v29_buildpieces_showcase.png");
+
+                for (int i = 0; i < spawned.Count; i++) if (spawned[i] != null) Object.Destroy(spawned[i]);
+                spawned.Clear();
+                yield return null;
+
+                // Showcase 2: All 10 ResourceNodes in open terrain
+                Vector3 ndAnchor = new Vector3(-28f, 0f, -84f);
+                float ndBaseY = TryRaycastTerrain(terrainCol, ndAnchor.x, ndAnchor.z, out RaycastHit ndHit) ? ndHit.point.y : 2.0f;
+                string[] nodeNames =
+                {
+                    "PineTree", "FlintBoulder", "IronVein", "CopperVein", "CoalVein",
+                    "BerryBush", "MushroomCluster", "WildHerbPatch", "WildFlowerPatch", "AloeCluster"
+                };
+
+                for (int i = 0; i < nodeNames.Length; i++)
+                {
+                    GameObject nodePrefab = null;
+#if UNITY_EDITOR
+                    nodePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/_Project/Prefabs/Nodes/Node_{nodeNames[i]}.prefab");
+#endif
+                    if (nodePrefab == null) continue;
+                    int r = i / 5;
+                    int c = i % 5;
+                    float x = ndAnchor.x + (c - 2) * 3.1f;
+                    float z = ndAnchor.z + r * 3.2f;
+                    float gy = TryRaycastTerrain(terrainCol, x, z, out RaycastHit gHit) ? gHit.point.y : ndBaseY;
+                    GameObject go = Object.Instantiate(nodePrefab, new Vector3(x, gy, z), Quaternion.identity);
+                    foreach (Collider col in go.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+                    spawned.Add(go);
+                }
+                Assert.GreaterOrEqual(spawned.Count, 10, "Expected all 10 ResourceNode prefabs instantiated for V29 critique.");
+
+                mainCam.transform.position = new Vector3(ndAnchor.x + 1.5f, ndBaseY + 3.4f, ndAnchor.z - 8.2f);
+                mainCam.transform.LookAt(new Vector3(ndAnchor.x, ndBaseY + 1.2f, ndAnchor.z + 1.6f));
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v29_resourcenodes_showcase.png");
+            }
+            finally
+            {
+                for (int i = 0; i < spawned.Count; i++) if (spawned[i] != null) Object.Destroy(spawned[i]);
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.position = origPos;
+                mainCam.transform.rotation = origRot;
+                fps.enabled = prevFps;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v29 BuildPieces & Nodes FBX playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v29 BuildPieces & Nodes FBX playtest.");
+        }
     }
 }

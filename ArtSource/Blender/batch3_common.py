@@ -70,6 +70,11 @@ MAT_SPECS: dict[str, tuple[str, tuple[float, float, float, float], float, float]
     "Mat_PBR_PetalWhite": ("Petal_Floral", (0.96, 0.95, 0.90, 1.0), 0.78, 0.0),
     "Mat_PBR_PetalPink": ("Petal_Floral", (0.95, 0.58, 0.72, 1.0), 0.76, 0.0),
     "Mat_PBR_EmberGlow": ("Stone_Flint", (1.00, 0.48, 0.12, 1.0), 0.70, 0.0),
+    "Mat_PBR_FoliageCard": ("Foliage_PineBranch", (0.95, 0.98, 0.94, 1.0), 0.76, 0.0),
+    "Mat_PBR_BushLeafCard": ("Foliage_BushLeaves", (0.95, 0.98, 0.94, 1.0), 0.72, 0.0),
+    "Mat_PBR_TerrainGrass": ("Terrain_Grass", (0.90, 0.96, 0.86, 1.0), 0.84, 0.0),
+    "Mat_PBR_ForestFloor": ("Terrain_ForestFloor", (0.86, 0.78, 0.68, 1.0), 0.86, 0.0),
+    "Mat_PBR_ClothTunic": ("Cloth_Woven", (0.88, 0.84, 0.76, 1.0), 0.82, 0.0),
 }
 
 
@@ -111,6 +116,9 @@ def get_mat(name: str) -> bpy.types.Material:
         mix.inputs[7].default_value = tint
         nt.links.new(tex.outputs["Color"], mix.inputs[6])
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+        if name in ("Mat_PBR_FoliageCard", "Mat_PBR_BushLeafCard"):
+            nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+            mat.use_backface_culling = False
     else:
         bsdf.inputs["Base Color"].default_value = tint
     return mat
@@ -625,6 +633,62 @@ def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: s
     os.makedirs(ART_OUT, exist_ok=True)
     bpy.ops.export_scene.fbx(
         filepath=os.path.join(ART_OUT, f"PROP_{item_id}.fbx"),
+        use_selection=True,
+        object_types={"MESH"},
+        apply_scale_options="FBX_SCALE_ALL",
+        axis_forward="-Z",
+        axis_up="Y",
+        bake_space_transform=True,
+        mesh_smooth_type="FACE",
+    )
+    return tris, mats, dims
+
+
+def export_custom_fbx(
+    obj: bpy.types.Object,
+    bm: bmesh.types.BMesh,
+    out_dir: str,
+    filename: str,
+    preserve_existing_uvs: bool = False,
+) -> tuple[int, int, tuple[float, float, float]]:
+    """Finalize & export a world-anchored FBX (BuildPiece / ResourceNode) with NO automatic re-centering.
+
+    Matches build_batch1_tools.py & build_survivor_character.py (axis_forward='-Z', axis_up='Y', bake_space_transform=True):
+      - Blender +Z -> Unity +Y (up)
+      - Blender -Y -> Unity +Z (forward)
+      - Blender +X -> Unity +X (right)
+    """
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.normal_update()
+
+    xs = [v.co.x for v in bm.verts]
+    ys = [v.co.y for v in bm.verts]
+    zs = [v.co.z for v in bm.verts]
+    dims = (max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
+
+    bm.to_mesh(obj.data)
+    bm.free()
+
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    has_populated_uv = preserve_existing_uvs and len(obj.data.uv_layers) > 0
+    if not obj.data.uv_layers:
+        obj.data.uv_layers.new(name="UVMap")
+    if not has_populated_uv:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(60.0), island_margin=0.02, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+    obj.data.calc_loop_triangles()
+    tris = len(obj.data.loop_triangles)
+    mats = len(obj.data.materials)
+
+    os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.export_scene.fbx(
+        filepath=os.path.join(out_dir, filename),
         use_selection=True,
         object_types={"MESH"},
         apply_scale_options="FBX_SCALE_ALL",

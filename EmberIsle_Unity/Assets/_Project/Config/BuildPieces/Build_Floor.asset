@@ -24,4 +24,4 @@ MonoBehaviour:
   - item: {fileID: 11400000, guid: 5cb2222807505784a9baa0feb8567c9a, type: 2}
     count: 2
   placedPrefab: {fileID: 3129553039028643464, guid: 309f46e650f51664f859ec0eb7a7918f, type: 3}
-  previewMesh: {fileID: 4300000, guid: dbc5d07269bea024f91b9d04f4a33ce7, type: 2}
+  previewMesh: {fileID: 8561543553215531299, guid: 778016fdfe4e8244f96509b65f0f296a, type: 3}
