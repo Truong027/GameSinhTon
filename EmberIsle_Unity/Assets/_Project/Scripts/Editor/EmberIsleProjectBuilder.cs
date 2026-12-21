@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_PrecisionGripKimodo_v27b";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_PrecisionGrip_v28a";
 
         static EmberIsleProjectBuilder()
         {
@@ -857,9 +857,9 @@ namespace EmberIsle.Editor
 
             if (item.isRangedWeapon)
             {
-                item.fingerCurlScale = 0.78f;
+                item.fingerCurlScale = 0.82f;
                 item.useOffHandIkTarget = true;
-                item.offHandLocalPosition = new Vector3(0.06f, -0.02f, -0.32f);
+                item.offHandLocalPosition = new Vector3(0.03f, -0.02f, -0.17f);
                 item.offHandLocalRotation = new Vector3(0f, 90f, 0f);
                 return;
             }
@@ -868,17 +868,17 @@ namespace EmberIsle.Editor
                 item.meshShape == ItemMeshShape.IronSpear ||
                 item.meshShape == ItemMeshShape.ObsidianSpear)
             {
-                item.fingerCurlScale = 0.80f;
+                item.fingerCurlScale = 0.84f;
                 item.useOffHandIkTarget = true;
-                item.offHandLocalPosition = new Vector3(0f, 0.14f, 0f);
+                item.offHandLocalPosition = new Vector3(0f, 0.16f, 0f);
                 item.offHandLocalRotation = Vector3.zero;
                 return;
             }
             if (item.repelsShadowStalkers)
             {
-                item.fingerCurlScale = 0.76f;
-                item.gripPositionOffset = new Vector3(0.02f, -0.02f, 0.01f);
-                item.gripRotationOffset = new Vector3(4f, 0f, -6f);
+                item.fingerCurlScale = 0.80f;
+                item.gripPositionOffset = new Vector3(0f, -0.025f, 0f);
+                item.gripRotationOffset = new Vector3(3f, 0f, -4f);
                 return;
             }
             if (item.meshShape == ItemMeshShape.FlintKnife ||
@@ -886,16 +886,16 @@ namespace EmberIsle.Editor
                 item.meshShape == ItemMeshShape.IronSword ||
                 item.meshShape == ItemMeshShape.SteelMachete)
             {
-                item.fingerCurlScale = 0.82f;
+                item.fingerCurlScale = 0.86f;
                 return;
             }
             if (item.category == ItemCategory.Tool || item.category == ItemCategory.Weapon)
             {
-                item.fingerCurlScale = 0.76f;
+                item.fingerCurlScale = 0.82f;
                 return;
             }
 
-            // PalmCarry thick/bulky objects get wider cradle curl (0.56) & slight forward-up clearance
+            // PalmCarry thick/bulky objects get clean palm-flush cradle (0.60) & minimal forward-up offset
             string id = item.itemId ?? string.Empty;
             bool bulky = id.EndsWith("Ingot") || id.EndsWith("Log") || id.EndsWith("Ore") ||
                          id.EndsWith("Soup") || id.EndsWith("Stew") || id.EndsWith("Curry") ||
@@ -906,17 +906,17 @@ namespace EmberIsle.Editor
                          id == "Granite" || id == "Basalt" || id == "Limestone" || id == "Cobblestone";
             if (bulky)
             {
-                item.fingerCurlScale = 0.56f;
-                item.gripPositionOffset = new Vector3(0f, 0.005f, 0.016f);
-                if (id.EndsWith("Ingot") || id == "CastawayJournal")
+                item.fingerCurlScale = 0.60f;
+                item.gripPositionOffset = new Vector3(0f, 0.001f, 0.008f);
+                if (id.EndsWith("Ingot") || id.EndsWith("Log") || id == "CastawayJournal")
                 {
                     item.gripRotationOffset = new Vector3(0f, 90f, 0f);
                 }
             }
             else
             {
-                item.fingerCurlScale = id.Contains("Trout") || id.Contains("Perch") || id.Contains("Fish") ? 0.55f : 0.65f;
-                item.gripPositionOffset = new Vector3(0f, 0.003f, 0.010f);
+                item.fingerCurlScale = (id.Contains("Trout") || id.Contains("Perch") || id.Contains("Fish")) ? 0.58f : 0.62f;
+                item.gripPositionOffset = new Vector3(0f, 0.0f, 0.006f);
             }
         }
 

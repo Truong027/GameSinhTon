@@ -57,9 +57,9 @@ MonoBehaviour:
   burntOutput: {fileID: 11400000, guid: 5141c49252775b047ae03365473b9b79, type: 2}
   inkKnotOnRead: 
   deployBuildType: 0
-  gripPositionOffset: {x: 0, y: 0.003, z: 0.01}
+  gripPositionOffset: {x: 0, y: 0, z: 0.006}
   gripRotationOffset: {x: 0, y: 0, z: 0}
-  fingerCurlScale: 0.55
+  fingerCurlScale: 0.58
   useOffHandIkTarget: 0
   offHandLocalPosition: {x: 0, y: 0, z: 0}
   offHandLocalRotation: {x: 0, y: 0, z: 0}

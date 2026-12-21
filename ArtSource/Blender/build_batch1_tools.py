@@ -143,8 +143,8 @@ def add_helical_wrap(bm: bmesh.types.BMesh, z_start: float, z_end: float, radius
         ang = t * turns * math.tau
         z = z_start + (z_end - z_start) * t
         pts.append(Vector((center_xy[0] + math.cos(ang) * radius, center_xy[1] + math.sin(ang) * radius, z)))
-        rxs.append(0.0042)
-        rys.append(0.0028)
+        rxs.append(0.0022)
+        rys.append(0.0032)
     add_swept_profile(bm, pts, rxs, rys, mat_idx, segs=6, cap_ends=True)
 
 
@@ -195,7 +195,7 @@ def add_ergo_haft(bm: bmesh.types.BMesh, z_bot: float, z_top: float, wood_idx: i
     rys = [r * 1.22 for r in rxs]
     add_swept_profile(bm, pts, rxs, rys, wood_idx, segs=14)
     if has_grip:
-        add_helical_wrap(bm, -0.075, 0.065, base_r * 1.15, 5.5, leather_idx)
+        add_helical_wrap(bm, -0.075, 0.065, base_r * 1.07, 5.5, leather_idx)
     return pts[-1]
 
 
@@ -375,7 +375,7 @@ def build_spear(obj: bpy.types.Object, bm: bmesh.types.BMesh, tier: str) -> None
         [0.013, 0.015, 0.0155, 0.0145, 0.013],
         wood, segs=12,
     )
-    add_helical_wrap(bm, -0.07, 0.07, 0.0175, 5.0, leather)
+    add_helical_wrap(bm, -0.07, 0.07, 0.0160, 5.0, leather)
     add_beveled_box(bm, Vector((0, 0, 0.60)), Vector((0.036, 0.036, 0.065)), Euler((0, 0, 0)), 0.005, leather)
 
     secs = [
@@ -407,7 +407,7 @@ def build_bow(obj: bpy.types.Object, bm: bmesh.types.BMesh, composite: bool) -> 
     rxs = [0.007, 0.010, 0.013, 0.015, 0.013, 0.010, 0.007]
     rys = [0.009, 0.014, 0.017, 0.020, 0.017, 0.014, 0.009]
     add_swept_profile(bm, pts, rxs, rys, stave_mat, segs=10)
-    add_helical_wrap(bm, -0.065, 0.065, 0.020, 5.0, leather)
+    add_helical_wrap(bm, -0.065, 0.065, 0.0185, 5.0, leather)
 
     if composite:
         gold = mat_slot(obj, "Mat_PBR_MetalGold")
@@ -456,7 +456,7 @@ def build_torch(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
         [0.014, 0.016, 0.022, 0.028],
         bark, segs=12,
     )
-    add_helical_wrap(bm, -0.07, 0.06, 0.0175, 4.5, leather)
+    add_helical_wrap(bm, -0.07, 0.06, 0.0162, 4.5, leather)
     # Iron collar & oil-soaked cloth bundle at head
     add_beveled_box(bm, Vector((0, 0, 0.21)), Vector((0.056, 0.056, 0.022)), Euler((0, 0, 0)), 0.004, iron)
     add_swept_profile(bm, [Vector((0, 0, 0.22)), Vector((0, 0, 0.27)), Vector((0, 0, 0.31))], [0.030, 0.038, 0.032], [0.030, 0.038, 0.032], leather, segs=14)
@@ -478,9 +478,9 @@ def build_fishing_rod(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
         Vector((0, -0.14, 0.62)),
         Vector((0, -0.32, 0.88)),
     ]
-    rxs = [0.020, 0.0205, 0.0165, 0.0125, 0.0085]
+    rxs = [0.0150, 0.0155, 0.0135, 0.0105, 0.0075]
     add_swept_profile(bm, pts, rxs, rxs, wood, segs=10)
-    add_helical_wrap(bm, -0.10, 0.06, 0.022, 5.5, leather)
+    add_helical_wrap(bm, -0.10, 0.06, 0.0160, 5.5, leather)
     # Spinning reel & handle below grip
     add_beveled_box(bm, Vector((0, -0.044, 0.12)), Vector((0.040, 0.054, 0.058)), Euler((0, 0, 0)), 0.008, iron)
     for p in pts[2:]:

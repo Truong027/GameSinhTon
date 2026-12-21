@@ -2792,8 +2792,8 @@ namespace EmberIsle.Tests.PlayMode
                 CaptureCameraPng(mainCam, "v27_noon_ground_sunlight.png");
 
                 // 2. First-Person precision grips (surface-aware finger stop + OffHandSocket IK)
-                string[] fpItems = { "StoneAxe", "HuntingBow", "Torch", "FishingRod", "CookedMeat", "IronOre", "CoastalTrout", "CastawayJournal" };
-                string[] fpShots = { "v27_fp_axe.png", "v27_fp_bow.png", "v27_fp_torch.png", "v27_fp_fishingrod.png", "v27_fp_cookedmeat.png", "v27_fp_ironore.png", "v27_fp_trout.png", "v27_fp_journal.png" };
+                string[] fpItems = { "StoneAxe", "StonePickaxe", "HuntingBow", "Torch", "FishingRod", "WoodSpear", "CookedMeat", "IronOre", "CoastalTrout", "CastawayJournal" };
+                string[] fpShots = { "v27_fp_axe.png", "v28a_fp_pickaxe.png", "v27_fp_bow.png", "v27_fp_torch.png", "v27_fp_fishingrod.png", "v28a_fp_spear.png", "v27_fp_cookedmeat.png", "v27_fp_ironore.png", "v27_fp_trout.png", "v27_fp_journal.png" };
                 for (int i = 0; i < fpItems.Length; i++)
                 {
                     ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + fpItems[i]);
@@ -2840,8 +2840,8 @@ namespace EmberIsle.Tests.PlayMode
                 fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
                 charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
                 yield return null;
-                string[] tpItems = { "StoneAxe", "HuntingBow", "GoldIngot", "CookedMeat" };
-                string[] tpShots = { "v27_3p_axe.png", "v27_3p_bow.png", "v27_3p_ingot.png", "v27_3p_meat.png" };
+                string[] tpItems = { "StoneAxe", "StonePickaxe", "HuntingBow", "FishingRod", "GoldIngot", "CookedMeat", "CoastalTrout", "IronOre" };
+                string[] tpShots = { "v27_3p_axe.png", "v28a_3p_pickaxe.png", "v27_3p_bow.png", "v28a_3p_fishingrod.png", "v27_3p_ingot.png", "v27_3p_meat.png", "v28a_3p_trout.png", "v28a_3p_ore.png" };
                 for (int i = 0; i < tpItems.Length; i++)
                 {
                     ItemDataSO it = FindLoadedAsset<ItemDataSO>("Item_" + tpItems[i]);

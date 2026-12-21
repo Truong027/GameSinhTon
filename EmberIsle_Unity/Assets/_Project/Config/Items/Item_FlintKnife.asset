@@ -59,7 +59,7 @@ MonoBehaviour:
   deployBuildType: 0
   gripPositionOffset: {x: 0, y: 0, z: 0}
   gripRotationOffset: {x: 0, y: 0, z: 0}
-  fingerCurlScale: 0.82
+  fingerCurlScale: 0.86
   useOffHandIkTarget: 0
   offHandLocalPosition: {x: 0, y: 0, z: 0}
   offHandLocalRotation: {x: 0, y: 0, z: 0}

@@ -59,9 +59,9 @@ MonoBehaviour:
   deployBuildType: 0
   gripPositionOffset: {x: 0, y: 0, z: 0}
   gripRotationOffset: {x: 0, y: 0, z: 0}
-  fingerCurlScale: 0.8
+  fingerCurlScale: 0.84
   useOffHandIkTarget: 1
-  offHandLocalPosition: {x: 0, y: 0.14, z: 0}
+  offHandLocalPosition: {x: 0, y: 0.16, z: 0}
   offHandLocalRotation: {x: 0, y: 0, z: 0}
   itemMesh: {fileID: 4946404897062937391, guid: e505d517459efdc4ab1ea18b0bbb00f1, type: 3}
   worldPrefab: {fileID: 8249003291912527688, guid: e8991d89b6cd0aa4f901ebf7a4fe75f1, type: 3}

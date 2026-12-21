@@ -1962,18 +1962,18 @@ def add_dual_grip_socket_bones(arm: bpy.types.Object, right_name: str, left_name
         print(f"[CharBuild] RestPalm {sock_name} ({side}): palm_in={tuple(round(v, 3) for v in palm_in)}, shaft={tuple(round(v, 3) for v in knuckle_axis)}")
         sock = eb.new(sock_name)
         sock.parent = hand
-        sock.head = palm_center + palm_in * 0.029
+        sock.head = palm_center + palm_in * 0.030
         sock.tail = sock.head + knuckle_axis * 0.08
         sock.align_roll(hand_fwd)
         if side == "Right" and right_palm_name:
-            # +Y local points strictly out of palm skin (palm_in); center shifted distally toward middle knuckles so items never clip wrist/thenar pad
+            # +Y local points strictly out of palm skin (palm_in); center shifted distally toward middle knuckles so items sit flush on palm pad
             h_head = _bone_head(hand)
             mid_b = eb.get(f"{side}MiddleProximal")
             m_head = _bone_head(mid_b) if mid_b else _bone_tail(hand)
             carry_center = h_head * 0.14 + m_head * 0.86
             psock = eb.new(right_palm_name)
             psock.parent = hand
-            psock.head = carry_center + palm_in * 0.030
+            psock.head = carry_center + palm_in * 0.026
             psock.tail = psock.head + palm_in * 0.08
             psock.align_roll(knuckle_axis)
             print(f"[CharBuild] RestPalm {right_palm_name} (Right): up={tuple(round(v, 3) for v in palm_in)}, roll={tuple(round(v, 3) for v in knuckle_axis)}")
@@ -2873,30 +2873,30 @@ def build_fp_arms_asset(pelvis_z: float) -> bpy.types.Object:
 
     make_fp_action("FP_Grip_Pinch", build_fp_palm_carry)
 
-    # 3: FP_Grip_BowHold (Left arm +X holds Bow stave in ViewmodelLeftHandSocket; Right arm -X draws string)
+    # 3: FP_Grip_BowHold (Left arm +X holds Bow riser cleanly on screen-left; Right arm -X draws string down-right)
     def build_fp_bowhold():
         reset_fp_base()
-        solve_two_bone_ik_arm(arm, "Left", Vector((0.15, -0.52, -0.09)), Vector((0.42, -0.26, -0.56)))
+        solve_two_bone_ik_arm(arm, "Left", Vector((0.18, -0.54, -0.10)), Vector((0.46, -0.22, -0.66)))
         aim_bone_world_y(arm, "LeftHand", Vector((-0.04, -0.94, 0.30)))
-        align_socket_upright(arm, "LeftHand", "ViewmodelLeftHandSocket", Vector((-0.20, 0.0, 0.98)))
+        align_socket_upright(arm, "LeftHand", "ViewmodelLeftHandSocket", Vector((-0.16, 0.0, 0.99)).normalized())
         curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
-        solve_two_bone_ik_arm(arm, "Right", Vector((-0.14, -0.34, -0.10)), Vector((-0.44, -0.24, -0.54)))
+        solve_two_bone_ik_arm(arm, "Right", Vector((-0.17, -0.32, -0.14)), Vector((-0.48, -0.20, -0.66)))
         aim_bone_world_y(arm, "RightHand", Vector((0.10, -0.90, 0.28)))
         curl_fingers_anatomical(arm, "Right", rest_frames, "bow_draw")
 
     make_fp_action("FP_Grip_BowHold", build_fp_bowhold)
 
-    # 4: FP_Grip_TwoHanded (Right grips base shaft; Left IK +X reaches +20cm up shaft and wraps cleanly)
+    # 4: FP_Grip_TwoHanded (Right holds base shaft right/low; Left IK reaches +16cm up shaft with elbow tucked low-left)
     def build_fp_twohanded():
-        set_fp_dirs(
-            Vector((0.04, -0.78, -0.62)), Vector((-0.14, -0.86, 0.48)), Vector((-0.08, -0.84, 0.52)),
-            Vector((0.12, -0.66, -0.74)), Vector((-0.06, -0.90, 0.42)), Vector((-0.06, -0.88, 0.44)),
-            "grip", "open",
-        )
+        reset_fp_base()
+        solve_two_bone_ik_arm(arm, "Right", Vector((-0.20, -0.34, -0.25)), Vector((-0.48, -0.14, -0.82)))
+        aim_bone_world_y(arm, "RightHand", Vector((0.08, -0.94, 0.30)))
+        align_socket_upright(arm, "RightHand", "ViewmodelHandSocket", Vector((0.30, -0.68, 0.67)).normalized())
+        curl_fingers_anatomical(arm, "Right", rest_frames, "grip")
         rs_pb = arm.pose.bones["ViewmodelHandSocket"]
-        ls_target = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.20
-        solve_two_bone_ik_arm(arm, "Left", ls_target, Vector((0.38, -0.24, -0.64)))
-        aim_bone_world_y(arm, "LeftHand", Vector((-0.06, -0.90, 0.34)))
+        ls_target = rs_pb.matrix.translation + rs_pb.matrix.col[1].to_3d().normalized() * 0.16
+        solve_two_bone_ik_arm(arm, "Left", ls_target, Vector((0.40, -0.14, -0.96)))
+        aim_bone_world_y(arm, "LeftHand", Vector((-0.24, -0.92, 0.30)))
         curl_fingers_anatomical(arm, "Left", rest_frames, "grip")
 
     make_fp_action("FP_Grip_TwoHanded", build_fp_twohanded)

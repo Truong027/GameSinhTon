@@ -304,13 +304,13 @@ namespace EmberIsle.Gameplay
                 bool rightIsOffHand = ItemGripResolver.UsesLeftHandSocket(grip);
                 if (rightIsOffHand && _fpRightUpperArm != null && _fpRightLowerArm != null && _fpRightHand != null)
                 {
-                    Vector3 pole = _fpRightUpperArm.position + _armsRoot.right * 0.55f - _armsRoot.up * 0.65f;
-                    AnalyticalTwoBoneArmIk.Solve(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.25f);
+                    Vector3 pole = _fpRightUpperArm.position + _armsRoot.right * 0.62f - _armsRoot.up * 0.72f;
+                    AnalyticalTwoBoneArmIk.Solve(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.55f, 0.12f);
                 }
                 else if (!rightIsOffHand && _fpLeftUpperArm != null && _fpLeftLowerArm != null && _fpLeftHand != null)
                 {
-                    Vector3 pole = _fpLeftUpperArm.position - _armsRoot.right * 0.55f - _armsRoot.up * 0.65f;
-                    AnalyticalTwoBoneArmIk.Solve(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.28f);
+                    Vector3 pole = _fpLeftUpperArm.position - _armsRoot.right * 0.45f - _armsRoot.up * 0.95f + _armsRoot.forward * 0.12f;
+                    AnalyticalTwoBoneArmIk.Solve(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, _offHandSocket.position, _offHandSocket.rotation, pole, 0.80f, 0f);
                 }
             }
 

@@ -123,7 +123,7 @@ namespace EmberIsle.Gameplay
 
             _gripMode = grip;
             _curlScale = Mathf.Clamp(item.fingerCurlScale > 0.01f ? item.fingerCurlScale : 0.85f, 0.45f, 1.0f);
-            _shaftRadius = 0.0165f;
+            _shaftRadius = ItemGripResolver.EstimateShaftRadius(item);
             _targetTransform = visualRoot;
             _active = ItemGripResolver.ComputeLocalBounds(visualRoot.gameObject, out _targetLocalBounds);
         }
@@ -270,7 +270,8 @@ namespace EmberIsle.Gameplay
             Vector3 targetWorldPos,
             Quaternion targetWorldRot,
             Vector3 poleWorldPos,
-            float weight = 1f)
+            float weight = 1f,
+            float rotationWeight = 0.25f)
         {
             if (upperArm == null || lowerArm == null || hand == null || weight <= 0.001f) return;
 
@@ -315,7 +316,10 @@ namespace EmberIsle.Gameplay
                 lowerArm.rotation = Quaternion.FromToRotation(curLowerDir, newLowerDir) * lowerArm.rotation;
             }
 
-            hand.rotation = Quaternion.Slerp(hand.rotation, targetWorldRot, weight * 0.45f);
+            if (rotationWeight > 0.001f)
+            {
+                hand.rotation = Quaternion.Slerp(hand.rotation, targetWorldRot, weight * rotationWeight);
+            }
         }
     }
 }

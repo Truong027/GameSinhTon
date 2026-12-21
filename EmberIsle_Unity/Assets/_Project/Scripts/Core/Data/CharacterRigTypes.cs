@@ -91,6 +91,30 @@ namespace EmberIsle.Core
         }
 
         /// <summary>
+        /// Returns exact physical shaft radius (meters) per tool/weapon family for SurfaceAwareFingerSolver.
+        /// </summary>
+        public static float EstimateShaftRadius(ItemDataSO item)
+        {
+            if (item == null) return 0.0170f;
+            if (item.meshShape == ItemMeshShape.FlintKnife ||
+                item.meshShape == ItemMeshShape.CopperSword ||
+                item.meshShape == ItemMeshShape.IronSword ||
+                item.meshShape == ItemMeshShape.SteelMachete)
+            {
+                return 0.0155f;
+            }
+            if (item.repelsShadowStalkers ||
+                item.isFishingRod ||
+                item.meshShape == ItemMeshShape.WoodSpear ||
+                item.meshShape == ItemMeshShape.IronSpear ||
+                item.meshShape == ItemMeshShape.ObsidianSpear)
+            {
+                return 0.0175f;
+            }
+            return 0.0185f;
+        }
+
+        /// <summary>
         /// Computes combined local-space MeshFilter bounds relative to visualRoot (call on equip only, 0 B/frame in LateUpdate).
         /// </summary>
         public static bool ComputeLocalBounds(GameObject root, out Bounds localBounds)
@@ -165,13 +189,13 @@ namespace EmberIsle.Core
                     }
                     scale = Mathf.Clamp(scale, 0.42f, 1.0f);
 
-                    float palmClearance = isFirstPerson ? 0.011f : 0.012f;
+                    float palmClearance = isFirstPerson ? 0.0045f : 0.0055f;
                     visualRoot.localScale = Vector3.one * scale;
                     visualRoot.localRotation = Quaternion.Euler(rotOffset);
                     visualRoot.localPosition = new Vector3(
                         -combined.center.x * scale,
                         -combined.min.y * scale + palmClearance,
-                        -combined.center.z * scale + (isFirstPerson ? 0.010f : 0.008f)) + posOffset;
+                        -combined.center.z * scale + (isFirstPerson ? 0.008f : 0.006f)) + posOffset;
                 }
                 else
                 {
