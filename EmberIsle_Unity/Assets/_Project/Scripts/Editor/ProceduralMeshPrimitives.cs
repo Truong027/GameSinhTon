@@ -68,7 +68,9 @@ namespace EmberIsle.Editor
         FishSpottedSkin = 60,
         CrustaceanShell = 61,
         CephalopodWetSkin = 62,
-        FishEyeGloss = 63
+        FishEyeGloss = 63,
+        DryGrassStraw = 64,
+        DryGrassCard = 65
     }
 
     public sealed class PbrMeshBuilder

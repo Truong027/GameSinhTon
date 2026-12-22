@@ -3283,5 +3283,308 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_errorLogs, "Console errors logged during v29 BuildPieces & Nodes FBX playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v29 BuildPieces & Nodes FBX playtest.");
         }
+
+        [UnityTest]
+        public IEnumerator Playtest_V30_KimodoLocomotionAlignment_AndDryGrassChopToTorch()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            HumanoidFootIkDriver footIk = player != null ? player.GetComponentInChildren<HumanoidFootIkDriver>(true) : null;
+            Animator tpAnim = footIk != null ? footIk.GetComponent<Animator>() : null;
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+            MeshCollider terCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(tpAnim);
+            Assert.IsNotNull(mainCam);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayerEnabled = player.enabled;
+            bool prevFpsEnabled = fps.enabled;
+            Vector3 origPos = fps.transform.position;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            Transform origCamParent = mainCam.transform.parent;
+
+            IEnumerator PumpLocomotion(float sec, float speedRatio, bool sprint, Vector3 worldVel, bool crouch = false, bool grounded = true, float vertVel = 0f, bool justJumped = false)
+            {
+                float acc = 0f;
+                bool sentJump = justJumped;
+                while (acc < sec)
+                {
+                    float dt = Mathf.Min(Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f, 0.025f);
+                    charSync.TickThirdPersonMotion(dt, speedRatio, sprint, grounded, worldVel, Vector3.zero, crouch, vertVel, sentJump, false);
+                    sentJump = false;
+                    acc += dt;
+                    yield return null;
+                }
+            }
+
+            void FramePlayer(Vector3 localDir, float dist, float heightOffset = 1.05f, float lookHeight = 0.88f)
+            {
+                Vector3 p = fps.transform.position;
+                Vector3 offset = fps.transform.TransformDirection(localDir.normalized) * dist;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = p + offset + Vector3.up * heightOffset;
+                mainCam.transform.LookAt(p + Vector3.up * lookHeight);
+            }
+
+            void AssertJointAlignment(string poseLabel)
+            {
+                Transform lThigh = tpAnim.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                Transform rThigh = tpAnim.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                Transform lKnee = tpAnim.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+                Transform rKnee = tpAnim.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+                Transform lFoot = tpAnim.GetBoneTransform(HumanBodyBones.LeftFoot);
+                Transform rFoot = tpAnim.GetBoneTransform(HumanBodyBones.RightFoot);
+                Transform lToes = tpAnim.GetBoneTransform(HumanBodyBones.LeftToes);
+                Transform rToes = tpAnim.GetBoneTransform(HumanBodyBones.RightToes);
+                Transform chest = tpAnim.GetBoneTransform(HumanBodyBones.Chest);
+
+                Vector3 lKneeLoc = fps.transform.InverseTransformPoint(lKnee.position);
+                Vector3 rKneeLoc = fps.transform.InverseTransformPoint(rKnee.position);
+                // Unity left-handed frame: Left is -X, Right is +X
+                Assert.Less(lKneeLoc.x, 0.02f, $"{poseLabel}: Left knee crossed inward past center (x={lKneeLoc.x:F3})!");
+                Assert.Greater(rKneeLoc.x, -0.02f, $"{poseLabel}: Right knee crossed inward past center (x={rKneeLoc.x:F3})!");
+
+                if (lFoot != null && lToes != null)
+                {
+                    Vector3 lfDir = fps.transform.InverseTransformDirection((lToes.position - lFoot.position).normalized);
+                    Assert.Greater(lfDir.z, 0.35f, $"{poseLabel}: Left foot twisted sideways (fwd.z={lfDir.z:F3})!");
+                    Assert.Less(Mathf.Abs(lfDir.y), 0.72f, $"{poseLabel}: Left foot pitched unnaturally (fwd.y={lfDir.y:F3})!");
+                }
+                if (rFoot != null && rToes != null)
+                {
+                    Vector3 rfDir = fps.transform.InverseTransformDirection((rToes.position - rFoot.position).normalized);
+                    Assert.Greater(rfDir.z, 0.35f, $"{poseLabel}: Right foot twisted sideways (fwd.z={rfDir.z:F3})!");
+                    Assert.Less(Mathf.Abs(rfDir.y), 0.72f, $"{poseLabel}: Right foot pitched unnaturally (fwd.y={rfDir.y:F3})!");
+                }
+                if (chest != null)
+                {
+                    float spineSide = Mathf.Abs(Vector3.Dot(chest.up, fps.transform.right));
+                    Assert.Less(spineSide, 0.25f, $"{poseLabel}: Chest rolled sideways excessively (dot={spineSide:F3})!");
+                }
+                Assert.IsNotNull(lThigh);
+                Assert.IsNotNull(rThigh);
+            }
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+
+                // Place character on open flat CastawayCove sand
+                float px = -14f, pz = -86f;
+                float py = TryRaycastTerrain(terCol, px, pz, out RaycastHit gh) ? gh.point.y : 2.1f;
+                fps.SetYaw(0f);
+                fps.TeleportTo(new Vector3(px, py + 0.05f, pz));
+                yield return new WaitForFixedUpdate();
+
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                charSync.SetThirdPersonEquippedItem(null);
+                player.enabled = false;
+                fps.enabled = false;
+
+                // 1. Idle (Front)
+                yield return PumpLocomotion(0.35f, 0f, false, Vector3.zero);
+                AssertJointAlignment("Idle");
+                FramePlayer(Vector3.forward, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_idle_front.png");
+
+                // 2. Walk Forward (Front, Side, Back)
+                yield return PumpLocomotion(0.55f, 0.65f, false, fps.transform.forward * 3.8f);
+                AssertJointAlignment("Walk");
+                FramePlayer(Vector3.forward, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_walk_front.png");
+                FramePlayer(Vector3.right, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_walk_side.png");
+                FramePlayer(Vector3.back, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_walk_back.png");
+
+                // 3. WalkBack (Side)
+                yield return PumpLocomotion(0.45f, 0.55f, false, -fps.transform.forward * 3.2f);
+                AssertJointAlignment("WalkBack");
+                FramePlayer(Vector3.right, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_walkback_side.png");
+
+                // 4. Strafe Left & Right (Front)
+                yield return PumpLocomotion(0.45f, 0.65f, false, -fps.transform.right * 3.6f);
+                AssertJointAlignment("StrafeLeft");
+                FramePlayer(Vector3.forward, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_strafe_left_front.png");
+
+                yield return PumpLocomotion(0.45f, 0.65f, false, fps.transform.right * 3.6f);
+                AssertJointAlignment("StrafeRight");
+                FramePlayer(Vector3.forward, 2.7f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_strafe_right_front.png");
+
+                // 5. Sprint (Side & Back)
+                yield return PumpLocomotion(0.50f, 1.0f, true, fps.transform.forward * 7.2f);
+                AssertJointAlignment("Sprint");
+                FramePlayer(Vector3.right, 2.85f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_sprint_side.png");
+                FramePlayer(Vector3.back, 2.85f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_sprint_back.png");
+
+                // 6. CrouchIdle & CrouchWalk (Side)
+                yield return PumpLocomotion(0.45f, 0.55f, false, fps.transform.forward * 2.2f, crouch: true);
+                AssertJointAlignment("CrouchWalk");
+                FramePlayer(new Vector3(0.85f, 0f, 0.45f), 2.5f, 0.85f, 0.65f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_crouch_side.png");
+
+                // 7. Jump -> Fall -> Land (Side)
+                yield return PumpLocomotion(0.24f, 0.6f, false, fps.transform.forward * 2.5f, grounded: false, vertVel: 3.5f, justJumped: true);
+                FramePlayer(new Vector3(0.92f, 0f, 0.35f), 3.0f, 1.15f, 0.90f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_jump_side.png");
+
+                yield return PumpLocomotion(0.22f, 0f, false, Vector3.zero, grounded: true, vertVel: 0f);
+                FramePlayer(new Vector3(0.92f, 0f, 0.35f), 2.7f, 0.95f, 0.72f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_3p_land_side.png");
+
+                // Part B: 3D Node_DryGrass wind-sway close-up + StoneAxe chop -> 2-4 PlantFiber -> craft Torch
+                ResourceNode[] allNodes = Object.FindObjectsByType<ResourceNode>();
+                ResourceNode dryGrass = null;
+                float bestDist = float.MaxValue;
+                Vector3 spawnRef = new Vector3(0f, py, -95f);
+                for (int i = 0; i < allNodes.Length; i++)
+                {
+                    if (allNodes[i].NodeKind != ResourceNodeKind.DryGrass) continue;
+                    float d = Vector3.Distance(allNodes[i].transform.position, spawnRef);
+                    if (d < bestDist)
+                    {
+                        bestDist = d;
+                        dryGrass = allNodes[i];
+                    }
+                }
+                Assert.IsNotNull(dryGrass, "Expected at least one ResourceNodeKind.DryGrass near CastawayCove.");
+                Assert.IsFalse(dryGrass.CanInteract(player), "DryGrass must NOT allow direct [E] hand harvest.");
+
+                Vector3 dgPos = dryGrass.transform.position;
+                Quaternion swayRot0 = dryGrass.transform.rotation;
+                yield return new WaitForSeconds(0.45f);
+                Quaternion swayRot1 = dryGrass.transform.rotation;
+                Assert.Greater(Quaternion.Angle(swayRot0, swayRot1), 0.1f, "Node_DryGrass should sway smoothly in the wind.");
+
+                // Close-up shot of Node_DryGrass in sunlit CastawayCove
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = dgPos + new Vector3(1.6f, 1.05f, -1.85f);
+                mainCam.transform.LookAt(dgPos + Vector3.up * 0.55f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_drygrass_closeup.png");
+
+                // Chop with StoneAxe -> drops 2..4 PlantFiber -> collect -> craft Torch
+                ItemDataSO stoneAxe = FindLoadedAsset<ItemDataSO>("Item_StoneAxe");
+                ItemDataSO plantFiber = FindLoadedAsset<ItemDataSO>("Item_PlantFiber");
+                ItemDataSO torchItem = FindLoadedAsset<ItemDataSO>("Item_Torch");
+                ItemDataSO stickItem = FindLoadedAsset<ItemDataSO>("Item_StickBundle");
+                CraftingRecipeSO torchRecipe = FindLoadedAsset<CraftingRecipeSO>("Recipe_03_Torch");
+#if UNITY_EDITOR
+                if (stoneAxe == null) stoneAxe = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_StoneAxe.asset");
+                if (plantFiber == null) plantFiber = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_PlantFiber.asset");
+                if (torchItem == null) torchItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_Torch.asset");
+                if (stickItem == null) stickItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_StickBundle.asset");
+                if (torchRecipe == null) torchRecipe = UnityEditor.AssetDatabase.LoadAssetAtPath<CraftingRecipeSO>("Assets/_Project/Config/Recipes/Recipe_03_Torch.asset");
+#endif
+                Assert.IsNotNull(stoneAxe);
+                Assert.IsNotNull(plantFiber);
+                Assert.IsNotNull(torchItem);
+                Assert.IsNotNull(torchRecipe);
+
+                Vector3 standPos = dgPos + new Vector3(-1.35f, 0.05f, -1.15f);
+                if (TryRaycastTerrain(terCol, standPos.x, standPos.z, out RaycastHit sh)) standPos.y = sh.point.y + 0.05f;
+                fps.TeleportTo(standPos);
+                Vector3 toDg = dgPos - standPos;
+                toDg.y = 0f;
+                fps.SetYaw(Mathf.Atan2(toDg.x, toDg.z) * Mathf.Rad2Deg);
+                charSync.SetThirdPersonEquippedItem(stoneAxe);
+                yield return PumpLocomotion(0.25f, 0f, false, Vector3.zero);
+                charSync.TriggerThirdPersonAction(SurvivalActionAnim.ChopTree);
+                yield return PumpLocomotion(0.22f, 0f, false, Vector3.zero);
+
+                // Apply StoneAxe chop hits (25 HP, 18 * 2.5 = 45 -> 1 hit kill!)
+                int prevFiberPickups = 0;
+                foreach (WorldItemPickup wp in Object.FindObjectsByType<WorldItemPickup>())
+                {
+                    if (wp.ItemData == plantFiber && Vector3.Distance(wp.transform.position, dgPos) < 3.5f) prevFiberPickups++;
+                }
+
+                dryGrass.ApplyDamage(stoneAxe.attackDamage, dgPos + Vector3.up * 0.45f, -toDg.normalized, stoneAxe);
+                if (dryGrass.IsAlive)
+                {
+                    dryGrass.ApplyDamage(stoneAxe.attackDamage, dgPos + Vector3.up * 0.45f, -toDg.normalized, stoneAxe);
+                }
+                Assert.IsFalse(dryGrass.IsAlive, "DryGrass should deplete cleanly in 1-2 StoneAxe chops.");
+                yield return new WaitForSeconds(0.35f);
+
+                int spawnedFiber = 0;
+                var fiberDrops = new List<WorldItemPickup>();
+                foreach (WorldItemPickup wp in Object.FindObjectsByType<WorldItemPickup>())
+                {
+                    if (wp.ItemData == plantFiber && Vector3.Distance(wp.transform.position, dgPos) < 3.5f)
+                    {
+                        spawnedFiber++;
+                        fiberDrops.Add(wp);
+                    }
+                }
+                int netFiber = spawnedFiber - prevFiberPickups;
+                Assert.GreaterOrEqual(netFiber, 2, $"DryGrass should drop at least 2 PlantFiber, got {netFiber}.");
+                Assert.LessOrEqual(netFiber, 4, $"DryGrass should drop at most 4 PlantFiber, got {netFiber}.");
+
+                // Capture axe chop + dropped PlantFiber visual before picking up
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = dgPos + new Vector3(2.2f, 1.45f, -2.5f);
+                mainCam.transform.LookAt(dgPos + Vector3.up * 0.45f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v30_drygrass_chop_torch.png");
+
+                // Pick up PlantFiber & craft Torch!
+                for (int i = 0; i < fiberDrops.Count; i++)
+                {
+                    if (fiberDrops[i] != null) fiberDrops[i].Interact(player);
+                }
+                if (stickItem != null && player.Inventory.CountOf(stickItem) < 1) player.TryAddItem(stickItem, 1);
+                int torchBefore = player.Inventory.CountOf(torchItem);
+                bool crafted = CraftingLogic.TryCraft(torchRecipe, player.Inventory, CraftingStationType.Hand, false);
+                Assert.IsTrue(crafted, "Should craft Torch using PlantFiber chopped from Node_DryGrass.");
+                Assert.AreEqual(torchBefore + 1, player.Inventory.CountOf(torchItem), "Torch count must increase by +1 after crafting.");
+            }
+            finally
+            {
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(origPos);
+                fps.enabled = prevFpsEnabled;
+                player.enabled = prevPlayerEnabled;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v30 Kimodo Locomotion & DryGrass playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v30 Kimodo Locomotion & DryGrass playtest.");
+        }
     }
 }

@@ -1930,6 +1930,54 @@ def compute_rest_palm_frame(bones, side: str) -> tuple[Vector, Vector, Vector, V
     return palm_center, palm_in, hand_fwd, knuckle_axis
 
 
+def normalize_body_bone_rolls(arm: bpy.types.Object) -> None:
+    """Align spine, leg, foot, toe, and arm Bone Rolls to canonical sagittal/anatomical hinge planes.
+
+    Character frame in CHAR_Survivor_Master.blend: Facing -Y, Left +X, Up +Z.
+    Does NOT touch LeftHand/RightHand, the 30 finger bones, or the 14 HairSpringBone chains.
+    """
+    set_active(arm)
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+
+    # Spine chain: local +Z faces forward (-Y), so local +X == (+1, 0, 0)
+    for name in ("Hips", "Spine", "Chest", "UpperChest", "Neck", "Head"):
+        b = eb.get(name)
+        if b is not None:
+            b.align_roll(Vector((0.0, -1.0, 0.0)))
+
+    # Thighs & shins: local +Z points back (+Y), bone points down (-Z) -> co-planar local +X == (+1, 0, 0)
+    for name in ("LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg"):
+        b = eb.get(name)
+        if b is not None:
+            b.align_roll(Vector((0.0, 1.0, 0.0)))
+
+    # Feet & toes: local +Z points down (-Z), bone points forward (-Y) -> pure sagittal local +X == (+1, 0, 0)
+    for name in ("LeftFoot", "RightFoot", "LeftToes", "RightToes"):
+        b = eb.get(name)
+        if b is not None:
+            b.align_roll(Vector((0.0, 0.0, -1.0)))
+
+    # Upper arms & forearms: canonical forward +Z roll (hands & 30 fingers stay untouched for FingerAlign/Grip)
+    for name in ("LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm"):
+        b = eb.get(name)
+        if b is not None:
+            b.align_roll(Vector((0.0, -1.0, 0.0)))
+
+    # Log verified rolls
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = arm.data.edit_bones
+    for n in ("Hips", "Spine", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "LeftToes", "RightUpperLeg", "RightLowerLeg", "RightFoot", "RightToes"):
+        b = eb.get(n)
+        if b is not None:
+            print(
+                f"[CharBuild] NormRoll {n:14s} roll={math.degrees(b.roll):6.1f}deg "
+                f"x={tuple(round(c, 2) for c in b.x_axis)} y={tuple(round(c, 2) for c in b.y_axis)} z={tuple(round(c, 2) for c in b.z_axis)}"
+            )
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
 def normalize_finger_bone_rolls(arm: bpy.types.Object) -> None:
     """Align all 30 finger bones so local +X is the exact single anatomical flexion hinge axis."""
     set_active(arm)
@@ -2150,6 +2198,83 @@ def curl_fingers_anatomical(arm: bpy.types.Object, side: str, rest_frames: dict,
     bpy.context.view_layer.update()
 
 
+def aim_bone_locked(arm: bpy.types.Object, pb_name: str, target_y: Vector, hint_z: Vector, update: bool = True) -> None:
+    """Set pose bone orientation to an exact right-handed orthonormal frame (zero twist drift).
+
+    Bone +Y aligns to target_y; bone +Z aligns as close as possible to hint_z.
+    """
+    pb = arm.pose.bones[pb_name]
+    y_ax = target_y.normalized()
+    z_proj = hint_z - y_ax * hint_z.dot(y_ax)
+    if z_proj.length < 1e-5:
+        fallback = Vector((0.0, 1.0, 0.0)) if abs(y_ax.y) < 0.9 else Vector((0.0, 0.0, 1.0))
+        z_proj = fallback - y_ax * fallback.dot(y_ax)
+    z_ax = z_proj.normalized()
+    x_ax = y_ax.cross(z_ax).normalized()
+    z_ax = x_ax.cross(y_ax).normalized()
+
+    rot3 = Matrix((
+        (x_ax.x, y_ax.x, z_ax.x),
+        (x_ax.y, y_ax.y, z_ax.y),
+        (x_ax.z, y_ax.z, z_ax.z),
+    ))
+    new_m = rot3.to_4x4()
+    new_m.translation = pb.matrix.translation.copy()
+    pb.matrix = new_m
+    if update:
+        bpy.context.view_layer.update()
+
+
+def solve_two_bone_ik_leg(
+    arm: bpy.types.Object,
+    side: str,
+    ankle_target: Vector,
+    knee_pole_dir: Vector,
+    foot_fwd_dir: Vector,
+    toe_pitch_rad: float = 0.0,
+) -> None:
+    """Analytical law-of-cosines 2-bone IK for leg keeping thigh, knee, shin & foot co-planar and twist-free."""
+    u_name = f"{side}UpperLeg"
+    l_name = f"{side}LowerLeg"
+    f_name = f"{side}Foot"
+    t_name = f"{side}Toes"
+
+    len1 = (arm.data.bones[l_name].head_local - arm.data.bones[u_name].head_local).length
+    len2 = (arm.data.bones[f_name].head_local - arm.data.bones[l_name].head_local).length
+
+    hip_pos = arm.pose.bones[u_name].matrix.translation.copy()
+    to_ankle = ankle_target - hip_pos
+    raw_dist = to_ankle.length
+    if raw_dist < 1e-4:
+        to_ankle = Vector((0.0, 0.0, -(len1 + len2) * 0.9))
+        raw_dist = to_ankle.length
+    dist = max(0.14, min(len1 + len2 - 0.006, raw_dist))
+    dir_ha = to_ankle / raw_dist
+
+    pole_perp = knee_pole_dir - dir_ha * knee_pole_dir.dot(dir_ha)
+    if pole_perp.length < 1e-4:
+        pole_perp = Vector((0.0, -1.0, 0.0))
+        pole_perp = pole_perp - dir_ha * pole_perp.dot(dir_ha)
+    pole_perp.normalize()
+
+    cos_a = max(-1.0, min(1.0, (len1 * len1 + dist * dist - len2 * len2) / (2.0 * len1 * dist)))
+    sin_a = math.sqrt(max(0.0, 1.0 - cos_a * cos_a))
+    knee_pos = hip_pos + dir_ha * (len1 * cos_a) + pole_perp * (len1 * sin_a)
+
+    # Normalized leg bone +Z points backward (+Y), opposite to forward knee pole
+    aim_bone_locked(arm, u_name, knee_pos - hip_pos, -pole_perp, update=True)
+    knee_actual = arm.pose.bones[l_name].matrix.translation.copy()
+    clamped_ankle = hip_pos + dir_ha * dist
+    aim_bone_locked(arm, l_name, clamped_ankle - knee_actual, -pole_perp, update=True)
+
+    # Normalized foot bone +Z points down (-Z), +Y points forward-down along sole slope
+    aim_bone_locked(arm, f_name, foot_fwd_dir, Vector((0.0, 0.0, -1.0)), update=True)
+
+    tb = arm.pose.bones.get(t_name)
+    if tb is not None:
+        tb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), toe_pitch_rad)
+
+
 def create_3p_animations(arm: bpy.types.Object) -> None:
     bpy.context.scene.render.fps = 24
     rest_frames = {
@@ -2227,7 +2352,96 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
 
     arm.animation_data_create()
 
-    # 1. Anim_Idle (0..48, 24fps, phase-lagged breathing wave across Spine/Chest/UpperChest + micro weight shift)
+    def set_hips_world_offset(world_offset: Vector) -> None:
+        hips_pb = arm.pose.bones["Hips"]
+        hips_rest_inv = arm.data.bones["Hips"].matrix_local.to_3x3().inverted()
+        hips_pb.location = hips_rest_inv @ world_offset
+
+    # Precompute balanced hip-width rest ankle coordinates for grounded In-Place IK
+    left_foot_rest = arm.data.bones["LeftFoot"].head_local.copy()
+    right_foot_rest = arm.data.bones["RightFoot"].head_local.copy()
+    left_toe_rest = arm.data.bones["LeftToes"].head_local.copy()
+    ankle_z = left_foot_rest.z
+    stance_x = max(0.115, min(0.145, abs(left_foot_rest.x) * 0.72))
+    foot_rest_dir = (left_toe_rest - left_foot_rest).normalized()
+    foot_slope_z = foot_rest_dir.z  # ~ -0.44 matches flat sole on ground
+
+    def make_foot_fwd(toe_out_x: float, pitch_delta_z: float = 0.0) -> Vector:
+        return Vector((toe_out_x, -0.90, max(-0.85, min(0.20, foot_slope_z + pitch_delta_z)))).normalized()
+
+    def pose_arms_locked(
+        l_upper_dir: Vector,
+        r_upper_dir: Vector,
+        l_fore_dir: Vector,
+        r_fore_dir: Vector,
+        clavicle_yaw: float = 0.0,
+        l_hand_dir: Vector | None = None,
+        r_hand_dir: Vector | None = None,
+    ) -> None:
+        l_sh = arm.pose.bones.get("LeftShoulder")
+        r_sh = arm.pose.bones.get("RightShoulder")
+        if l_sh is not None:
+            l_sh.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), -clavicle_yaw)
+        if r_sh is not None:
+            r_sh.rotation_quaternion = Quaternion((0.0, 0.0, 1.0), -clavicle_yaw)
+        bpy.context.view_layer.update()
+
+        aim_bone_locked(arm, "LeftUpperArm", l_upper_dir, Vector((0.0, -1.0, 0.0)), update=False)
+        aim_bone_locked(arm, "RightUpperArm", r_upper_dir, Vector((0.0, -1.0, 0.0)), update=False)
+        bpy.context.view_layer.update()
+
+        # Keep forearms & hands in neutral anatomical plane: local +Z points inward (-X for Left, +X for Right) so palms face torso & thumbs point forward/up
+        aim_bone_locked(arm, "LeftLowerArm", l_fore_dir, Vector((-0.82, -0.50, 0.25)), update=False)
+        aim_bone_locked(arm, "RightLowerArm", r_fore_dir, Vector((0.82, -0.50, 0.25)), update=False)
+        bpy.context.view_layer.update()
+
+        aim_bone_locked(arm, "LeftHand", l_hand_dir if l_hand_dir is not None else l_fore_dir, Vector((-0.82, -0.50, 0.25)), update=False)
+        aim_bone_locked(arm, "RightHand", r_hand_dir if r_hand_dir is not None else r_fore_dir, Vector((0.82, -0.50, 0.25)), update=False)
+        bpy.context.view_layer.update()
+        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
+        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+
+    def pose_arms_swing_locked(l_fwd: float, r_fwd: float, base_bend: float, clavicle_yaw: float = 0.0, out_x: float = 0.14) -> None:
+        l_u = Vector((out_x, -0.05 - l_fwd * 0.85, -0.96 + abs(l_fwd) * 0.18))
+        r_u = Vector((-out_x, -0.05 - r_fwd * 0.85, -0.96 + abs(r_fwd) * 0.18))
+        l_bend = max(0.18, base_bend + max(0.0, l_fwd) * 0.65)
+        r_bend = max(0.18, base_bend + max(0.0, r_fwd) * 0.65)
+        l_f = Vector((-0.04, -0.22 - l_bend * 0.92 - l_fwd * 0.55, max(-0.92, -0.92 + l_bend * 0.82)))
+        r_f = Vector((0.04, -0.22 - r_bend * 0.92 - r_fwd * 0.55, max(-0.92, -0.92 + r_bend * 0.82)))
+        pose_arms_locked(l_u, r_u, l_f, r_f, clavicle_yaw)
+
+    def apply_spine_chain(pitch_total: float, yaw_total: float, roll_total: float, counter_head_pitch: float = 0.0) -> None:
+        arm.pose.bones["Spine"].rotation_quaternion = (
+            Quaternion((1, 0, 0), pitch_total * 0.42)
+            @ Quaternion((0, 0, 1), yaw_total * 0.38)
+            @ Quaternion((0, 1, 0), roll_total * 0.40)
+        )
+        arm.pose.bones["Chest"].rotation_quaternion = (
+            Quaternion((1, 0, 0), pitch_total * 0.36)
+            @ Quaternion((0, 0, 1), yaw_total * 0.38)
+            @ Quaternion((0, 1, 0), roll_total * 0.38)
+        )
+        uch = arm.pose.bones.get("UpperChest")
+        if uch is not None:
+            uch.rotation_quaternion = (
+                Quaternion((1, 0, 0), pitch_total * 0.22)
+                @ Quaternion((0, 0, 1), yaw_total * 0.24)
+                @ Quaternion((0, 1, 0), roll_total * 0.22)
+            )
+        nk = arm.pose.bones.get("Neck")
+        if nk is not None:
+            nk.rotation_quaternion = (
+                Quaternion((1, 0, 0), counter_head_pitch * 0.45)
+                @ Quaternion((0, 0, 1), -yaw_total * 0.38)
+                @ Quaternion((0, 1, 0), -roll_total * 0.42)
+            )
+        arm.pose.bones["Head"].rotation_quaternion = (
+            Quaternion((1, 0, 0), counter_head_pitch * 0.55)
+            @ Quaternion((0, 0, 1), -yaw_total * 0.48)
+            @ Quaternion((0, 1, 0), -roll_total * 0.48)
+        )
+
+    # 1. Anim_Idle (0..48, 24fps, balanced hip-width stance, flat soles, soft breathing wave)
     act_idle = bpy.data.actions.new("Anim_Idle")
     act_idle.use_fake_user = True
     arm.animation_data.action = act_idle
@@ -2235,243 +2449,227 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
         clear_pose()
         ph = (f / 48.0) * math.tau
         breath = 0.5 - 0.5 * math.cos(ph)
-        breath_u = 0.5 - 0.5 * math.cos(ph - 0.35)
         shift = math.sin(ph * 0.5)
-        arm.pose.bones["Hips"].location = (shift * 0.014, 0.0, -breath * 0.010)
-        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 1, 0), shift * 0.025) @ Quaternion((0, 0, 1), shift * 0.018)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.014 + breath * 0.012) @ Quaternion((0, 1, 0), -shift * 0.014) @ Quaternion((0, 0, 1), -shift * 0.012)
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), -breath * 0.036) @ Quaternion((0, 1, 0), -shift * 0.012) @ Quaternion((0, 0, 1), -shift * 0.010)
-        uch = arm.pose.bones.get("UpperChest")
-        if uch is not None:
-            uch.rotation_quaternion = Quaternion((1, 0, 0), -breath_u * 0.026) @ Quaternion((0, 1, 0), -shift * 0.008)
-        nk = arm.pose.bones.get("Neck")
-        if nk is not None:
-            nk.rotation_quaternion = Quaternion((1, 0, 0), 0.022 * breath_u) @ Quaternion((0, 1, 0), shift * 0.006)
-        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), 0.014 * breath_u) @ Quaternion((0, 0, 1), math.sin(ph - 0.25) * 0.026) @ Quaternion((0, 1, 0), shift * 0.008)
+        set_hips_world_offset(Vector((shift * 0.010, 0.0, -0.018 - breath * 0.008)))
+        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), shift * 0.014) @ Quaternion((0, 1, 0), shift * 0.010)
+        apply_spine_chain(0.018 - breath * 0.022, -shift * 0.012, -shift * 0.010, counter_head_pitch=breath * 0.018)
         bpy.context.view_layer.update()
-        pose_arms_swing(0.03 * shift, -0.03 * shift, 0.08 + breath * 0.04, 0.012 * shift, 0.12, 0.12)
+
+        solve_two_bone_ik_leg(arm, "Left", Vector((stance_x, -0.01, ankle_z)), Vector((0.06, -1.0, 0.0)), make_foot_fwd(0.06), 0.0)
+        solve_two_bone_ik_leg(arm, "Right", Vector((-stance_x, -0.01, ankle_z)), Vector((-0.06, -1.0, 0.0)), make_foot_fwd(-0.06), 0.0)
+        pose_arms_swing_locked(0.02 * shift, -0.02 * shift, 0.16 + breath * 0.03, 0.0, out_x=0.15)
         key_all(f)
     smooth_action_fcurves(act_idle)
 
-    # 2. Fluid Directional Locomotion (strong pelvic twist/roll, multi-bone spine counter-rotation & counter-roll, toe push-off & heel kick)
-    def set_toes(side: str, toe_flex: float):
-        tb = arm.pose.bones.get(f"{side}Toes")
-        if tb is not None:
-            tb.rotation_quaternion = Quaternion((1.0, 0.0, 0.0), toe_flex)
+    # 2. Zero-Twist Analytical 2-Bone IK Locomotion (animate_in_place = true, co-planar sagittal knees & flat soles)
+    def eval_gait_foot(phase01: float, stride_y: float, lift_z: float, lat_x_base: float, side_sign: float, lat_step: float, is_backward: bool = False):
+        """Returns (ankle_target_y, ankle_target_z, ankle_target_x, foot_pitch_delta, toe_pitch)."""
+        u = phase01 % 1.0
+        # 50% stance (foot grounded moving +Y in-place), 50% swing (parabolic lift moving -Y forward)
+        if u < 0.50:
+            st = u / 0.50  # 0=contact, 0.5=midstance, 1.0=toe-off
+            if is_backward:
+                y = -stride_y * 0.5 + stride_y * (1.0 - st)
+            else:
+                y = -stride_y * 0.5 + stride_y * st
+            z = ankle_z
+            if st < 0.18:
+                # Heel-strike -> flat
+                fp = (1.0 - st / 0.18) * (0.20 if not is_backward else -0.14)
+                tp = 0.0
+            elif st > 0.78:
+                # Heel lift -> toe-off
+                toe_u = (st - 0.78) / 0.22
+                fp = -toe_u * (0.26 if not is_backward else -0.20)
+                tp = toe_u * (0.34 if not is_backward else -0.18)
+                z += toe_u * 0.022
+            else:
+                fp = 0.0
+                tp = 0.0
+        else:
+            sw = (u - 0.50) / 0.50  # 0=liftoff, 0.5=midswing, 1.0=contact
+            s_sw = sw * sw * (3.0 - 2.0 * sw)
+            if is_backward:
+                y = -stride_y * 0.5 + stride_y * s_sw
+            else:
+                y = stride_y * 0.5 - stride_y * s_sw
+            z = ankle_z + math.sin(sw * math.pi) * lift_z
+            # Slight dorsiflexion clearing the ground during swing
+            fp = -0.18 * (1.0 - sw) + 0.18 * sw
+            if is_backward:
+                fp *= -0.7
+            tp = 0.12 * math.sin(sw * math.pi)
 
-    def build_directional_stride(
+        x = side_sign * (lat_x_base + lat_step * math.sin(u * math.tau))
+        return x, y, z, fp, tp
+
+    def build_ik_gait(
         act_name: str,
         frames: int,
-        fwd_sign: float,
-        lat_sign: float,
-        stride_amp: float,
-        hip_drop: float,
-        knee_swing: float,
-        crouch_z: float,
-        spine_lean: float,
+        stride_y: float,
+        lift_z: float,
+        base_hip_drop: float,
+        bob_amp: float,
+        spine_pitch: float,
+        pelvis_yaw: float,
+        pelvis_roll: float,
+        arm_amp: float,
         arm_bend: float,
-        pelvis_yaw: float = 0.13,
-        pelvis_roll: float = 0.065,
-        arm_amp: float = 0.85,
-        heel_kick_boost: float = 0.0,
-        pitch_pulse_amp: float = 0.025,
-    ):
+        lat_base: float = 0.125,
+        is_backward: bool = False,
+        crouch_mode: bool = False,
+    ) -> None:
         act = bpy.data.actions.new(act_name)
         act.use_fake_user = True
         arm.animation_data.action = act
-        yaw_scale = max(0.35, abs(fwd_sign))
+        dir_sign = -1.0 if is_backward else 1.0
+        knee_out = 0.12 if crouch_mode else 0.05
+        toe_out = 0.08 if crouch_mode else 0.05
+
         for f in range(0, frames + 1):
             clear_pose()
-            ph = (f / float(frames)) * math.tau
+            p01 = f / float(frames)
+            ph = p01 * math.tau
             s = math.sin(ph)
-            c = math.cos(ph)
             c2 = math.cos(ph * 2.0)
-            s_lag = math.sin(ph - 0.22)
-            s_head = math.sin(ph - 0.32)
-            pulse = pitch_pulse_amp * (0.5 - 0.5 * c2)
-            # Dynamic vertical bounce w/ brief spring apex during high-amplitude sprint
-            bounce = -hip_drop * (0.5 - 0.5 * c2)
-            if heel_kick_boost > 0.1:
-                bounce += 0.022 * max(0.0, -c2)
-            bob = bounce + crouch_z
-            arm.pose.bones["Hips"].location = (s * 0.028 + lat_sign * c * 0.024, 0.0, bob)
-            arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), s * pelvis_yaw * yaw_scale) @ Quaternion((0, 1, 0), c * pelvis_roll)
-            arm.pose.bones["Spine"].rotation_quaternion = (
-                Quaternion((1, 0, 0), spine_lean * 0.43 + pulse * 0.50)
-                @ Quaternion((0, 0, 1), -s * pelvis_yaw * 0.42 * yaw_scale)
-                @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.42)
+
+            # Double-frequency vertical bob (lowest at weight acceptance, highest at midstance/flight)
+            bob = base_hip_drop - bob_amp * (0.5 + 0.5 * c2)
+            sway_x = math.cos(ph) * (0.016 if not crouch_mode else 0.010)
+            set_hips_world_offset(Vector((sway_x, 0.0, bob)))
+
+            arm.pose.bones["Hips"].rotation_quaternion = (
+                Quaternion((0, 0, 1), -s * pelvis_yaw * dir_sign)
+                @ Quaternion((0, 1, 0), math.cos(ph) * pelvis_roll)
             )
-            arm.pose.bones["Chest"].rotation_quaternion = (
-                Quaternion((1, 0, 0), spine_lean * 0.35 + pulse * 0.35)
-                @ Quaternion((0, 0, 1), -s * pelvis_yaw * 0.56 * yaw_scale)
-                @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.36)
-            )
-            uch = arm.pose.bones.get("UpperChest")
-            if uch is not None:
-                uch.rotation_quaternion = (
-                    Quaternion((1, 0, 0), spine_lean * 0.22 + pulse * 0.15)
-                    @ Quaternion((0, 0, 1), -s_lag * pelvis_yaw * 0.34 * yaw_scale)
-                    @ Quaternion((0, 1, 0), -c * pelvis_roll * 0.22)
-                )
-            nk = arm.pose.bones.get("Neck")
-            if nk is not None:
-                nk.rotation_quaternion = (
-                    Quaternion((1, 0, 0), -(spine_lean + pulse * 0.5) * 0.42)
-                    @ Quaternion((0, 0, 1), s_head * pelvis_yaw * 0.38 * yaw_scale)
-                    @ Quaternion((0, 1, 0), c * pelvis_roll * 0.25)
-                )
-            arm.pose.bones["Head"].rotation_quaternion = (
-                Quaternion((1, 0, 0), -(spine_lean + pulse * 0.5) * 0.52)
-                @ Quaternion((0, 0, 1), s_head * pelvis_yaw * 0.48 * yaw_scale)
-                @ Quaternion((0, 1, 0), c * pelvis_roll * 0.20)
+            apply_spine_chain(
+                spine_pitch + 0.015 * (0.5 - 0.5 * c2),
+                s * pelvis_yaw * 1.15 * dir_sign,
+                -math.cos(ph) * pelvis_roll * 0.90,
+                counter_head_pitch=-spine_pitch * 0.85,
             )
             bpy.context.view_layer.update()
 
-            l_fwd = -s * stride_amp * fwd_sign
-            r_fwd = s * stride_amp * fwd_sign
-            l_lat = 0.048 + max(0.0, s) * 0.24 * lat_sign - max(0.0, -s) * 0.10 * lat_sign
-            r_lat = -0.048 - max(0.0, -s) * 0.24 * lat_sign + max(0.0, s) * 0.10 * lat_sign
-            z_thigh = -0.86 if crouch_z >= -0.15 else -0.52
-            aim_bone_world_y(arm, "LeftUpperLeg", Vector((l_lat, l_fwd, z_thigh)), update=False)
-            aim_bone_world_y(arm, "RightUpperLeg", Vector((r_lat, r_fwd, z_thigh)), update=False)
-            bpy.context.view_layer.update()
+            lx, ly, lz, lfp, ltp = eval_gait_foot(p01, stride_y, lift_z, lat_base, 1.0, 0.0, is_backward)
+            rx, ry, rz, rfp, rtp = eval_gait_foot(p01 + 0.5, stride_y, lift_z, lat_base, -1.0, 0.0, is_backward)
 
-            # Weight-acceptance shock-absorbing knee flex + snappy passing knee lift / sprint rear heel kick
-            l_load = max(0.0, s) * 0.24 if fwd_sign >= 0 else max(0.0, -s) * 0.20
-            r_load = max(0.0, -s) * 0.24 if fwd_sign >= 0 else max(0.0, s) * 0.20
-            l_kick = max(0.0, -s) * heel_kick_boost
-            r_kick = max(0.0, s) * heel_kick_boost
-            crouch_knee = 0.78 if crouch_z < -0.15 else 0.0
-            l_knee = max(0.08, -c * knee_swing) + l_load + l_kick + crouch_knee
-            r_knee = max(0.08, c * knee_swing) + r_load + r_kick + crouch_knee
-            z_shin = -0.84 if crouch_z >= -0.15 else -0.58
-            aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.025, l_knee + l_fwd * 0.28, z_shin)), update=False)
-            aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.025, r_knee + r_fwd * 0.28, z_shin)), update=False)
-            bpy.context.view_layer.update()
+            solve_two_bone_ik_leg(arm, "Left", Vector((lx, ly, lz)), Vector((knee_out, -1.0, 0.0)), make_foot_fwd(toe_out, lfp), ltp)
+            solve_two_bone_ik_leg(arm, "Right", Vector((rx, ry, rz)), Vector((-knee_out, -1.0, 0.0)), make_foot_fwd(-toe_out, rfp), rtp)
 
-            # Heel-strike dorsiflexion (+18 deg) -> flat contact -> toe-off plantarflexion (-22 deg)
-            l_pitch = -0.26 + c * 0.26 + s * 0.36 * fwd_sign
-            r_pitch = -0.26 - c * 0.26 - s * 0.36 * fwd_sign
-            aim_bone_world_y(arm, "LeftFoot", Vector((0.0, -0.88 + c * 0.22, l_pitch)), update=False)
-            aim_bone_world_y(arm, "RightFoot", Vector((0.0, -0.88 - c * 0.22, r_pitch)), update=False)
-            set_toes("Left", max(-0.25, min(0.60, -c * 0.38 - s * 0.24)))
-            set_toes("Right", max(-0.25, min(0.60, c * 0.38 + s * 0.24)))
-            bpy.context.view_layer.update()
-
-            clav_twist = s * (0.09 if heel_kick_boost < 0.1 else 0.16) * fwd_sign
-            pose_arms_swing(-s * stride_amp * arm_amp * fwd_sign, s * stride_amp * arm_amp * fwd_sign, arm_bend, clav_twist, 0.11, 0.11)
+            # Opposite arm swing: left foot forward (p01=0 -> -s) => right arm forward
+            arm_l = -math.cos(ph) * arm_amp * dir_sign
+            arm_r = math.cos(ph) * arm_amp * dir_sign
+            pose_arms_swing_locked(arm_l, arm_r, arm_bend, clavicle_yaw=math.cos(ph) * 0.06 * dir_sign, out_x=0.14 if not crouch_mode else 0.17)
             key_all(f)
         smooth_action_fcurves(act)
 
-    # Brisk fluid walk (20f @ 24fps) & energetic athletic sprint (14f @ 24fps, ~20 deg natural forward lean!)
-    build_directional_stride("Anim_Walk", 20, 1.0, 0.0, 0.48, 0.032, 0.64, 0.0, 0.12, 0.22, pelvis_yaw=0.14, pelvis_roll=0.070, arm_amp=0.90, heel_kick_boost=0.0, pitch_pulse_amp=0.025)
-    build_directional_stride("Anim_Sprint", 14, 1.0, 0.0, 0.78, 0.068, 1.06, 0.0, 0.35, 0.88, pelvis_yaw=0.24, pelvis_roll=0.105, arm_amp=1.10, heel_kick_boost=0.58, pitch_pulse_amp=0.048)
-    build_directional_stride("Anim_WalkBack", 22, -1.0, 0.0, 0.40, 0.024, 0.48, 0.0, -0.05, 0.22, pelvis_yaw=0.11, pelvis_roll=0.055, arm_amp=0.72, pitch_pulse_amp=0.018)
-    build_directional_stride("Anim_StrafeLeft", 20, 0.15, 1.0, 0.34, 0.026, 0.44, 0.0, 0.07, 0.26, pelvis_yaw=0.09, pelvis_roll=0.080, arm_amp=0.70, pitch_pulse_amp=0.020)
-    build_directional_stride("Anim_StrafeRight", 20, 0.15, -1.0, 0.34, 0.026, 0.44, 0.0, 0.07, 0.26, pelvis_yaw=0.09, pelvis_roll=0.080, arm_amp=0.70, pitch_pulse_amp=0.020)
+    def build_ik_strafe(act_name: str, frames: int, move_left: bool) -> None:
+        """Athletic non-crossing side-shuffle: feet never cross x=0, knees strictly track forward, upright spine."""
+        act = bpy.data.actions.new(act_name)
+        act.use_fake_user = True
+        arm.animation_data.action = act
+        s_dir = 1.0 if move_left else -1.0
 
-    # Anim_Jump (0..14, keyed every frame: 2f quick anticipation dip -> chest lift & arm drive -> mid-air tuck matching Anim_Fall f0)
+        for f in range(0, frames + 1):
+            clear_pose()
+            p01 = f / float(frames)
+            ph = p01 * math.tau
+            c = math.cos(ph)
+            c2 = math.cos(ph * 2.0)
+
+            bob = -0.058 - 0.018 * (0.5 + 0.5 * c2)
+            set_hips_world_offset(Vector((0.0, 0.0, bob)))
+            arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), s_dir * 0.04)
+            apply_spine_chain(0.06, -s_dir * 0.03, -s_dir * 0.025, counter_head_pitch=-0.05)
+            bpy.context.view_layer.update()
+
+            # Both feet stay on their own side (abs(x) in [0.095, 0.275]), zero crossover!
+            l_u = p01 % 1.0
+            r_u = (p01 + 0.5) % 1.0
+            if l_u < 0.5:
+                st = l_u / 0.5
+                l_x = stance_x + 0.065 + s_dir * (0.09 - 0.18 * st)
+                l_z = ankle_z
+            else:
+                sw = (l_u - 0.5) / 0.5
+                l_x = stance_x + 0.065 + s_dir * (-0.09 + 0.18 * (sw * sw * (3.0 - 2.0 * sw)))
+                l_z = ankle_z + math.sin(sw * math.pi) * 0.075
+
+            if r_u < 0.5:
+                st = r_u / 0.5
+                r_x = -(stance_x + 0.065) + s_dir * (0.09 - 0.18 * st)
+                r_z = ankle_z
+            else:
+                sw = (r_u - 0.5) / 0.5
+                r_x = -(stance_x + 0.065) + s_dir * (-0.09 + 0.18 * (sw * sw * (3.0 - 2.0 * sw)))
+                r_z = ankle_z + math.sin(sw * math.pi) * 0.075
+
+            l_x = max(0.095, l_x)
+            r_x = min(-0.095, r_x)
+
+            solve_two_bone_ik_leg(arm, "Left", Vector((l_x, -0.01, l_z)), Vector((0.08, -1.0, 0.0)), make_foot_fwd(0.06), 0.0)
+            solve_two_bone_ik_leg(arm, "Right", Vector((r_x, -0.01, r_z)), Vector((-0.08, -1.0, 0.0)), make_foot_fwd(-0.06), 0.0)
+
+            pose_arms_swing_locked(0.08 + c * 0.08, 0.08 - c * 0.08, 0.30, clavicle_yaw=0.0, out_x=0.18)
+            key_all(f)
+        smooth_action_fcurves(act)
+
+    # Generate core directional locomotion set (all In-Place, zero knee/foot/spine twist)
+    build_ik_gait("Anim_Walk", 24, stride_y=0.46, lift_z=0.105, base_hip_drop=-0.025, bob_amp=0.026, spine_pitch=0.07, pelvis_yaw=0.085, pelvis_roll=0.032, arm_amp=0.38, arm_bend=0.22, lat_base=stance_x)
+    build_ik_gait("Anim_Sprint", 16, stride_y=0.72, lift_z=0.225, base_hip_drop=-0.048, bob_amp=0.048, spine_pitch=0.24, pelvis_yaw=0.125, pelvis_roll=0.042, arm_amp=0.68, arm_bend=0.82, lat_base=stance_x)
+    build_ik_gait("Anim_WalkBack", 24, stride_y=0.36, lift_z=0.085, base_hip_drop=-0.025, bob_amp=0.020, spine_pitch=-0.03, pelvis_yaw=0.065, pelvis_roll=0.024, arm_amp=0.28, arm_bend=0.22, lat_base=stance_x, is_backward=True)
+    build_ik_strafe("Anim_StrafeLeft", 20, move_left=True)
+    build_ik_strafe("Anim_StrafeRight", 20, move_left=False)
+
+    # Anim_Jump (0..14, symmetrical anticipation coil -> athletic upward drive -> clean mid-air tuck matching Anim_Fall f0)
     act_jump = bpy.data.actions.new("Anim_Jump")
     act_jump.use_fake_user = True
     arm.animation_data.action = act_jump
     for f in range(0, 15):
         clear_pose()
-        uch = arm.pose.bones.get("UpperChest")
-        nk = arm.pose.bones.get("Neck")
         if f <= 2:
             coil = math.sin((f / 2.0) * math.pi * 0.5)
-            hips_z = -0.075 * coil
-            hips_pitch = 0.06 * coil
-            hips_yaw = -0.04 * coil
-            sp_x = 0.14 * coil
-            ch_x = 0.10 * coil
-            uch_x = 0.05 * coil
-            nk_x = -0.10 * coil
-            hd_x = -0.14 * coil
-            l_thigh = Vector((0.08, -0.34 * coil, -0.84))
-            r_thigh = Vector((-0.08, -0.26 * coil, -0.86))
-            l_shin = Vector((0.03, 0.48 * coil + 0.08, -0.80))
-            r_shin = Vector((-0.03, 0.42 * coil + 0.08, -0.82))
-            l_toe = 0.16 * coil
-            r_toe = 0.12 * coil
-            l_uarm = Vector((0.18 + 0.06 * coil, 0.24 * coil, -0.90))
-            r_uarm = Vector((-0.18 - 0.06 * coil, 0.22 * coil, -0.90))
-            l_larm = Vector((0.10, -0.26 * coil, -0.78))
-            r_larm = Vector((-0.10, -0.24 * coil, -0.78))
+            hips_z = -0.10 * coil
+            sp_p = 0.20 * coil
+            l_ank = Vector((stance_x, -0.02, ankle_z))
+            r_ank = Vector((-stance_x, -0.02, ankle_z))
+            l_fp, r_fp = 0.0, 0.0
+            l_tp, r_tp = 0.0, 0.0
+            l_arm, r_arm = -0.22 * coil, -0.22 * coil
+            arm_b = 0.30 + 0.16 * coil
         elif f <= 7:
             u = (f - 2.0) / 5.0
             s_u = u * u * (3.0 - 2.0 * u)
-            ext = math.sin(u * math.pi)
-            hips_z = -0.075 + 0.155 * s_u
-            hips_pitch = 0.06 * (1.0 - s_u) - 0.04 * ext
-            hips_yaw = -0.04 - 0.06 * s_u
-            sp_x = 0.14 * (1.0 - s_u) - 0.05 * ext
-            ch_x = 0.10 * (1.0 - s_u) - 0.09 * ext
-            uch_x = 0.05 * (1.0 - s_u) - 0.07 * ext
-            nk_x = -0.10 * (1.0 - s_u) + 0.05 * ext
-            hd_x = -0.14 * (1.0 - s_u) + 0.04 * ext
-            l_thigh = Vector((0.08, -0.34 - 0.46 * s_u, -0.84 + 0.36 * s_u))
-            r_thigh = Vector((-0.08, -0.26 + 0.56 * s_u, -0.86 - 0.04 * s_u))
-            l_shin = Vector((0.04, 0.56 + 0.38 * s_u, -0.80 + 0.24 * s_u))
-            r_shin = Vector((-0.04, 0.50 - 0.34 * s_u, -0.82 - 0.08 * s_u))
-            l_toe = 0.16 * (1.0 - s_u) + 0.10 * s_u
-            r_toe = 0.12 * (1.0 - s_u) - 0.38 * s_u
-            l_uarm = Vector((0.24 + 0.18 * s_u, 0.24 - 0.84 * s_u, -0.90 + 1.48 * s_u))
-            r_uarm = Vector((-0.24 - 0.18 * s_u, 0.22 - 0.68 * s_u, -0.90 + 1.38 * s_u))
-            l_larm = Vector((0.10 + 0.16 * s_u, -0.26 - 0.40 * s_u, -0.78 + 1.40 * s_u))
-            r_larm = Vector((-0.10 - 0.16 * s_u, -0.24 - 0.38 * s_u, -0.78 + 1.32 * s_u))
+            hips_z = -0.10 + 0.16 * s_u
+            sp_p = 0.20 * (1.0 - s_u) + 0.05 * s_u
+            l_ank = Vector((stance_x + 0.01, -0.16 * s_u, ankle_z + 0.28 * s_u))
+            r_ank = Vector((-stance_x - 0.01, 0.10 * s_u, ankle_z + 0.14 * s_u))
+            l_fp, r_fp = -0.18 * s_u, -0.32 * s_u
+            l_tp, r_tp = 0.08 * s_u, 0.22 * s_u
+            l_arm, r_arm = 0.55 * s_u, 0.45 * s_u
+            arm_b = 0.50 + 0.20 * s_u
         else:
             u = (f - 7.0) / 7.0
             s_u = u * u * (3.0 - 2.0 * u)
-            hips_z = 0.08 * (1.0 - s_u)
-            hips_pitch = 0.0
-            hips_yaw = -0.10 * (1.0 - s_u)
-            sp_x = 0.10 * s_u
-            ch_x = 0.07 * s_u
-            uch_x = 0.04 * s_u
-            nk_x = -0.05 * s_u
-            hd_x = -0.09 * s_u
-            l_thigh = Vector((0.08 + 0.03 * s_u, -0.80 + 0.44 * s_u, -0.48 - 0.36 * s_u))
-            r_thigh = Vector((-0.08 - 0.03 * s_u, 0.30 - 0.22 * s_u, -0.90 + 0.02 * s_u))
-            l_shin = Vector((0.04, 0.94 - 0.36 * s_u, -0.56 - 0.22 * s_u))
-            r_shin = Vector((-0.04, 0.16 + 0.14 * s_u, -0.90 + 0.02 * s_u))
-            l_toe = 0.10 * (1.0 - s_u)
-            r_toe = -0.38 * (1.0 - s_u)
-            l_uarm = Vector((0.42 + 0.22 * s_u, -0.60 + 0.16 * s_u, 0.58 - 0.28 * s_u))
-            r_uarm = Vector((-0.42 - 0.22 * s_u, -0.46 + 0.06 * s_u, 0.48 - 0.14 * s_u))
-            l_larm = Vector((0.26 + 0.20 * s_u, -0.66 + 0.08 * s_u, 0.62 - 0.12 * s_u))
-            r_larm = Vector((-0.26 - 0.20 * s_u, -0.62 + 0.04 * s_u, 0.54 - 0.04 * s_u))
+            hips_z = 0.06 * (1.0 - s_u)
+            sp_p = 0.05 + 0.07 * s_u
+            l_ank = Vector((stance_x + 0.01, -0.16 + 0.04 * s_u, ankle_z + 0.28 - 0.06 * s_u))
+            r_ank = Vector((-stance_x - 0.01, 0.10 - 0.02 * s_u, ankle_z + 0.14 + 0.02 * s_u))
+            l_fp, r_fp = -0.18, -0.26
+            l_tp, r_tp = 0.08, 0.16
+            l_arm, r_arm = 0.55 - 0.20 * s_u, 0.45 - 0.12 * s_u
+            arm_b = 0.70 - 0.10 * s_u
 
-        arm.pose.bones["Hips"].location = (0.0, 0.0, hips_z)
-        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 0, 1), hips_yaw) @ Quaternion((1, 0, 0), hips_pitch)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), sp_x)
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), ch_x)
-        if uch is not None:
-            uch.rotation_quaternion = Quaternion((1, 0, 0), uch_x)
-        if nk is not None:
-            nk.rotation_quaternion = Quaternion((1, 0, 0), nk_x)
-        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), hd_x)
+        set_hips_world_offset(Vector((0.0, 0.0, hips_z)))
+        apply_spine_chain(sp_p, 0.0, 0.0, counter_head_pitch=-sp_p * 0.70)
         bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", l_thigh, update=False)
-        aim_bone_world_y(arm, "RightUpperLeg", r_thigh, update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerLeg", l_shin, update=False)
-        aim_bone_world_y(arm, "RightLowerLeg", r_shin, update=False)
-        bpy.context.view_layer.update()
-        set_toes("Left", l_toe)
-        set_toes("Right", r_toe)
-        aim_bone_world_y(arm, "LeftUpperArm", l_uarm, update=False)
-        aim_bone_world_y(arm, "RightUpperArm", r_uarm, update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerArm", l_larm, update=False)
-        aim_bone_world_y(arm, "RightLowerArm", r_larm, update=False)
-        bpy.context.view_layer.update()
-        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
-        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+        solve_two_bone_ik_leg(arm, "Left", l_ank, Vector((0.06, -1.0, 0.0)), make_foot_fwd(0.05, l_fp), l_tp)
+        solve_two_bone_ik_leg(arm, "Right", r_ank, Vector((-0.06, -1.0, 0.0)), make_foot_fwd(-0.05, r_fp), r_tp)
+        pose_arms_swing_locked(l_arm, r_arm, arm_b, clavicle_yaw=0.0, out_x=0.22 if f > 2 else 0.16)
         key_all(f)
     smooth_action_fcurves(act_jump)
 
-    # Anim_Fall (0..20, keyed every frame, seamless looping airborne balance w/ soft curved spine & staggered flexed knees)
+    # Anim_Fall (0..20, looping airborne balance w/ aligned forward knees)
     act_fall = bpy.data.actions.new("Anim_Fall")
     act_fall.use_fake_user = True
     arm.animation_data.action = act_fall
@@ -2479,38 +2677,29 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
         clear_pose()
         ph = (f / 20.0) * math.tau
         sway = math.sin(ph)
-        sway_lag = math.sin(ph - 0.55)
-        sway_tip = math.sin(ph - 1.10)
-        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((0, 1, 0), sway * 0.025) @ Quaternion((0, 0, 1), sway * 0.030)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.10 + sway * 0.025) @ Quaternion((0, 1, 0), -sway_lag * 0.035) @ Quaternion((0, 0, 1), -sway * 0.025)
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.07 + sway_lag * 0.022) @ Quaternion((0, 1, 0), -sway_lag * 0.028) @ Quaternion((0, 0, 1), -sway_lag * 0.025)
-        uch = arm.pose.bones.get("UpperChest")
-        if uch is not None:
-            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.04 + sway_tip * 0.018) @ Quaternion((0, 1, 0), -sway_tip * 0.022)
-        nk = arm.pose.bones.get("Neck")
-        if nk is not None:
-            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.05) @ Quaternion((0, 1, 0), sway_tip * 0.020)
-        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.09) @ Quaternion((0, 0, 1), sway_tip * 0.030)
+        set_hips_world_offset(Vector((0.0, 0.0, 0.0)))
+        apply_spine_chain(0.12 + sway * 0.02, sway * 0.02, sway * 0.015, counter_head_pitch=-0.10)
         bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.11, -0.36 + sway * 0.06, -0.84)), update=False)
-        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.11, 0.08 - sway * 0.06, -0.88)), update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, 0.58 + sway * 0.06, -0.78)), update=False)
-        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, 0.30 - sway * 0.06, -0.88)), update=False)
-        bpy.context.view_layer.update()
-        # Arms lifted ~45 deg out/forward with soft floating counter-balance wave
-        aim_bone_world_y(arm, "LeftUpperArm", Vector((0.64, -0.44 + sway_lag * 0.08, 0.30 + sway * 0.06)), update=False)
-        aim_bone_world_y(arm, "RightUpperArm", Vector((-0.64, -0.40 - sway_lag * 0.08, 0.34 - sway * 0.06)), update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerArm", Vector((0.46, -0.58 + sway_tip * 0.06, 0.50)), update=False)
-        aim_bone_world_y(arm, "RightLowerArm", Vector((-0.46, -0.58 - sway_tip * 0.06, 0.50)), update=False)
-        bpy.context.view_layer.update()
-        curl_fingers_anatomical(arm, "Left", rest_frames, "open")
-        curl_fingers_anatomical(arm, "Right", rest_frames, "open")
+        solve_two_bone_ik_leg(
+            arm, "Left",
+            Vector((stance_x + 0.01, -0.12 + sway * 0.03, ankle_z + 0.22 + sway * 0.02)),
+            Vector((0.06, -1.0, 0.0)), make_foot_fwd(0.05, -0.18), 0.08
+        )
+        solve_two_bone_ik_leg(
+            arm, "Right",
+            Vector((-stance_x - 0.01, 0.08 - sway * 0.03, ankle_z + 0.16 - sway * 0.02)),
+            Vector((-0.06, -1.0, 0.0)), make_foot_fwd(-0.05, -0.26), 0.16
+        )
+        pose_arms_locked(
+            Vector((0.62, -0.40 + sway * 0.06, 0.22)),
+            Vector((-0.62, -0.40 - sway * 0.06, 0.22)),
+            Vector((0.36, -0.72, 0.42)),
+            Vector((-0.36, -0.72, 0.42)),
+        )
         key_all(f)
     smooth_action_fcurves(act_fall)
 
-    # Anim_Land (0..12, keyed every frame, sequential spine shock-absorption -> cosine elastic rebound)
+    # Anim_Land (0..12, symmetrical shock-absorbing knee flex -> elastic rebound)
     act_land = bpy.data.actions.new("Anim_Land")
     act_land.use_fake_user = True
     arm.animation_data.action = act_land
@@ -2523,28 +2712,13 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
 
     for f in range(0, 13):
         clear_pose()
-        t = f / 12.0
-        squash = eval_land_squash(t)
-        squash_lag = eval_land_squash(max(0.0, t - 0.08))
-        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.19 * squash)
-        arm.pose.bones["Hips"].rotation_quaternion = Quaternion((1, 0, 0), 0.06 * squash)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.21 * squash)
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.15 * squash_lag)
-        uch = arm.pose.bones.get("UpperChest")
-        if uch is not None:
-            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.09 * squash_lag)
-        nk = arm.pose.bones.get("Neck")
-        if nk is not None:
-            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.14 * squash_lag)
-        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.19 * squash_lag)
+        squash = eval_land_squash(f / 12.0)
+        set_hips_world_offset(Vector((0.0, 0.0, -0.22 * squash)))
+        apply_spine_chain(0.24 * squash, 0.0, 0.0, counter_head_pitch=-0.20 * squash)
         bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.10, -0.58 * squash - 0.05, -0.82)), update=False)
-        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.10, -0.52 * squash - 0.05, -0.82)), update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.04, 0.74 * squash + 0.06, -0.78)), update=False)
-        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.04, 0.68 * squash + 0.06, -0.78)), update=False)
-        bpy.context.view_layer.update()
-        pose_arms_swing(-0.24 * squash, -0.20 * squash, 0.30 * squash, 0.0, 0.16 + 0.28 * squash_lag, 0.16 + 0.28 * squash_lag)
+        solve_two_bone_ik_leg(arm, "Left", Vector((stance_x + 0.015, -0.02, ankle_z)), Vector((0.10, -1.0, 0.0)), make_foot_fwd(0.08), 0.0)
+        solve_two_bone_ik_leg(arm, "Right", Vector((-stance_x - 0.015, -0.02, ankle_z)), Vector((-0.10, -1.0, 0.0)), make_foot_fwd(-0.08), 0.0)
+        pose_arms_swing_locked(-0.14 * squash, -0.14 * squash, 0.28 * squash, 0.0, out_x=0.18 + 0.10 * squash)
         key_all(f)
     smooth_action_fcurves(act_land)
 
@@ -2581,7 +2755,7 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
         key_all(f)
     smooth_action_fcurves(act_atk)
 
-    # Anim_CrouchIdle (0..36, looping low stealth stance w/ soft breathing spine wave)
+    # Anim_CrouchIdle (0..36, looping low stealth stance w/ 2-bone IK planted feet & zero knee twist)
     act_crouch_idle = bpy.data.actions.new("Anim_CrouchIdle")
     act_crouch_idle.use_fake_user = True
     arm.animation_data.action = act_crouch_idle
@@ -2589,32 +2763,16 @@ def create_3p_animations(arm: bpy.types.Object) -> None:
         clear_pose()
         ph = (f / 36.0) * math.tau
         br = 0.5 - 0.5 * math.cos(ph)
-        br_u = 0.5 - 0.5 * math.cos(ph - 0.35)
-        arm.pose.bones["Hips"].location = (0.0, 0.0, -0.36 - br * 0.012)
-        arm.pose.bones["Spine"].rotation_quaternion = Quaternion((1, 0, 0), 0.16 + br * 0.012)
-        arm.pose.bones["Chest"].rotation_quaternion = Quaternion((1, 0, 0), 0.08 + br * 0.022)
-        uch = arm.pose.bones.get("UpperChest")
-        if uch is not None:
-            uch.rotation_quaternion = Quaternion((1, 0, 0), 0.05 - br_u * 0.018)
-        nk = arm.pose.bones.get("Neck")
-        if nk is not None:
-            nk.rotation_quaternion = Quaternion((1, 0, 0), -0.11 + br_u * 0.012)
-        arm.pose.bones["Head"].rotation_quaternion = Quaternion((1, 0, 0), -0.16 + br_u * 0.010)
+        set_hips_world_offset(Vector((0.0, 0.0, -0.28 - br * 0.010)))
+        apply_spine_chain(0.24 + br * 0.02, 0.0, 0.0, counter_head_pitch=-0.20 + br * 0.015)
         bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftUpperLeg", Vector((0.08, -0.66, -0.62)), update=False)
-        aim_bone_world_y(arm, "RightUpperLeg", Vector((-0.08, -0.58, -0.68)), update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftLowerLeg", Vector((0.03, 0.72, -0.66)), update=False)
-        aim_bone_world_y(arm, "RightLowerLeg", Vector((-0.03, 0.68, -0.70)), update=False)
-        bpy.context.view_layer.update()
-        aim_bone_world_y(arm, "LeftFoot", Vector((0.0, -0.94, -0.18)), update=False)
-        aim_bone_world_y(arm, "RightFoot", Vector((0.0, -0.94, -0.18)), update=False)
-        bpy.context.view_layer.update()
-        pose_arms_swing(0.08, 0.06, 0.34)
+        solve_two_bone_ik_leg(arm, "Left", Vector((stance_x + 0.025, -0.02, ankle_z)), Vector((0.14, -1.0, 0.0)), make_foot_fwd(0.08), 0.0)
+        solve_two_bone_ik_leg(arm, "Right", Vector((-stance_x - 0.025, -0.02, ankle_z)), Vector((-0.14, -1.0, 0.0)), make_foot_fwd(-0.08), 0.0)
+        pose_arms_swing_locked(0.10, 0.08, 0.36, 0.0, out_x=0.18)
         key_all(f)
     smooth_action_fcurves(act_crouch_idle)
 
-    build_directional_stride("Anim_CrouchWalk", 24, 1.0, 0.0, 0.32, 0.020, 0.42, -0.34, 0.28, 0.36, pelvis_yaw=0.10, pelvis_roll=0.055, pitch_pulse_amp=0.022)
+    build_ik_gait("Anim_CrouchWalk", 24, stride_y=0.34, lift_z=0.075, base_hip_drop=-0.27, bob_amp=0.018, spine_pitch=0.25, pelvis_yaw=0.065, pelvis_roll=0.025, arm_amp=0.26, arm_bend=0.38, lat_base=stance_x + 0.02, crouch_mode=True)
 
     # 3b. v28b Full In-Place Survival Action Suite (9 Bezier actions, XY root = 0, curled fingers on every Layer 3 frame)
     hips_rest_z = arm.data.bones["Hips"].head_local.z
@@ -3568,6 +3726,7 @@ def main() -> int:
 
     scalp_pts = [untrimmed_body0.data.vertices[i].co for i in vg_indices(untrimmed_body0, "scalp")]
     add_hair_bone_chains(arm, landmarks, scalp_pts)
+    normalize_body_bone_rolls(arm)
     add_dual_grip_socket_bones(arm, "RightHand_GripSocket", "LeftHand_GripSocket", "RightHand_PalmSocket")
 
     details = build_outfit_details(untrimmed_body0, arm, landmarks["pelvis_z"], landmarks["neck_z"], mats)
@@ -3651,6 +3810,50 @@ def main() -> int:
     )
 
     print(f"[CharBuild] Exported CHAR_Survivor_Master.fbx with {len(bodies)} bodies ({len(bodies[0].data.loop_triangles)} tris on Body_0), {len(hairs)} hairs, {len(facials)} facials, {len(accs)} accs, {len(details)} details, {len(arm.data.bones)} bones.")
+
+    # Export all 11 standalone In-Place locomotion clips into Assets/_Project/Art/Animations/Kimodo/
+    kimodo_out = r"E:\GameNew\EmberIsle_Unity\Assets\_Project\Art\Animations\Kimodo"
+    os.makedirs(kimodo_out, exist_ok=True)
+    loco_clips = (
+        "Anim_Idle", "Anim_Walk", "Anim_Sprint", "Anim_WalkBack",
+        "Anim_StrafeLeft", "Anim_StrafeRight", "Anim_Jump", "Anim_Fall",
+        "Anim_Land", "Anim_CrouchIdle", "Anim_CrouchWalk",
+    )
+    prev_action = arm.animation_data.action
+    prev_end = bpy.context.scene.frame_end
+    for clip_name in loco_clips:
+        act = bpy.data.actions.get(clip_name)
+        if act is None:
+            print(f"[CharBuild] WARNING: Missing locomotion action '{clip_name}'")
+            continue
+        arm.animation_data.action = act
+        bpy.context.scene.frame_start = int(round(act.frame_range[0]))
+        bpy.context.scene.frame_end = int(round(act.frame_range[1]))
+        bpy.ops.object.select_all(action="DESELECT")
+        arm.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        out_fbx = os.path.join(kimodo_out, f"{clip_name}.fbx")
+        bpy.ops.export_scene.fbx(
+            filepath=out_fbx,
+            use_selection=True,
+            object_types={"ARMATURE"},
+            apply_scale_options="FBX_SCALE_UNITS",
+            axis_forward="-Z",
+            axis_up="Y",
+            bake_space_transform=False,
+            primary_bone_axis="Y",
+            secondary_bone_axis="X",
+            add_leaf_bones=False,
+            bake_anim=True,
+            bake_anim_use_all_actions=False,
+            bake_anim_use_nla_strips=False,
+            bake_anim_simplify_factor=0.05,
+        )
+        print(f"[CharBuild] Exported Kimodo In-Place clip -> {out_fbx} ({bpy.context.scene.frame_start}..{bpy.context.scene.frame_end})")
+    arm.animation_data.action = prev_action
+    bpy.context.scene.frame_start = 0
+    bpy.context.scene.frame_end = prev_end
+
     render_previews(arm, bodies, hairs, facials, accs, details)
 
     fp_arm = build_fp_arms_asset(landmarks["pelvis_z"])

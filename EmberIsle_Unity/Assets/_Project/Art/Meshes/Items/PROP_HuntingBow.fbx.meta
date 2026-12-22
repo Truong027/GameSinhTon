@@ -52,6 +52,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Mat_PBR_DryGrassCard
+    second: {fileID: 2100000, guid: 0582b0d2041467646ad791b529cac756, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_PBR_DryGrassStraw
+    second: {fileID: 2100000, guid: 46b610ec9eb77b94fae448638b86b434, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: Mat_PBR_EmberGlow
     second: {fileID: 2100000, guid: 0314cb8e8383dbb45b3c9fe1f3fb59bb, type: 2}
   - first:

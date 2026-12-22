@@ -131,7 +131,11 @@ MonoBehaviour:
   _maxHp: 55
   _primaryDrop: {fileID: 11400000, guid: c86f62bceb6f8f6429922e9cf5c7d75b, type: 2}
   _dropCount: 3
+  _dropCountMax: 0
   _secondaryDrop: {fileID: 11400000, guid: facfafacc979c7443bd5dcb732a37164, type: 2}
   _secondaryCount: 1
+  _secondaryDropChance: 1
+  _bonusDrop: {fileID: 0}
+  _bonusDropChance: 0
   _allowDirectHarvestInteract: 0
   _respawnSeconds: 120

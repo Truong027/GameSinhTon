@@ -509,7 +509,7 @@ namespace EmberIsle.Gameplay
                     ? maxPitch * curveT * (isSprinting ? 1f : 0.45f) * fwdFactor
                     : 0f;
                 float tgtRoll = (!_isSitting && _currentMode != CameraViewMode.FirstPerson && moveSpeedRatio > 0.03f)
-                    ? -maxRoll * curveT * latFactor
+                    ? -maxRoll * 0.38f * curveT * latFactor
                     : 0f;
 
                 float tgtTurnBank = 0f;
@@ -557,7 +557,7 @@ namespace EmberIsle.Gameplay
                 if (_currentMode != CameraViewMode.FirstPerson && _spineBone != null)
                 {
                     float pitch = _torsoPitchLean;
-                    float roll = _torsoRollLean + _turnBankRoll;
+                    float roll = Mathf.Clamp(_torsoRollLean + _turnBankRoll, -3.5f, 3.5f);
                     if (Mathf.Abs(pitch) > 0.01f || Mathf.Abs(roll) > 0.01f)
                     {
                         Transform refParent = _thirdPersonAvatarRoot.transform.parent != null

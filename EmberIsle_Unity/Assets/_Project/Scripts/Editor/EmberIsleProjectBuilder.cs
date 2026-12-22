@@ -19,7 +19,7 @@ namespace EmberIsle.Editor
         private const string TexRoot = Root + "/Art/Textures/PBR";
         private const string ScenePath = Root + "/Scenes/EmberIsle_Main.unity";
         private const string BuildVersionKey = "EmberIsle_VisualBuildVersion";
-        private const string CurrentBuildVersion = "EmberIsle_Stage4_BuildNodesFbx_Release_v29";
+        private const string CurrentBuildVersion = "EmberIsle_Stage4_KimodoLocomotion_DryGrass_v30";
 
         static EmberIsleProjectBuilder()
         {
@@ -429,15 +429,18 @@ namespace EmberIsle.Editor
                 mat.SetFloat("_WindSpeed", windSpeed);
                 mat.SetFloat("_WindStrength", windStrength);
                 mat.SetFloat("_VariationStrength", 0.18f);
+                mat.enableInstancing = true;
                 EditorUtility.SetDirty(mat);
                 dict[id] = mat;
                 return mat;
             }
 
+            MakePbr(PbrMatId.DryGrassStraw, "DryGrass_Straw", Color.white, 1.24f, 0.22f);
             MakeFoliageMat(PbrMatId.FoliageCard, "Foliage_PineBranch", 0.048f, 1.85f, new Color(0.26f, 0.48f, 0.14f), new Color(1.08f, 1.06f, 0.90f), 0.36f);
             MakeFoliageMat(PbrMatId.GrassField, "Grass_Tuft", 0.14f, 2.35f, new Color(0.45f, 0.62f, 0.16f), new Color(1.16f, 1.08f, 0.82f), 0.34f);
             MakeFoliageMat(PbrMatId.FernCard, "Foliage_Fern", 0.085f, 2.0f, new Color(0.32f, 0.56f, 0.15f), new Color(1.10f, 1.08f, 0.85f), 0.36f);
             MakeFoliageMat(PbrMatId.BushLeafCard, "Foliage_BushLeaves", 0.065f, 2.1f, new Color(0.36f, 0.58f, 0.16f), new Color(1.12f, 1.06f, 0.86f), 0.36f);
+            MakeFoliageMat(PbrMatId.DryGrassCard, "Foliage_DryGrass", 0.11f, 2.40f, new Color(0.62f, 0.48f, 0.18f), new Color(1.16f, 1.06f, 0.78f), 0.34f);
 
             return dict;
         }
@@ -1113,10 +1116,17 @@ namespace EmberIsle.Editor
                 BoxCollider col = go.AddComponent<BoxCollider>();
                 col.center = colliderCenter;
                 col.size = colliderSize;
-                go.AddComponent<ResourceNode>().Configure(kind, hp, primary, pCount, sec, sCount, direct);
+                ResourceNode rn = go.AddComponent<ResourceNode>();
+                rn.Configure(kind, hp, primary, pCount, sec, sCount, direct);
+                if (kind == ResourceNodeKind.DryGrass)
+                {
+                    rn.ConfigureDropChances(4, 0.25f, items["WheatSeed"], 0.15f);
+                }
                 if (windSway)
                 {
-                    go.AddComponent<WindSwayAnimation>().Configure(kind == ResourceNodeKind.PineTree ? 1.8f : 2.6f, 1.15f);
+                    float angle = kind == ResourceNodeKind.PineTree ? 1.8f : (kind == ResourceNodeKind.DryGrass ? 3.0f : 2.6f);
+                    float speed = kind == ResourceNodeKind.DryGrass ? 1.45f : 1.15f;
+                    go.AddComponent<WindSwayAnimation>().Configure(angle, speed);
                 }
 
                 GameObject saved = PrefabUtility.SaveAsPrefabAsset(go, path);
@@ -1135,7 +1145,8 @@ namespace EmberIsle.Editor
                 MakeNode("CoalVein", ResourceNodeKind.FlintBoulder, 48f, items["Coal"], 3, items["Sulfur"], 1, false, new Vector3(0, 0.55f, 0), new Vector3(2.0f, 1.4f, 1.8f), false),
                 MakeNode("WildHerbPatch", ResourceNodeKind.BerryBush, 12f, items["Chamomile"], 2, items["WildMint"], 2, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
                 MakeNode("WildFlowerPatch", ResourceNodeKind.BerryBush, 12f, items["WildLavender"], 2, items["GoldenMarigold"], 1, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
-                MakeNode("AloeCluster", ResourceNodeKind.MushroomCluster, 16f, items["AloeVera"], 2, items["GingerRoot"], 1, true, new Vector3(0, 0.4f, 0), new Vector3(1.0f, 0.8f, 1.0f), false)
+                MakeNode("AloeCluster", ResourceNodeKind.MushroomCluster, 16f, items["AloeVera"], 2, items["GingerRoot"], 1, true, new Vector3(0, 0.4f, 0), new Vector3(1.0f, 0.8f, 1.0f), false),
+                MakeNode("DryGrass", ResourceNodeKind.DryGrass, 25f, items["PlantFiber"], 2, items["StickBundle"], 1, false, new Vector3(0, 0.52f, 0), new Vector3(1.25f, 1.10f, 1.25f), true)
             };
         }
 
@@ -2311,6 +2322,59 @@ namespace EmberIsle.Editor
                 float nodeSink = (idx == 1 || idx == 2 || idx == 5 || idx == 6) ? -0.08f : -0.04f;
                 PlacePrefabOnTerrain(terrainCol, nodePrefabs[idx], new Vector3(x, 0f, z), (float)rng.NextDouble() * 360f, scale, leanX, leanZ, nodeSink);
                 spawnedNodes++;
+            }
+
+            // 40 3D DryGrass Clusters (8 CastawayCove near spawn, 18 WhisperingPines, 14 EmeraldLagoon)
+            if (nodePrefabs.Length > 10 && nodePrefabs[10] != null)
+            {
+                var dgRng = new System.Random(3030);
+                var dgPlaced = new List<Vector2>(40);
+
+                bool CanPlaceDryGrass(float x, float z, float minSpacing)
+                {
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(0f, -95f)) < 9.5f) return false;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(3.5f, -92f)) < 4.5f) return false;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(1.4f, -89.8f)) < 4.0f) return false;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(-12f, -16f)) < 8.0f) return false;
+                    if (Vector2.Distance(new Vector2(x, z), new Vector2(-92f, -16f)) < 7.5f) return false;
+                    for (int k = 0; k < dgPlaced.Count; k++)
+                    {
+                        if (Vector2.Distance(new Vector2(x, z), dgPlaced[k]) < minSpacing) return false;
+                    }
+                    return true;
+                }
+
+                int SpawnDryGrassBatch(RegionId targetRegion, int count, Vector2 center, float minR, float maxR, float minSpacing)
+                {
+                    int spawned = 0;
+                    for (int attempt = 0; attempt < 2500 && spawned < count; attempt++)
+                    {
+                        float ang = (float)(dgRng.NextDouble() * Mathf.PI * 2.0);
+                        float rad = Mathf.Lerp(minR, maxR, Mathf.Sqrt((float)dgRng.NextDouble()));
+                        float x = center.x + Mathf.Cos(ang) * rad;
+                        float z = center.y + Mathf.Sin(ang) * rad;
+                        if (!CanPlaceDryGrass(x, z, minSpacing)) continue;
+                        if (!TrySampleTerrainHit(terrainCol, x, z, out RaycastHit hit)) continue;
+                        if (hit.point.y < 1.35f || hit.normal.y < 0.72f) continue;
+                        if (IslandRegionCatalog.GetRegionAt(hit.point).id != targetRegion) continue;
+
+                        float scale = Mathf.Lerp(0.85f, 1.30f, (float)dgRng.NextDouble());
+                        float yaw = (float)dgRng.NextDouble() * 360f;
+                        float leanX = Mathf.Lerp(-2.5f, 2.5f, (float)dgRng.NextDouble());
+                        float leanZ = Mathf.Lerp(-2.5f, 2.5f, (float)dgRng.NextDouble());
+                        PlacePrefabOnTerrain(terrainCol, nodePrefabs[10], new Vector3(x, 0f, z), yaw, scale, leanX, leanZ, sinkOffset: -0.04f);
+                        dgPlaced.Add(new Vector2(x, z));
+                        spawned++;
+                    }
+                    return spawned;
+                }
+
+                int dgCoveNear = SpawnDryGrassBatch(RegionId.CastawayCove, 4, new Vector2(0f, -95f), 10f, 19f, 3.0f);
+                int dgCoveOuter = SpawnDryGrassBatch(RegionId.CastawayCove, 8 - dgCoveNear, new Vector2(0f, -95f), 12f, 32f, 3.0f);
+                int dgCove = dgCoveNear + dgCoveOuter;
+                int dgPines = SpawnDryGrassBatch(RegionId.WhisperingPines, 18, new Vector2(-5f, -10f), 10f, 68f, 3.2f);
+                int dgLagoon = SpawnDryGrassBatch(RegionId.EmeraldLagoon, 14, new Vector2(-102f, -8f), 8f, 58f, 3.2f);
+                Debug.Log($"[EmberIsleProjectBuilder] Placed DryGrass clusters: CastawayCove={dgCove}, WhisperingPines={dgPines}, EmeraldLagoon={dgLagoon}, Total={dgCove + dgPines + dgLagoon}");
             }
 
             // Craggy Coastal Granite Outcrops (28 around expanded perimeter)

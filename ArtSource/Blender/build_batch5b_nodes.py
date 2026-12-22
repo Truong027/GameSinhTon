@@ -490,6 +490,145 @@ def build_aloe_cluster() -> bpy.types.Object:
     return obj
 
 
+def add_upright_grass_card(
+    bm: bmesh.types.BMesh,
+    uv_layer,
+    origin: Vector,
+    yaw: float,
+    tilt_out: float,
+    width: float,
+    height: float,
+    arch: float,
+    mat_idx: int,
+) -> None:
+    """Create a curved upright grass frond card where V=0 is pinned at root and V=1 rises to tip."""
+    rm = Euler((0.0, 0.0, yaw)).to_matrix()
+    verts_grid: list[list[bmesh.types.BMVert]] = []
+    uvs_grid: list[list[tuple[float, float]]] = []
+    for vi, v in enumerate((0.0, 0.5, 1.0)):
+        row_v = []
+        row_uv = []
+        for ui, u in enumerate((0.0, 0.5, 1.0)):
+            lx = (u - 0.5) * width
+            # Extends upward along +Z and arches gracefully outward along -Y
+            ly = -(v * math.sin(tilt_out) * height + v * v * arch) - abs(u - 0.5) * width * 0.08
+            lz = v * math.cos(tilt_out) * height - v * v * arch * 0.25
+            row_v.append(bm.verts.new(origin + rm @ Vector((lx, ly, lz))))
+            row_uv.append((u, v))
+        verts_grid.append(row_v)
+        uvs_grid.append(row_uv)
+
+    for r in range(2):
+        for c in range(2):
+            f = bm.faces.new((
+                verts_grid[r][c],
+                verts_grid[r][c + 1],
+                verts_grid[r + 1][c + 1],
+                verts_grid[r + 1][c],
+            ))
+            f.material_index = mat_idx
+            f.smooth = True
+            for loop, uv in zip(
+                f.loops,
+                (uvs_grid[r][c], uvs_grid[r][c + 1], uvs_grid[r + 1][c + 1], uvs_grid[r + 1][c]),
+            ):
+                loop[uv_layer].uv = uv
+
+
+def build_dry_grass() -> bpy.types.Object:
+    """Real-world tropical dry reed/grass clump (~950 tris), anchored -0.18 m below Z=0 for slopes."""
+    obj, bm = make_obj("NODE_DryGrass")
+    uv_layer = ensure_card_uvs(bm)
+    m_soil = mat_slot(obj, "Mat_PBR_ForestFloor")
+    m_straw = mat_slot(obj, "Mat_PBR_DryGrassStraw")
+    m_brown = mat_slot(obj, "Mat_PBR_ProduceBrown")
+    m_card = mat_slot(obj, "Mat_PBR_DryGrassCard")
+    rng = random.Random(613)
+
+    # Dry soil & fibrous root crown mound extending below Z=0 (-0.18 m)
+    add_craggy_rock(bm, Vector((0.0, 0.0, -0.05)), Vector((0.46, 0.42, 0.14)), Euler((0.0, 0.0, 0.25)), 614, m_soil, subdiv=2, flatten_bottom=True)
+    add_craggy_rock(bm, Vector((0.20, -0.14, -0.06)), Vector((0.24, 0.22, 0.12)), Euler((0.1, -0.05, 0.8)), 615, m_soil, subdiv=1, flatten_bottom=True)
+    add_craggy_rock(bm, Vector((-0.18, 0.14, -0.06)), Vector((0.22, 0.20, 0.12)), Euler((-0.1, 0.08, 1.4)), 616, m_soil, subdiv=1, flatten_bottom=True)
+
+    # Outer ring: 12 drooping / weathered dry grass blades
+    for i in range(12):
+        yaw = (i / 12.0) * math.tau + rng.uniform(-0.18, 0.18)
+        rad = rng.uniform(0.14, 0.28)
+        length = rng.uniform(0.58, 0.80)
+        width = rng.uniform(0.055, 0.082)
+        pitch = rng.uniform(-0.82, -0.50)
+        mat_i = m_brown if (i % 3 == 0) else m_straw
+        add_curved_leaf(
+            bm,
+            Vector((math.cos(yaw) * rad, math.sin(yaw) * rad, 0.01)),
+            length,
+            width,
+            arch=rng.uniform(0.14, 0.26),
+            cup=0.012,
+            rot=Euler((rng.uniform(-0.08, 0.08), pitch, yaw)),
+            mat_idx=mat_i,
+            steps=4,
+            thickness=0.008,
+        )
+
+    # Mid ring: 12 tall arching golden-straw blades
+    for i in range(12):
+        yaw = (i / 12.0) * math.tau + 0.26 + rng.uniform(-0.16, 0.16)
+        rad = rng.uniform(0.06, 0.18)
+        length = rng.uniform(0.82, 1.12)
+        width = rng.uniform(0.048, 0.072)
+        pitch = rng.uniform(-1.26, -0.96)
+        add_curved_leaf(
+            bm,
+            Vector((math.cos(yaw) * rad, math.sin(yaw) * rad, 0.02)),
+            length,
+            width,
+            arch=rng.uniform(0.16, 0.28),
+            cup=0.010,
+            rot=Euler((rng.uniform(-0.06, 0.06), pitch, yaw)),
+            mat_idx=m_straw,
+            steps=5,
+            thickness=0.007,
+        )
+
+    # Inner core: 8 tall dry reed stalks with slender tapered seed panicles
+    for i in range(8):
+        yaw = (i / 8.0) * math.tau + rng.uniform(-0.22, 0.22)
+        r0 = rng.uniform(0.02, 0.11)
+        h = rng.uniform(0.92, 1.28)
+        lean = rng.uniform(0.14, 0.34)
+        dx, dy = math.cos(yaw), math.sin(yaw)
+        p0 = Vector((dx * r0, dy * r0, -0.06))
+        p1 = Vector((dx * (r0 + lean * 0.25), dy * (r0 + lean * 0.25), h * 0.45))
+        p2 = Vector((dx * (r0 + lean * 0.65), dy * (r0 + lean * 0.65), h * 0.80))
+        p3 = Vector((dx * (r0 + lean * 1.15), dy * (r0 + lean * 1.15), h))
+        add_swept_tube(bm, [p0, p1, p2, p3], [0.018, 0.014, 0.010, 0.007], [0.018, 0.014, 0.010, 0.007], m_straw, segs=6)
+        # Slender feathery nodding reed plume (tapered wheat/pampas spike, no chunky cone)
+        plume_mid = p3 + Vector((dx * 0.05, dy * 0.05, 0.07))
+        plume_end = p3 + Vector((dx * 0.11, dy * 0.11, 0.12))
+        add_swept_tube(bm, [p3, plume_mid, plume_end], [0.011, 0.016, 0.004], [0.010, 0.015, 0.004], m_brown, segs=6)
+
+    # 10 layered upright alpha-cutout dry grass frond cards (roots pinned at V=0, wind sways tips V=1)
+    for k in range(10):
+        yaw = (k / 10.0) * math.tau + rng.uniform(-0.14, 0.14)
+        rad = rng.uniform(0.03, 0.14)
+        add_upright_grass_card(
+            bm,
+            uv_layer,
+            Vector((math.cos(yaw) * rad, math.sin(yaw) * rad, 0.01)),
+            yaw=yaw + math.pi * 0.5,
+            tilt_out=rng.uniform(0.24, 0.58),
+            width=rng.uniform(0.74, 0.96),
+            height=rng.uniform(0.78, 1.12),
+            arch=rng.uniform(0.18, 0.34),
+            mat_idx=m_card,
+        )
+
+    auto_box_uv_non_card(bm, uv_layer, {m_card}, scale=0.45)
+    export_custom_fbx(obj, bm, NODES_OUT, "NODE_DryGrass.fbx", preserve_existing_uvs=True)
+    return obj
+
+
 def main() -> None:
     reset_scene()
     builders = [
@@ -503,6 +642,7 @@ def main() -> None:
         ("WildHerbPatch", build_wild_herb_patch),
         ("WildFlowerPatch", build_wild_flower_patch),
         ("AloeCluster", build_aloe_cluster),
+        ("DryGrass", build_dry_grass),
     ]
     objs: list[tuple[str, bpy.types.Object]] = []
     for name, fn in builders:
@@ -519,13 +659,13 @@ def main() -> None:
     save_and_render_sheet(
         objs,
         blend_filename="PROPS_Batch5B_Nodes.blend",
-        sheet_filename="blender_v29_nodes_sheet.png",
-        cols=5,
-        cell_x=1.85,
+        sheet_filename="blender_v30_nodes_sheet.png",
+        cols=6,
+        cell_x=1.80,
         cell_y=1.75,
         res_x=1920,
-        res_y=920,
-        cam_dist=11.4,
+        res_y=900,
+        cam_dist=12.4,
         lens=36.0,
         rot_deg=(16.0, 0.0, -24.0),
     )

@@ -366,7 +366,8 @@ namespace EmberIsle.Core
         FlintBoulder = 1,
         IronVein = 2,
         BerryBush = 3,
-        MushroomCluster = 4
+        MushroomCluster = 4,
+        DryGrass = 5
     }
 
     public enum SfxKind

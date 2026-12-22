@@ -72,6 +72,8 @@ MAT_SPECS: dict[str, tuple[str, tuple[float, float, float, float], float, float]
     "Mat_PBR_EmberGlow": ("Stone_Flint", (1.00, 0.48, 0.12, 1.0), 0.70, 0.0),
     "Mat_PBR_FoliageCard": ("Foliage_PineBranch", (0.95, 0.98, 0.94, 1.0), 0.76, 0.0),
     "Mat_PBR_BushLeafCard": ("Foliage_BushLeaves", (0.95, 0.98, 0.94, 1.0), 0.72, 0.0),
+    "Mat_PBR_DryGrassStraw": ("DryGrass_Straw", (0.96, 0.94, 0.88, 1.0), 0.84, 0.0),
+    "Mat_PBR_DryGrassCard": ("Foliage_DryGrass", (0.98, 0.96, 0.90, 1.0), 0.82, 0.0),
     "Mat_PBR_TerrainGrass": ("Terrain_Grass", (0.90, 0.96, 0.86, 1.0), 0.84, 0.0),
     "Mat_PBR_ForestFloor": ("Terrain_ForestFloor", (0.86, 0.78, 0.68, 1.0), 0.86, 0.0),
     "Mat_PBR_ClothTunic": ("Cloth_Woven", (0.88, 0.84, 0.76, 1.0), 0.82, 0.0),
@@ -116,7 +118,7 @@ def get_mat(name: str) -> bpy.types.Material:
         mix.inputs[7].default_value = tint
         nt.links.new(tex.outputs["Color"], mix.inputs[6])
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
-        if name in ("Mat_PBR_FoliageCard", "Mat_PBR_BushLeafCard"):
+        if name in ("Mat_PBR_FoliageCard", "Mat_PBR_BushLeafCard", "Mat_PBR_DryGrassCard"):
             nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
             mat.use_backface_culling = False
     else:

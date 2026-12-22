@@ -9,8 +9,12 @@ namespace EmberIsle.Gameplay
         [SerializeField] private float _maxHp = 50f;
         [SerializeField] private ItemDataSO _primaryDrop;
         [SerializeField] private int _dropCount = 3;
+        [SerializeField] private int _dropCountMax = 0;
         [SerializeField] private ItemDataSO _secondaryDrop;
         [SerializeField] private int _secondaryCount = 1;
+        [SerializeField] private float _secondaryDropChance = 1f;
+        [SerializeField] private ItemDataSO _bonusDrop;
+        [SerializeField] private float _bonusDropChance = 0f;
         [SerializeField] private bool _allowDirectHarvestInteract;
         [SerializeField] private float _respawnSeconds = 120f;
 
@@ -47,6 +51,14 @@ namespace EmberIsle.Gameplay
             _secondaryDrop = secondaryDrop;
             _secondaryCount = secondaryCount;
             _allowDirectHarvestInteract = allowDirectInteract;
+        }
+
+        public void ConfigureDropChances(int primaryMaxCount, float secondaryChance, ItemDataSO bonusDrop = null, float bonusChance = 0f)
+        {
+            _dropCountMax = primaryMaxCount;
+            _secondaryDropChance = Mathf.Clamp01(secondaryChance);
+            _bonusDrop = bonusDrop;
+            _bonusDropChance = Mathf.Clamp01(bonusChance);
         }
 
         private void Awake()
@@ -109,7 +121,7 @@ namespace EmberIsle.Gameplay
             float mult = 1f;
             if (weaponOrTool != null)
             {
-                if (_nodeKind == ResourceNodeKind.PineTree)
+                if (_nodeKind == ResourceNodeKind.PineTree || _nodeKind == ResourceNodeKind.DryGrass)
                     mult = weaponOrTool.treeDamageMultiplier;
                 else if (_nodeKind == ResourceNodeKind.FlintBoulder || _nodeKind == ResourceNodeKind.IronVein)
                     mult = weaponOrTool.rockDamageMultiplier;
@@ -118,12 +130,13 @@ namespace EmberIsle.Gameplay
             _hp -= amount * mult;
             _hitShakeTimer = 0.22f;
 
+            bool isFoliage = _nodeKind == ResourceNodeKind.BerryBush || _nodeKind == ResourceNodeKind.MushroomCluster || _nodeKind == ResourceNodeKind.DryGrass;
             ImpactVfxKind vfxKind = _nodeKind == ResourceNodeKind.PineTree ? ImpactVfxKind.WoodChips
-                : (_nodeKind == ResourceNodeKind.BerryBush || _nodeKind == ResourceNodeKind.MushroomCluster ? ImpactVfxKind.FoliageBurst : ImpactVfxKind.StoneSparks);
+                : (isFoliage ? ImpactVfxKind.FoliageBurst : ImpactVfxKind.StoneSparks);
             _vfx?.PlayImpact(vfxKind, hitPoint, hitNormal);
 
             SfxKind sound = _nodeKind == ResourceNodeKind.PineTree ? SfxKind.WoodChop
-                : (_nodeKind == ResourceNodeKind.BerryBush || _nodeKind == ResourceNodeKind.MushroomCluster ? SfxKind.BushRustle : SfxKind.RockHit);
+                : (isFoliage ? SfxKind.BushRustle : SfxKind.RockHit);
             _sfx?.PlaySfx(sound, hitPoint, 0.85f);
 
             if (_hp <= 0f)
@@ -147,8 +160,16 @@ namespace EmberIsle.Gameplay
 
         private void FinishDepleteAndSpawnDrops()
         {
-            SpawnPickups(_primaryDrop, _dropCount);
-            SpawnPickups(_secondaryDrop, _secondaryCount);
+            int primaryQty = _dropCountMax > _dropCount ? Random.Range(_dropCount, _dropCountMax + 1) : _dropCount;
+            SpawnPickups(_primaryDrop, primaryQty);
+            if (_secondaryDrop != null && _secondaryCount > 0 && (_secondaryDropChance >= 0.999f || Random.value <= _secondaryDropChance))
+            {
+                SpawnPickups(_secondaryDrop, _secondaryCount);
+            }
+            if (_bonusDrop != null && _bonusDropChance > 0f && Random.value <= _bonusDropChance)
+            {
+                SpawnPickups(_bonusDrop, 1);
+            }
 
             for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = false;
             for (int i = 0; i < _renderers.Length; i++) _renderers[i].enabled = false;
@@ -187,6 +208,8 @@ namespace EmberIsle.Gameplay
 
         public string GetPromptLabel(IItemCollector collector)
         {
+            if (_nodeKind == ResourceNodeKind.DryGrass && !_allowDirectHarvestInteract)
+                return "Dry Grass (Chop with Axe)";
             return _allowDirectHarvestInteract ? $"Harvest {_nodeKind}" : $"{_nodeKind} (Strike with Tool)";
         }
 

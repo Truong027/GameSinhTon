@@ -17,6 +17,8 @@ namespace EmberIsle.Gameplay
         private readonly RaycastHit[] _rayHits = new RaycastHit[6];
         private Animator _animator;
         private Transform _playerRoot;
+        private Transform _leftUpperLeg;
+        private Transform _rightUpperLeg;
         private float _speedRatio;
         private float _ikBlend = 1f;
         private float _pelvisOffset;
@@ -53,6 +55,11 @@ namespace EmberIsle.Gameplay
         {
             _animator = GetComponent<Animator>();
             _playerRoot = transform.root;
+            if (_animator != null && _animator.isHuman)
+            {
+                _leftUpperLeg = _animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+                _rightUpperLeg = _animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            }
         }
 
         private void ZeroAllIkWeights()
@@ -238,15 +245,19 @@ namespace EmberIsle.Gameplay
             Quaternion clampedSlopeRot = Quaternion.RotateTowards(Quaternion.identity, rawSlopeRot, maxAnkleDeg);
             Quaternion slopeRot = clampedSlopeRot * animRot;
 
+            float rotW = w * Mathf.Lerp(1f, 0.35f, Mathf.Clamp01((_speedRatio - 0.35f) / 0.55f));
             _animator.SetIKPositionWeight(goal, w);
-            _animator.SetIKRotationWeight(goal, w);
+            _animator.SetIKRotationWeight(goal, rotW);
             _animator.SetIKPosition(goal, pos);
             _animator.SetIKRotation(goal, slopeRot);
 
-            // Light knee hint pole only while foot is planted so knees flex freely with locomotion
+            // Hip-aligned knee hint pole so knees track strictly forward along sagittal plane (zero strafe knock-knee)
             Vector3 fwd = _playerRoot != null ? _playerRoot.forward : transform.forward;
-            Vector3 kneePole = new Vector3(pos.x, bodyBaseY + 0.50f + _pelvisOffset, pos.z) + fwd * 0.42f;
-            _animator.SetIKHintPositionWeight(kneeHint, w * 0.25f);
+            Vector3 hipRef = (goal == AvatarIKGoal.LeftFoot && _leftUpperLeg != null)
+                ? _leftUpperLeg.position
+                : ((goal == AvatarIKGoal.RightFoot && _rightUpperLeg != null) ? _rightUpperLeg.position : pos);
+            Vector3 kneePole = new Vector3(hipRef.x, bodyBaseY + 0.50f + _pelvisOffset, hipRef.z) + fwd * 0.55f;
+            _animator.SetIKHintPositionWeight(kneeHint, w * 0.28f);
             _animator.SetIKHintPosition(kneeHint, kneePole);
         }
     }

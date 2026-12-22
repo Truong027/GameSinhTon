@@ -32,6 +32,7 @@ Shader "EmberIsle/FoliageWind"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_instancing
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
@@ -62,6 +63,7 @@ Shader "EmberIsle/FoliageWind"
                 float3 normalOS : NORMAL;
                 float4 tangentOS : TANGENT;
                 float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -92,6 +94,7 @@ Shader "EmberIsle/FoliageWind"
             Varyings vert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = TransformObjectToWorld(input.positionOS.xyz);
                 worldPos = ApplyWindWS(worldPos, input.uv);
 
@@ -172,6 +175,7 @@ Shader "EmberIsle/FoliageWind"
             HLSLPROGRAM
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
+            #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -197,6 +201,7 @@ Shader "EmberIsle/FoliageWind"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -222,6 +227,7 @@ Shader "EmberIsle/FoliageWind"
             Varyings ShadowVert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = ApplyWindShadowWS(TransformObjectToWorld(input.positionOS.xyz), input.uv);
                 float3 normWS = TransformObjectToWorldNormal(input.normalOS);
                 #if _CASTING_PUNCTUAL_LIGHT_SHADOW
@@ -255,6 +261,7 @@ Shader "EmberIsle/FoliageWind"
             HLSLPROGRAM
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -274,6 +281,7 @@ Shader "EmberIsle/FoliageWind"
             {
                 float4 positionOS : POSITION;
                 float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -285,6 +293,7 @@ Shader "EmberIsle/FoliageWind"
             Varyings DepthVert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = TransformObjectToWorld(input.positionOS.xyz);
                 float sway = input.uv.y * input.uv.y;
                 float t = _Time.y * _WindSpeed;
@@ -319,6 +328,7 @@ Shader "EmberIsle/FoliageWind"
             HLSLPROGRAM
             #pragma vertex DepthNormalsVert
             #pragma fragment DepthNormalsFrag
+            #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -339,6 +349,7 @@ Shader "EmberIsle/FoliageWind"
                 float4 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -351,6 +362,7 @@ Shader "EmberIsle/FoliageWind"
             Varyings DepthNormalsVert(Attributes input)
             {
                 Varyings output;
+                UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = TransformObjectToWorld(input.positionOS.xyz);
                 float sway = input.uv.y * input.uv.y;
                 float t = _Time.y * _WindSpeed;

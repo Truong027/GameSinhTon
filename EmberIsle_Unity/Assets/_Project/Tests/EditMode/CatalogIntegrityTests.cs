@@ -481,7 +481,8 @@ namespace EmberIsle.Tests.EditMode
                 "LeafFresh", "LeafDeep", "LeafSage", "LeafWheat",
                 "PetalRed", "PetalGold", "PetalViolet", "PetalWhite", "PetalPink",
                 "MeatBurnt", "ProducePeach", "ProduceBrown", "ProduceCream", "ProduceCopper",
-                "ProduceOrange", "ProduceGreen", "ProduceYellow", "ProducePurple"
+                "ProduceOrange", "ProduceGreen", "ProduceYellow", "ProducePurple",
+                "DryGrassStraw"
             };
             for (int i = 0; i < matteDielectrics.Length; i++)
             {
@@ -704,7 +705,8 @@ namespace EmberIsle.Tests.EditMode
             string[] nodeNames =
             {
                 "PineTree", "FlintBoulder", "IronVein", "CopperVein", "CoalVein",
-                "BerryBush", "MushroomCluster", "WildHerbPatch", "WildFlowerPatch", "AloeCluster"
+                "BerryBush", "MushroomCluster", "WildHerbPatch", "WildFlowerPatch", "AloeCluster",
+                "DryGrass"
             };
             for (int i = 0; i < nodeNames.Length; i++)
             {
@@ -718,6 +720,131 @@ namespace EmberIsle.Tests.EditMode
                 Assert.IsFalse(System.IO.File.Exists(System.IO.Path.GetFullPath($"Assets/_Project/Art/Meshes/Mesh_Node_{nn}.asset")),
                     $"Legacy procedural mesh should be deleted: Mesh_Node_{nn}.asset");
             }
+        }
+
+        [Test]
+        public void KimodoLocomotion11_AllPresentInPlace_AndMergedIntoSurvivor3PController()
+        {
+            string[] clips =
+            {
+                "Anim_Idle", "Anim_Walk", "Anim_Sprint", "Anim_WalkBack",
+                "Anim_StrafeLeft", "Anim_StrafeRight", "Anim_Jump", "Anim_Fall",
+                "Anim_Land", "Anim_CrouchIdle", "Anim_CrouchWalk"
+            };
+
+            const string kimodoDir = "Assets/_Project/Art/Animations/Kimodo";
+            for (int i = 0; i < clips.Length; i++)
+            {
+                string fbxPath = $"{kimodoDir}/{clips[i]}.fbx";
+                Assert.IsTrue(System.IO.File.Exists(System.IO.Path.GetFullPath(fbxPath)), $"Missing Kimodo clip FBX: {fbxPath}");
+                var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+                Assert.IsNotNull(importer, $"Missing ModelImporter for {fbxPath}");
+                Assert.AreEqual(ModelImporterAnimationType.Human, importer.animationType, $"{clips[i]} must be Humanoid.");
+                Assert.AreEqual(ModelImporterAvatarSetup.CopyFromOther, importer.avatarSetup, $"{clips[i]} must copy CHAR_Survivor_Master Avatar.");
+
+                ModelImporterClipAnimation[] clipAnims = importer.clipAnimations;
+                Assert.IsNotNull(clipAnims, $"{clips[i]} missing clipAnimations.");
+                Assert.GreaterOrEqual(clipAnims.Length, 1, $"{clips[i]} must contain at least 1 clip.");
+                for (int c = 0; c < clipAnims.Length; c++)
+                {
+                    Assert.IsTrue(clipAnims[c].lockRootPositionXZ, $"{clips[i]} must enable lockRootPositionXZ (animate_in_place).");
+                    Assert.IsFalse(clipAnims[c].keepOriginalPositionXZ, $"{clips[i]} must disable keepOriginalPositionXZ.");
+                    Assert.IsTrue(clipAnims[c].lockRootRotation, $"{clips[i]} must enable lockRootRotation.");
+                }
+            }
+
+            var ctrl = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(
+                "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller");
+            Assert.IsNotNull(ctrl);
+            Assert.AreEqual(4, ctrl.layers.Length, "Must preserve 4 Animator layers.");
+            Assert.IsTrue(ctrl.layers[0].iKPass, "Layer 0 must keep iKPass = true.");
+
+            var sm = ctrl.layers[0].stateMachine;
+            var foundSources = new HashSet<string>();
+            void CollectMotions(Motion m)
+            {
+                if (m is AnimationClip ac)
+                {
+                    foundSources.Add(AssetDatabase.GetAssetPath(ac));
+                }
+                else if (m is UnityEditor.Animations.BlendTree bt)
+                {
+                    for (int k = 0; k < bt.children.Length; k++) CollectMotions(bt.children[k].motion);
+                }
+            }
+            for (int i = 0; i < sm.states.Length; i++)
+            {
+                CollectMotions(sm.states[i].state.motion);
+            }
+            for (int i = 0; i < clips.Length; i++)
+            {
+                string expectedPath = $"{kimodoDir}/{clips[i]}.fbx";
+                Assert.IsTrue(foundSources.Contains(expectedPath),
+                    $"EmberIsle_Survivor3P.controller did not bind Kimodo override '{expectedPath}'.");
+            }
+        }
+
+        [Test]
+        public void DryGrass40Clusters_AndPlantFiberCraftingRecipes_AreValid()
+        {
+            // 1. Verify DryGrass material calibration & instancing
+            Material strawMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_PBR_DryGrassStraw.mat");
+            Assert.IsNotNull(strawMat, "Missing Mat_PBR_DryGrassStraw.mat");
+            Assert.IsTrue(strawMat.enableInstancing, "Mat_PBR_DryGrassStraw must keep enableInstancing = true.");
+            Assert.LessOrEqual(strawMat.GetFloat("_Smoothness"), 0.30f + 1e-4f, "DryGrassStraw smoothness must be <= 0.30.");
+
+            Material cardMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_PBR_DryGrassCard.mat");
+            Assert.IsNotNull(cardMat, "Missing Mat_PBR_DryGrassCard.mat");
+            Assert.IsTrue(cardMat.enableInstancing, "Mat_PBR_DryGrassCard must keep enableInstancing = true.");
+
+            // 2. Verify prefab setup
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Nodes/Node_DryGrass.prefab");
+            Assert.IsNotNull(prefab, "Missing Node_DryGrass.prefab");
+            Assert.IsNotNull(prefab.GetComponent("WindSwayAnimation"), "Node_DryGrass must include WindSwayAnimation.");
+            UnityEngine.Component rn = prefab.GetComponent("ResourceNode");
+            Assert.IsNotNull(rn, "Node_DryGrass must include ResourceNode.");
+            var so = new SerializedObject(rn);
+            Assert.AreEqual((int)ResourceNodeKind.DryGrass, so.FindProperty("_nodeKind").enumValueIndex);
+            Assert.IsFalse(so.FindProperty("_allowDirectHarvestInteract").boolValue, "DryGrass must be chopped with Axe/Machete (no direct [E] harvest).");
+            Assert.AreEqual(2, so.FindProperty("_dropCount").intValue);
+            Assert.AreEqual(4, so.FindProperty("_dropCountMax").intValue);
+
+            // 3. Verify 40 placed DryGrass PrefabInstances in EmberIsle_Main.unity
+            string dryGrassGuid = AssetDatabase.AssetPathToGUID("Assets/_Project/Prefabs/Nodes/Node_DryGrass.prefab");
+            Assert.IsFalse(string.IsNullOrEmpty(dryGrassGuid), "Missing GUID for Node_DryGrass.prefab");
+            string scenePath = System.IO.Path.GetFullPath("Assets/_Project/Scenes/EmberIsle_Main.unity");
+            string[] sceneLines = System.IO.File.ReadAllLines(scenePath);
+            int markerCount = 0;
+            for (int i = 0; i < sceneLines.Length; i++)
+            {
+                if (sceneLines[i].Contains("m_SourcePrefab:") && sceneLines[i].Contains(dryGrassGuid))
+                {
+                    markerCount++;
+                }
+            }
+            Assert.AreEqual(40, markerCount, $"Expected exactly 40 Node_DryGrass clusters in EmberIsle_Main.unity, found {markerCount}.");
+
+            // 4. Verify Torch, HerbBandage, HuntingBow, FishingRod & RespawnBed consume PlantFiber
+            string[] recipeFiles = { "Recipe_03_Torch", "Recipe_05_HerbBandage", "Recipe_08_HuntingBow", "Recipe_19_FishingRod" };
+            for (int i = 0; i < recipeFiles.Length; i++)
+            {
+                CraftingRecipeSO rec = AssetDatabase.LoadAssetAtPath<CraftingRecipeSO>($"{RecipesFolder}/{recipeFiles[i]}.asset");
+                Assert.IsNotNull(rec, $"Missing {recipeFiles[i]}.asset");
+                bool usesFiber = false;
+                for (int k = 0; k < rec.ingredients.Length; k++)
+                {
+                    if (rec.ingredients[k].item != null && rec.ingredients[k].item.itemId == "PlantFiber") usesFiber = true;
+                }
+                Assert.IsTrue(usesFiber, $"{recipeFiles[i]} must use PlantFiber.");
+            }
+            BuildPieceDataSO bed = AssetDatabase.LoadAssetAtPath<BuildPieceDataSO>("Assets/_Project/Config/BuildPieces/Build_RespawnBed.asset");
+            Assert.IsNotNull(bed);
+            bool bedUsesFiber = false;
+            for (int k = 0; k < bed.cost.Length; k++)
+            {
+                if (bed.cost[k].item != null && bed.cost[k].item.itemId == "PlantFiber") bedUsesFiber = true;
+            }
+            Assert.IsTrue(bedUsesFiber, "Build_RespawnBed must use PlantFiber.");
         }
     }
 }

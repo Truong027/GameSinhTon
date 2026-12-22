@@ -311,18 +311,30 @@ namespace EmberIsle.Editor
                 Debug.LogWarning("[EmberIsleAssetImporter] Detected standalone KimodoHumanoidImporter script(s) — isolate or remove to avoid conflicts with EmberIsleAssetImporter.");
             }
 
-            string[] fbxGuids = AssetDatabase.FindAssets("t:Model", new[] { KimodoAnimFolder });
-            for (int i = 0; i < fbxGuids.Length; i++)
+            string fullKimodoDir = System.IO.Path.GetFullPath(KimodoAnimFolder);
+            if (!System.IO.Directory.Exists(fullKimodoDir)) return result;
+
+            string[] fullPaths = System.IO.Directory.GetFiles(fullKimodoDir, "*.fbx");
+            Array.Sort(fullPaths, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < fullPaths.Length; i++)
             {
-                string path = AssetDatabase.GUIDToAssetPath(fbxGuids[i]);
-                if (!path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
+                string fileName = System.IO.Path.GetFileName(fullPaths[i]);
+                string path = $"{KimodoAnimFolder}/{fileName}";
+                string fileStem = System.IO.Path.GetFileNameWithoutExtension(fullPaths[i]);
                 var importer = AssetImporter.GetAtPath(path) as ModelImporter;
                 if (importer == null) continue;
 
-                bool changed = ApplyKimodoImporterSettings(importer, masterAvatar);
-                if (changed) importer.SaveAndReimport();
+                bool changed = ApplyKimodoImporterSettings(importer, masterAvatar, fileStem);
+                if (changed)
+                {
+                    importer.SaveAndReimport();
+                    // Re-read after preserveHierarchy/avatar reimport so defaultClipAnimations is populated & locked In-Place
+                    if (ApplyKimodoImporterSettings(importer, masterAvatar, fileStem))
+                    {
+                        importer.SaveAndReimport();
+                    }
+                }
 
-                string fileStem = System.IO.Path.GetFileNameWithoutExtension(path);
                 Dictionary<string, AnimationClip> fileClips = LoadClipsByName(path);
                 foreach (var kv in fileClips)
                 {
@@ -333,7 +345,7 @@ namespace EmberIsle.Editor
             return result;
         }
 
-        internal static bool ApplyKimodoImporterSettings(ModelImporter importer, Avatar masterAvatar)
+        internal static bool ApplyKimodoImporterSettings(ModelImporter importer, Avatar masterAvatar, string clipNameFallback = null)
         {
             bool changed = false;
             if (importer.animationType != ModelImporterAnimationType.Human)
@@ -355,18 +367,26 @@ namespace EmberIsle.Editor
                 }
             }
             if (!importer.importAnimation) { importer.importAnimation = true; changed = true; }
+            if (!importer.preserveHierarchy) { importer.preserveHierarchy = true; changed = true; }
             if (importer.importBlendShapes) { importer.importBlendShapes = false; changed = true; }
             if (importer.importCameras) { importer.importCameras = false; changed = true; }
             if (importer.importLights) { importer.importLights = false; changed = true; }
 
-            ModelImporterClipAnimation[] clips = importer.clipAnimations;
-            if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+            ModelImporterClipAnimation[] existingClips = importer.clipAnimations;
+            bool hadCustomClips = existingClips != null && existingClips.Length > 0;
+            ModelImporterClipAnimation[] clips = hadCustomClips ? existingClips : importer.defaultClipAnimations;
             if (clips != null && clips.Length > 0)
             {
-                bool clipChanged = false;
+                bool clipChanged = !hadCustomClips;
                 for (int c = 0; c < clips.Length; c++)
                 {
-                    string n = clips[c].name ?? string.Empty;
+                    if (clips.Length == 1 && !string.IsNullOrEmpty(clipNameFallback) && clips[c].name != clipNameFallback)
+                    {
+                        clips[c].name = clipNameFallback;
+                        clipChanged = true;
+                    }
+
+                    string n = !string.IsNullOrEmpty(clips[c].name) ? clips[c].name : (clipNameFallback ?? string.Empty);
                     bool shouldLoop = n.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Walk", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Sprint", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -1174,19 +1194,23 @@ namespace EmberIsle.Editor
                     wrapMode = src.wrapMode,
                     loopTime = shouldLoop,
                     loopPose = src.loopPose,
-                    keepOriginalPositionY = isSitClip ? true : src.keepOriginalPositionY,
-                    keepOriginalPositionXZ = src.keepOriginalPositionXZ,
-                    keepOriginalOrientation = src.keepOriginalOrientation,
-                    lockRootPositionXZ = isSitClip ? true : src.lockRootPositionXZ,
-                    lockRootHeightY = isSitClip ? true : src.lockRootHeightY,
-                    lockRootRotation = isSitClip ? true : src.lockRootRotation
+                    keepOriginalPositionY = true,
+                    keepOriginalPositionXZ = false,
+                    keepOriginalOrientation = true,
+                    lockRootPositionXZ = true,
+                    lockRootHeightY = isSitClip,
+                    lockRootRotation = true
                 };
 
                 if (!existingByTake.TryGetValue(clip.takeName, out ModelImporterClipAnimation prev)
                     || prev.name != clip.name
                     || prev.loopTime != clip.loopTime
                     || prev.keepOriginalPositionY != clip.keepOriginalPositionY
-                    || prev.lockRootHeightY != clip.lockRootHeightY)
+                    || prev.keepOriginalPositionXZ != clip.keepOriginalPositionXZ
+                    || prev.keepOriginalOrientation != clip.keepOriginalOrientation
+                    || prev.lockRootPositionXZ != clip.lockRootPositionXZ
+                    || prev.lockRootHeightY != clip.lockRootHeightY
+                    || prev.lockRootRotation != clip.lockRootRotation)
                 {
                     modified = true;
                 }
@@ -1268,7 +1292,7 @@ namespace EmberIsle.Editor
             {
                 if (assets[i] is Avatar av) { masterAvatar = av; break; }
             }
-            EmberIsleAssetImporter.ApplyKimodoImporterSettings(importer, masterAvatar);
+            EmberIsleAssetImporter.ApplyKimodoImporterSettings(importer, masterAvatar, System.IO.Path.GetFileNameWithoutExtension(norm));
         }
     }
 }

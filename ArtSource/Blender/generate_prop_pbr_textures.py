@@ -278,6 +278,109 @@ def gen_meat_cooked() -> None:
     save_triplet("Meat_Cooked", albedo, h, 8.8, np.zeros_like(h), ao, smooth)
 
 
+def gen_dry_grass_straw() -> None:
+    """Seamless 512x512 dry tropical straw/reed PBR triplet (strictly matte Smoothness <= 0.24)."""
+    y = np.linspace(0.0, 1.0, SIZE, endpoint=False, dtype=np.float32)[:, None]
+    x = np.linspace(0.0, 1.0, SIZE, endpoint=False, dtype=np.float32)[None, :]
+    warp = fbm_aniso(SIZE, [(6, 6, 0.55), (12, 12, 0.30), (24, 24, 0.15)], 2713)
+    # Anisotropic vertical straw blades/fibers aligned along Y (root->tip)
+    fibers = fbm_aniso(SIZE, [(8, 96, 0.50), (16, 192, 0.32), (32, 256, 0.18)], 2819)
+    grooves = 0.5 + 0.5 * np.sin((x * 28.0 + warp * 0.65) * np.pi * 2.0)
+    grooves_sharp = np.power(grooves, 0.72)
+    nodes = smoothstep(0.84, 0.96, np.abs(np.sin((y * 2.0 + warp * 0.20) * np.pi)))
+    specks = smoothstep(0.78, 0.95, fbm_aniso(SIZE, [(48, 48, 0.6), (96, 96, 0.4)], 2903))
+    dry_mottle = fbm_aniso(SIZE, [(5, 5, 0.6), (10, 10, 0.4)], 3001)
+
+    h = np.clip(0.50 * grooves_sharp + 0.46 * fibers + 0.04 * nodes - 0.16 * specks, 0.0, 1.0)
+    # Sun-bleached golden straw blended with dry tan/brown husk crevices
+    base_r = 0.58 + 0.22 * dry_mottle + 0.14 * grooves_sharp - 0.14 * specks - 0.02 * nodes
+    base_g = 0.47 + 0.19 * dry_mottle + 0.12 * grooves_sharp - 0.12 * specks - 0.02 * nodes
+    base_b = 0.24 + 0.12 * dry_mottle + 0.06 * grooves_sharp - 0.08 * specks - 0.01 * nodes
+    albedo = np.stack([base_r, base_g, base_b], axis=-1)
+
+    # Strong cavity AO inside straw crevices, zero metal, matte roughness (A <= 0.24)
+    ao = np.clip(0.48 + 0.48 * grooves_sharp - 0.12 * specks, 0.36, 0.98)
+    smooth = np.clip(0.14 + 0.08 * grooves_sharp + 0.04 * dry_mottle - 0.05 * specks, 0.10, 0.24)
+    save_triplet("DryGrass_Straw", albedo, h, 9.5, np.zeros_like(h), ao, smooth)
+
+
+def gen_foliage_dry_grass_card() -> None:
+    """Alpha-cutout 512x512 dry tropical grass frond card (roots at bottom V=0, tapered tips at V=1)."""
+    rng = np.random.default_rng(3109)
+    h_px, w_px = SIZE, SIZE
+    # In Blender image buffer row 0 is V=0 (bottom/root), row h-1 is V=1 (top/tip)
+    yy = np.linspace(0.0, 1.0, h_px, dtype=np.float32)[:, None]
+    xx = np.linspace(0.0, 1.0, w_px, dtype=np.float32)[None, :]
+
+    rgb = np.zeros((h_px, w_px, 3), dtype=np.float32)
+    alpha = np.zeros((h_px, w_px), dtype=np.float32)
+    height = np.zeros((h_px, w_px), dtype=np.float32)
+
+    blade_count = 24
+    for b in range(blade_count):
+        base_x = rng.uniform(0.12, 0.88)
+        top_h = rng.uniform(0.56, 0.97)
+        lean = rng.uniform(-0.28, 0.28)
+        arch = rng.uniform(-0.18, 0.18)
+        half_w_base = rng.uniform(0.011, 0.022)
+        kink_v = rng.uniform(0.58, 0.84) if b % 4 == 0 else 2.0
+        kink_dir = rng.choice([-1.0, 1.0]) * rng.uniform(0.12, 0.26)
+        hue_shift = rng.uniform(-0.07, 0.09)
+
+        t = np.clip(yy / top_h, 0.0, 1.0)
+        # Blade centerline x(v) with natural arch and occasional dry kink
+        cx = base_x + lean * t + arch * (t * t)
+        kink_mask = np.maximum(0.0, t - kink_v)
+        cx = cx + kink_dir * (kink_mask * 2.2)
+        # Tapered width (widest near root, sharp tip)
+        hw = half_w_base * (1.0 - np.power(t, 1.18)) + 0.0012
+        dist = np.abs(xx - cx) / np.maximum(0.001, hw)
+        inside = (yy <= top_h) & (dist <= 1.0)
+        if not np.any(inside):
+            continue
+
+        # Soft edge anti-alias + center midrib ridge
+        edge_a = np.clip((1.0 - dist) * 4.5, 0.0, 1.0) * (yy <= top_h).astype(np.float32)
+        midrib = np.clip(1.0 - dist * 1.15, 0.0, 1.0)
+        # Root-to-tip dry gradient: dark dried soil base -> warm golden straw -> bleached tip
+        r_col = np.clip((0.30 + 0.48 * t + 0.12 * np.power(t, 2.0)) + hue_shift, 0.18, 0.94)
+        g_col = np.clip((0.22 + 0.39 * t + 0.11 * np.power(t, 2.0)) + hue_shift * 0.85, 0.14, 0.84)
+        b_col = np.clip((0.10 + 0.17 * t + 0.08 * np.power(t, 2.0)) + hue_shift * 0.45, 0.06, 0.48)
+        shade = 0.78 + 0.22 * midrib
+
+        # Composite front-to-back where new opaque blade covers behind
+        mask = edge_a > 0.35
+        rgb[..., 0] = np.where(mask, r_col * shade, rgb[..., 0])
+        rgb[..., 1] = np.where(mask, g_col * shade, rgb[..., 1])
+        rgb[..., 2] = np.where(mask, b_col * shade, rgb[..., 2])
+        height = np.where(mask, 0.35 + 0.65 * midrib, height)
+        alpha = np.maximum(alpha, edge_a)
+
+    # Dilate blade RGB slightly into transparent pixels to prevent dark alpha-cutout fringes
+    for _ in range(4):
+        empty = alpha < 0.05
+        if not np.any(empty):
+            break
+        acc_rgb = np.zeros_like(rgb)
+        acc_w = np.zeros((h_px, w_px), dtype=np.float32)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            na = np.roll(np.roll(alpha, dy, axis=0), dx, axis=1)
+            valid = (na > 0.2).astype(np.float32)
+            acc_rgb += np.roll(np.roll(rgb, dy, axis=0), dx, axis=1) * valid[..., None]
+            acc_w += valid
+        fill = empty & (acc_w > 0.0)
+        for ch in range(3):
+            rgb[..., ch] = np.where(fill, acc_rgb[..., ch] / np.maximum(1.0, acc_w), rgb[..., ch])
+
+    rgba = np.empty((h_px, w_px, 4), dtype=np.float32)
+    rgba[..., :3] = np.clip(rgb, 0.0, 1.0)
+    rgba[..., 3] = np.clip(alpha, 0.0, 1.0)
+    normal = height_to_normal(height, 6.0)
+    save_rgba_png(os.path.join(OUT_DIR, "Foliage_DryGrass_Albedo.png"), rgba, "sRGB")
+    save_rgba_png(os.path.join(OUT_DIR, "Foliage_DryGrass_Normal.png"), normal, "Non-Color")
+    print(f"[PropPBR] Foliage_DryGrass | cov={(alpha > 0.34).mean():.3f} | lum={rgb[alpha > 0.34].mean():.3f}")
+
+
 def main() -> int:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     gen_wood_neutral()
@@ -288,7 +391,9 @@ def main() -> int:
     gen_petal_floral()
     gen_meat_raw()
     gen_meat_cooked()
-    print("[PropPBR] Done: 8 calibrated 512x512 PBR triplets written to", OUT_DIR)
+    gen_dry_grass_straw()
+    gen_foliage_dry_grass_card()
+    print("[PropPBR] Done: 9 PBR triplets + Foliage_DryGrass cutout pair written to", OUT_DIR)
     return 0
 
 
