@@ -910,6 +910,7 @@ namespace EmberIsle.Editor
             fishingRod.hasDurability = true;
             fishingRod.maxDurability = 80f;
             fishingRod.isFishingRod = true;
+            fishingRod.toolSpecialty = ToolSpecialtyKind.FishingRod;
 
             var grilledFish = Def("GrilledFish", "Grilled Island Fish", "Flaky char-grilled fish fillet (+38 MaxHP, +28 MaxStam).", ItemCategory.Food, ItemMeshShape.GrilledFish, new Color(0.85f, 0.52f, 0.24f), 10);
             grilledFish.isFood = true;
@@ -951,12 +952,72 @@ namespace EmberIsle.Editor
             sailboatItem.deployBoatKind = BoatKind.ExplorerSailboat;
             sailboatItem.fingerCurlScale = 0.72f;
 
+            // Wave 1 (v34a): Fresh Grass, Cordage & Starter Harvesting Tools (265 -> 271 items)
+            var freshGrass = Def("FreshGrassBlade", "Fresh Grass Blade", "Lush flexible blades cut with Shears or Sickle. Twist into Plant Fiber or String.", ItemCategory.Resource, ItemMeshShape.FreshGrassBlade, new Color(0.32f, 0.64f, 0.24f), 40);
+            freshGrass.isCampfireFuel = true;
+            freshGrass.fuelBurnSeconds = 5f;
+
+            var plantString = Def("PlantString", "Plant String", "Hand-spun cordage from grass fibers. Used for fishing rods, bows, torches & basic tools.", ItemCategory.Resource, ItemMeshShape.PlantString, new Color(0.74f, 0.64f, 0.36f), 30);
+
+            var twine = Def("Twine", "Braided Twine", "Resin-treated 2-ply twine for sturdy tools, boats & reinforced bindings.", ItemCategory.Resource, ItemMeshShape.Twine, new Color(0.66f, 0.54f, 0.32f), 25);
+
+            var reinforcedRope = Def("ReinforcedRope", "Reinforced Rope", "Heavy braided nautical rope clasped in bronze for ocean craft & high-tier gear.", ItemCategory.Resource, ItemMeshShape.ReinforcedRope, new Color(0.60f, 0.46f, 0.28f), 20);
+
+            var flintShears = Def("FlintShears", "Flint Grass Shears", "Twin knapped blades for cutting Fresh Grass & harvesting x2 Plant Fiber from Dry Grass.", ItemCategory.Tool, ItemMeshShape.FlintShears, new Color(0.48f, 0.50f, 0.54f), 1);
+            flintShears.toolSpecialty = ToolSpecialtyKind.Shears;
+            flintShears.foliageHarvestMultiplier = 2.0f;
+            flintShears.attackDamage = 10f;
+            flintShears.useCooldown = 0.34f;
+            flintShears.hasDurability = true;
+            flintShears.maxDurability = 90f;
+
+            var woodSickle = Def("WoodSickle", "Flint-Edged Sickle", "Curved harvesting sickle that sweeps Fresh & Dry Grass in a 2.2m swath.", ItemCategory.Tool, ItemMeshShape.WoodSickle, new Color(0.66f, 0.50f, 0.30f), 1);
+            woodSickle.toolSpecialty = ToolSpecialtyKind.Sickle;
+            woodSickle.foliageHarvestMultiplier = 2.0f;
+            woodSickle.harvestAreaRadius = 2.2f;
+            woodSickle.attackDamage = 13f;
+            woodSickle.useCooldown = 0.40f;
+            woodSickle.hasDurability = true;
+            woodSickle.maxDurability = 85f;
+
+            // Wave 2 (v34b): Geological Strata Resources & Full 8-Tier Shovel Suite (271 -> 280 items)
+            Def("SoilClod", "Rich Soil Clod", "Fertile loam clod dug from meadows and forests.", ItemCategory.Resource, ItemMeshShape.SoilClod, new Color(0.42f, 0.30f, 0.20f), 40);
+            Def("GravelPile", "Gravel Pile", "Coarse stone gravel scooped from highlands and ridges.", ItemCategory.Resource, ItemMeshShape.GravelPile, new Color(0.56f, 0.55f, 0.52f), 40);
+
+            void AddShovel(string id, string name, string desc, ItemMeshShape shape, ItemTier tier, Color accent, float digMult, float dmg, float dur)
+            {
+                var sh = Def(id, name, desc, ItemCategory.Tool, shape, accent, 1);
+                sh.tier = tier;
+                sh.toolSpecialty = ToolSpecialtyKind.Shovel;
+                sh.soilDigMultiplier = digMult;
+                sh.attackDamage = dmg;
+                sh.hasDurability = true;
+                sh.maxDurability = dur;
+                sh.useCooldown = 0.40f;
+            }
+
+            AddShovel("WoodShovel", "Wooden Spade", "Simple carved spade for scooping soft soil and sand.", ItemMeshShape.WoodShovel, ItemTier.Wood, new Color(0.64f, 0.46f, 0.28f), 1.0f, 9f, 70f);
+            AddShovel("FlintShovel", "Flint Shovel", "Knapped flint spade that clears overburden layers cleanly.", ItemMeshShape.FlintShovel, ItemTier.Stone, new Color(0.48f, 0.52f, 0.56f), 1.2f, 12f, 110f);
+            AddShovel("CopperShovel", "Copper Shovel", "Sturdy copper spade for deep soil, sand & swamp mud.", ItemMeshShape.CopperShovel, ItemTier.Copper, new Color(0.84f, 0.48f, 0.28f), 1.4f, 14f, 165f);
+            AddShovel("BronzeShovel", "Bronze Shovel", "Balanced bronze spade built for rapid trenching.", ItemMeshShape.BronzeShovel, ItemTier.Copper, new Color(0.76f, 0.58f, 0.30f), 1.5f, 15f, 185f);
+            AddShovel("SteelShovel", "Steel Shovel", "Hardened steel spade carving broad stepped ramps fast.", ItemMeshShape.SteelShovel, ItemTier.Steel, new Color(0.76f, 0.82f, 0.90f), 1.9f, 19f, 290f);
+            AddShovel("GoldShovel", "Gilded Shovel", "Swift ceremonial spade that glides through soft strata.", ItemMeshShape.GoldShovel, ItemTier.Steel, new Color(0.96f, 0.78f, 0.24f), 2.15f, 17f, 210f);
+            AddShovel("ObsidianShovel", "Obsidian Shovel", "Volcanic-edge master spade for rapid deep-strata excavation.", ItemMeshShape.ObsidianShovel, ItemTier.Obsidian, new Color(0.32f, 0.20f, 0.46f), 2.4f, 24f, 420f);
+
+            // Tag starter StoneAxe / StonePickaxe tool specialties
+            if (dict.TryGetValue("StoneAxe", out var stAxe)) stAxe.toolSpecialty = ToolSpecialtyKind.Axe;
+            if (dict.TryGetValue("StonePickaxe", out var stPick)) stPick.toolSpecialty = ToolSpecialtyKind.Pickaxe;
+
+            // Wave 3 (v34c): Remaining 55 tools, upgraded fishing rods & baits (280 -> 335 items)
+            ItemCatalogV34Definitions.BuildWave3Items(dict, Def);
+
             Debug.Log($"[EmberIsleProjectBuilder] Loaded {fbxPropCount} imported Blender FBX prop meshes.");
 
             foreach (ItemDataSO item in dict.Values)
             {
                 ApplyDefaultGripCalibration(item);
                 EnsureViewmodelOffHandSocket(item);
+                EnsureViewmodelRodTipSocket(item);
                 EditorUtility.SetDirty(item);
             }
             return dict;
@@ -986,7 +1047,7 @@ namespace EmberIsle.Editor
             {
                 item.fingerCurlScale = 0.84f;
                 item.useOffHandIkTarget = true;
-                item.offHandLocalPosition = new Vector3(0f, 0.16f, 0f);
+                item.offHandLocalPosition = item.isFishingRod ? new Vector3(0.015f, 0.14f, 0.03f) : new Vector3(0f, 0.16f, 0f);
                 item.offHandLocalRotation = Vector3.zero;
                 return;
             }
@@ -1066,6 +1127,34 @@ namespace EmberIsle.Editor
             }
         }
 
+        private static void EnsureViewmodelRodTipSocket(ItemDataSO item)
+        {
+            if (item == null || !item.isFishingRod || item.viewmodelPrefab == null) return;
+            string prefabPath = AssetDatabase.GetAssetPath(item.viewmodelPrefab);
+            if (string.IsNullOrEmpty(prefabPath)) return;
+
+            GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+            if (contents == null) return;
+            try
+            {
+                Transform socket = contents.transform.Find("RodTipSocket");
+                if (socket == null)
+                {
+                    var go = new GameObject("RodTipSocket");
+                    go.transform.SetParent(contents.transform, false);
+                    socket = go.transform;
+                }
+                // Exact Blender build_fishing_rod() tip: (0, -0.32, 0.88) -> Unity (0, +0.88, +0.32)
+                socket.localPosition = new Vector3(0f, 0.88f, 0.32f);
+                socket.localRotation = Quaternion.identity;
+                PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(contents);
+            }
+        }
+
         private static CraftingRecipeSO[] BuildAll22Recipes(Dictionary<string, ItemDataSO> items)
         {
             var list = new List<CraftingRecipeSO>(22);
@@ -1116,6 +1205,27 @@ namespace EmberIsle.Editor
             // Wave 2 (v33b): Boat Recipes
             Rec("189_WoodenRaft", "WoodenRaft", 1, CraftingStationType.Hand, ("WoodLog", 8), ("PlantFiber", 6), ("StickBundle", 4));
             Rec("190_ExplorerSailboat", "ExplorerSailboat", 1, CraftingStationType.Workbench, ("WoodPlank", 14), ("PlantFiber", 10), ("IronNails", 8), ("WoodLog", 4));
+
+            // Wave 1 (v34a): Grass, Cordage & Starter Harvesting Tools
+            Rec("191_FiberFromFreshGrass", "PlantFiber", 2, CraftingStationType.Hand, ("FreshGrassBlade", 2));
+            Rec("192_PlantStringFromFiber", "PlantString", 2, CraftingStationType.Hand, ("PlantFiber", 3));
+            Rec("193_PlantStringFromFreshGrass", "PlantString", 2, CraftingStationType.Hand, ("FreshGrassBlade", 3));
+            Rec("194_Twine", "Twine", 1, CraftingStationType.Hand, ("PlantString", 3), ("TreeResin", 1));
+            Rec("195_ReinforcedRope", "ReinforcedRope", 1, CraftingStationType.Workbench, ("Twine", 3), ("PlantFiber", 4));
+            Rec("196_FlintShears", "FlintShears", 1, CraftingStationType.Hand, ("FlintStone", 2), ("StickBundle", 2), ("PlantFiber", 1));
+            Rec("197_WoodSickle", "WoodSickle", 1, CraftingStationType.Hand, ("StickBundle", 2), ("FlintStone", 2), ("PlantString", 2));
+
+            // Wave 2 (v34b): Shovel Tier Progression
+            Rec("198_WoodShovel", "WoodShovel", 1, CraftingStationType.Hand, ("WoodLog", 1), ("StickBundle", 2));
+            Rec("199_FlintShovel", "FlintShovel", 1, CraftingStationType.Hand, ("StickBundle", 2), ("FlintStone", 2), ("PlantString", 1));
+            Rec("200_CopperShovel", "CopperShovel", 1, CraftingStationType.Workbench, ("WoodPlank", 1), ("CopperIngot", 2), ("Twine", 1));
+            Rec("201_BronzeShovel", "BronzeShovel", 1, CraftingStationType.Workbench, ("WoodPlank", 1), ("BronzeIngot", 2), ("Twine", 1));
+            Rec("202_SteelShovel", "SteelShovel", 1, CraftingStationType.Workbench, ("HardwoodPlank", 1), ("SteelIngot", 2), ("IronNails", 2));
+            Rec("203_GoldShovel", "GoldShovel", 1, CraftingStationType.Workbench, ("HardwoodPlank", 1), ("GoldIngot", 2), ("ReinforcedRope", 1));
+            Rec("204_ObsidianShovel", "ObsidianShovel", 1, CraftingStationType.Workbench, ("HardwoodPlank", 1), ("Obsidian", 2), ("SteelIngot", 1));
+
+            // Wave 3 (v34c): 58 recipes across Shears, Sickles, Hoes, Hammers, Saws, Chisels, Extended Axes/Pickaxes, Fishing Rods & Baits
+            ItemCatalogV34Definitions.BuildWave3Recipes(items, (id, outId, outCount, station, ings) => Rec(id, outId, outCount, station, ings));
 
             return list.ToArray();
         }
@@ -1262,7 +1372,7 @@ namespace EmberIsle.Editor
                 MakeNode("WildHerbPatch", ResourceNodeKind.BerryBush, 12f, items["Chamomile"], 2, items["WildMint"], 2, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
                 MakeNode("WildFlowerPatch", ResourceNodeKind.BerryBush, 12f, items["WildLavender"], 2, items["GoldenMarigold"], 1, true, new Vector3(0, 0.45f, 0), new Vector3(1.2f, 0.9f, 1.2f), true),
                 MakeNode("AloeCluster", ResourceNodeKind.MushroomCluster, 16f, items["AloeVera"], 2, items["GingerRoot"], 1, true, new Vector3(0, 0.4f, 0), new Vector3(1.0f, 0.8f, 1.0f), false),
-                MakeNode("DryGrass", ResourceNodeKind.DryGrass, 25f, items["PlantFiber"], 2, items["StickBundle"], 1, false, new Vector3(0, 0.52f, 0), new Vector3(1.25f, 1.10f, 1.25f), true)
+                MakeNode("DryGrass", ResourceNodeKind.DryGrass, 25f, items["PlantFiber"], 2, items["StickBundle"], 1, true, new Vector3(0, 0.52f, 0), new Vector3(1.25f, 1.10f, 1.25f), true)
             };
         }
 
@@ -2194,7 +2304,9 @@ namespace EmberIsle.Editor
             vmRig.Configure(handSocket.transform, armsPivot.transform, torchLight, feelConfig, fpAnimator, leftHandSocket != null ? leftHandSocket.transform : null, torchFlicker, palmSocket != null ? palmSocket.transform : null);
             playerGo.AddComponent<BaseBuildingController>().Configure(camPivot.transform, buildPieces, ghostValidMat, ghostInvalidMat, blueprintSiteMat, itemToastEv, buildStateEv, selectPieceEv);
             playerGo.AddComponent<RadialWheelController>().Configure(radialSnapEv, radialSelEv);
-            playerGo.AddComponent<PlayerSurvivalController>().Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
+            var playerSurv = playerGo.AddComponent<PlayerSurvivalController>();
+            playerSurv.Configure(camPivot.transform, vmRig, feelConfig, vitalsEv, toastEv, items["WoodArrow"], arrowPrefab, deathPouchPrefab, itemToastEv, invSnapEv, craftReqEv, invActEv);
+            playerSurv.ConfigureGrassHarvestItems(items["PlantFiber"], items["FreshGrassBlade"], items["WheatSeed"]);
             playerGo.AddComponent<PlayerInteractionController>().Configure(camPivot.transform, promptEv, worldBadgeEv);
             string[] fishIds = FishingRegionResolver.GetAllCatchableIds();
             var fishCatalog = new List<ItemDataSO>(fishIds.Length);

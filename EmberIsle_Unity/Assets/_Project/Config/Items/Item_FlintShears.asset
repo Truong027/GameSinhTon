@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_FlintShears
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: FlintShears
+  displayName: Flint Grass Shears
+  description: Twin knapped blades for cutting Fresh Grass & harvesting x2 Plant Fiber from Dry Grass.
+  category: 1
+  meshShape: 269
+  tier: 0
+  harvestTierRequired: 0
+  accentColor: {r: 0.48, g: 0.5, b: 0.54, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: f7436aa310a59164bba5ac5be41516d9, type: 3}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 90
+  toolSpecialty: 4
+  attackDamage: 10
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 2
+  harvestAreaRadius: 0
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
+  useCooldown: 0.34
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  deployBoatKind: 0
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.82
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
+  itemMesh: {fileID: -3797902996208606589, guid: 1dfa7c5b38d819d4aac89c182cc2541e, type: 3}
+  worldPrefab: {fileID: 1512259233392521128, guid: 4b2d15d5adbb31c46afe56203fca32f7, type: 3}
+  viewmodelPrefab: {fileID: 8236772192682152704, guid: 61549a0b28ae51143bb4d775365feb75, type: 3}

@@ -19,6 +19,7 @@ namespace EmberIsle.Gameplay
         [SerializeField] private float _respawnSeconds = 120f;
 
         private float _hp;
+        private int _lastHitFoliageBonus = 1;
         private float _hitShakeTimer;
         private bool _isFalling;
         private float _fallTimer;
@@ -124,10 +125,27 @@ namespace EmberIsle.Gameplay
             float mult = 1f;
             if (weaponOrTool != null)
             {
-                if (_nodeKind == ResourceNodeKind.PineTree || _nodeKind == ResourceNodeKind.DryGrass)
-                    mult = weaponOrTool.treeDamageMultiplier;
+                if (_nodeKind == ResourceNodeKind.DryGrass)
+                {
+                    mult = Mathf.Max(weaponOrTool.treeDamageMultiplier, weaponOrTool.foliageHarvestMultiplier);
+                    _lastHitFoliageBonus = (weaponOrTool.toolSpecialty == ToolSpecialtyKind.Shears || weaponOrTool.toolSpecialty == ToolSpecialtyKind.Sickle) ? 2 : 1;
+                }
+                else if (_nodeKind == ResourceNodeKind.PineTree)
+                {
+                    mult = weaponOrTool.toolSpecialty == ToolSpecialtyKind.Saw
+                        ? Mathf.Max(weaponOrTool.treeDamageMultiplier, 2.2f)
+                        : weaponOrTool.treeDamageMultiplier;
+                }
                 else if (_nodeKind == ResourceNodeKind.FlintBoulder || _nodeKind == ResourceNodeKind.IronVein)
-                    mult = weaponOrTool.rockDamageMultiplier;
+                {
+                    mult = weaponOrTool.toolSpecialty == ToolSpecialtyKind.Chisel
+                        ? Mathf.Max(weaponOrTool.rockDamageMultiplier, 2.0f)
+                        : weaponOrTool.rockDamageMultiplier;
+                }
+            }
+            else if (_nodeKind == ResourceNodeKind.DryGrass)
+            {
+                _lastHitFoliageBonus = 1;
             }
 
             _hp -= amount * mult;
@@ -164,6 +182,11 @@ namespace EmberIsle.Gameplay
         private void FinishDepleteAndSpawnDrops()
         {
             int primaryQty = _dropCountMax > _dropCount ? Random.Range(_dropCount, _dropCountMax + 1) : _dropCount;
+            if (_nodeKind == ResourceNodeKind.DryGrass && _lastHitFoliageBonus > 1)
+            {
+                primaryQty *= _lastHitFoliageBonus;
+            }
+            _lastHitFoliageBonus = 1;
             SpawnPickups(_primaryDrop, primaryQty);
             if (_secondaryDrop != null && _secondaryCount > 0 && (_secondaryDropChance >= 0.999f || Random.value <= _secondaryDropChance))
             {
@@ -233,13 +256,19 @@ namespace EmberIsle.Gameplay
 
         public string GetPromptLabel(IItemCollector collector)
         {
-            if (_nodeKind == ResourceNodeKind.DryGrass && !_allowDirectHarvestInteract)
-                return "Dry Grass (Chop with Axe)";
+            if (_nodeKind == ResourceNodeKind.DryGrass)
+            {
+                ItemDataSO held = collector != null ? collector.ActiveHeldItem : null;
+                bool bonus = held != null && (held.toolSpecialty == ToolSpecialtyKind.Shears || held.toolSpecialty == ToolSpecialtyKind.Sickle);
+                return bonus ? "Cut Dry Grass (x2)" : "Pluck Dry Grass";
+            }
             return _allowDirectHarvestInteract ? $"Harvest {_nodeKind}" : $"{_nodeKind} (Strike with Tool)";
         }
 
         public string GetPromptSubLabel(IItemCollector collector)
         {
+            if (_nodeKind == ResourceNodeKind.DryGrass)
+                return "[E] Gather Fiber • [LMB] Cut (x2 Shears/Sickle)";
             return _allowDirectHarvestInteract ? "Gather with [E]" : $"HP: {Mathf.CeilToInt(_hp)}/{Mathf.CeilToInt(_maxHp)}";
         }
 
@@ -250,8 +279,22 @@ namespace EmberIsle.Gameplay
             if (!CanInteract(collector)) return;
             _sfx?.PlaySfx(SfxKind.BushRustle, transform.position, 0.8f);
             _vfx?.PlayImpact(ImpactVfxKind.FoliageBurst, transform.position + Vector3.up * 0.6f, Vector3.up);
-            if (_primaryDrop != null) collector.TryAddItem(_primaryDrop, _dropCount);
-            if (_secondaryDrop != null) collector.TryAddItem(_secondaryDrop, _secondaryCount);
+            if (_nodeKind == ResourceNodeKind.DryGrass)
+            {
+                ItemDataSO held = collector != null ? collector.ActiveHeldItem : null;
+                int bonus = (held != null && (held.toolSpecialty == ToolSpecialtyKind.Shears || held.toolSpecialty == ToolSpecialtyKind.Sickle)) ? 2 : 1;
+                int qty = Random.Range(1, 3) * bonus;
+                if (_primaryDrop != null) collector.TryAddItem(_primaryDrop, qty);
+                if (_secondaryDrop != null && (_secondaryDropChance >= 0.999f || Random.value <= _secondaryDropChance))
+                    collector.TryAddItem(_secondaryDrop, _secondaryCount);
+                if (_bonusDrop != null && _bonusDropChance > 0f && Random.value <= _bonusDropChance)
+                    collector.TryAddItem(_bonusDrop, 1);
+            }
+            else
+            {
+                if (_primaryDrop != null) collector.TryAddItem(_primaryDrop, _dropCount);
+                if (_secondaryDrop != null) collector.TryAddItem(_secondaryDrop, _secondaryCount);
+            }
 
             _hp = 0f;
             for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = false;

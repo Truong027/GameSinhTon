@@ -44,6 +44,7 @@ namespace EmberIsle.Gameplay
         private static readonly int BowDrawTriggerHash = Animator.StringToHash("BowDraw");
         private static readonly int FishCastTriggerHash = Animator.StringToHash("FishCast");
         private static readonly int IsFishingWaitHash = Animator.StringToHash("IsFishingWait");
+        private static readonly int IsFishingBitingHash = Animator.StringToHash("IsFishingBiting");
         private static readonly int FishReelTriggerHash = Animator.StringToHash("FishReel");
         private static readonly int EmptyStateHash = Animator.StringToHash("Empty");
         private static readonly int RightGripPoseHash = Animator.StringToHash("RightGripPose");
@@ -64,6 +65,10 @@ namespace EmberIsle.Gameplay
         private ItemDataSO _equippedItem;
         private GameObject _thirdPersonHeldVisual;
         private Transform _thirdPersonOffHandSocket;
+        private Transform _thirdPersonRodTipSocket;
+        private Quaternion _thirdPersonBaseVisualRot = Quaternion.identity;
+        private float _tpRodBendDeg;
+        private float _tpRodBendVel;
         private Transform _thirdPersonTorchTipAnchor;
         private readonly SurfaceAwareFingerSolver _tpRightFingerSolver = new SurfaceAwareFingerSolver();
         private readonly SurfaceAwareFingerSolver _tpLeftFingerSolver = new SurfaceAwareFingerSolver();
@@ -315,10 +320,15 @@ namespace EmberIsle.Gameplay
                 ? _thirdPersonLeftHandSocket
                 : (ItemGripResolver.UsesPalmSocket(grip) && _thirdPersonPalmSocket != null ? _thirdPersonPalmSocket : _thirdPersonHandSocket);
 
+            _thirdPersonRodTipSocket = null;
+            _tpRodBendDeg = 0f;
+            _tpRodBendVel = 0f;
             if (item != null && item.viewmodelPrefab != null && activeSocket != null)
             {
                 _thirdPersonHeldVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
                 ItemGripResolver.ApplyHeldVisualPose(_thirdPersonHeldVisual.transform, item, grip, isFirstPerson: false);
+                _thirdPersonBaseVisualRot = _thirdPersonHeldVisual.transform.localRotation;
+                _thirdPersonRodTipSocket = item.isFishingRod ? _thirdPersonHeldVisual.transform.Find("RodTipSocket") : null;
                 if (item.useVisualTint)
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();
@@ -459,11 +469,13 @@ namespace EmberIsle.Gameplay
         public void SetThirdPersonFishingPhase(FishingVisualPhase phase)
         {
             _fishingPhase = phase;
-            bool waitPose = phase == FishingVisualPhase.Waiting || phase == FishingVisualPhase.Biting;
-            _isFishingWait = waitPose;
+            bool waitPose = phase == FishingVisualPhase.Waiting;
+            bool bitePose = phase == FishingVisualPhase.Biting;
+            _isFishingWait = waitPose || bitePose;
             if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
             {
-                _thirdPersonAnimator.SetBool(IsFishingWaitHash, waitPose);
+                _thirdPersonAnimator.SetBool(IsFishingWaitHash, waitPose || bitePose);
+                _thirdPersonAnimator.SetBool(IsFishingBitingHash, bitePose);
             }
             if (phase == FishingVisualPhase.Casting) TriggerThirdPersonAction(SurvivalActionAnim.FishCast);
             else if (phase == FishingVisualPhase.Reeling) TriggerThirdPersonAction(SurvivalActionAnim.FishReel);
@@ -471,6 +483,10 @@ namespace EmberIsle.Gameplay
 
         public Vector3 GetThirdPersonItemTipWorldPosition(float forwardDist = 0.95f, float upDist = 0.42f)
         {
+            if (_thirdPersonRodTipSocket != null)
+            {
+                return _thirdPersonRodTipSocket.position;
+            }
             if (_thirdPersonHeldVisual != null)
             {
                 return _thirdPersonHeldVisual.transform.TransformPoint(new Vector3(0f, upDist, forwardDist));
@@ -616,18 +632,16 @@ namespace EmberIsle.Gameplay
                     }
                 }
 
-                // 3P fishing rod bend/vibration overlay (zero-GC)
-                if (_currentMode != CameraViewMode.FirstPerson && _thirdPersonHeldVisual != null && (_fishingPhase == FishingVisualPhase.Biting || _fishingPhase == FishingVisualPhase.Reeling))
+                // 3P fishing rod bend/vibration overlay (non-compounding, zero-GC)
+                if (_thirdPersonHeldVisual != null && _equippedItem != null && _equippedItem.isFishingRod)
                 {
                     float t = Time.time;
-                    if (_fishingPhase == FishingVisualPhase.Biting)
-                    {
-                        _thirdPersonHeldVisual.transform.localRotation *= Quaternion.Euler(14f + Mathf.Sin(t * 42f) * 3.8f, 0f, Mathf.Cos(t * 35f) * 2.4f);
-                    }
-                    else
-                    {
-                        _thirdPersonHeldVisual.transform.localRotation *= Quaternion.Euler(-18f + Mathf.Sin(t * 24f) * 5.0f, 0f, 0f);
-                    }
+                    float targetBend = _fishingPhase == FishingVisualPhase.Biting
+                        ? 22f + Mathf.Sin(t * 42f) * 4.5f
+                        : (_fishingPhase == FishingVisualPhase.Reeling ? 16f + Mathf.Sin(t * 24f) * 3.5f
+                        : (_fishingPhase == FishingVisualPhase.Waiting ? 4.5f + Mathf.Sin(t * 2.1f) * 1.0f : 0f));
+                    _tpRodBendDeg = Mathf.SmoothDamp(_tpRodBendDeg, targetBend, ref _tpRodBendVel, 0.06f, Mathf.Infinity, Mathf.Max(0.0001f, Time.deltaTime));
+                    _thirdPersonHeldVisual.transform.localRotation = _thirdPersonBaseVisualRot * Quaternion.Euler(_tpRodBendDeg, 0f, 0f);
                 }
 
                 // 3P Off-Hand Analytical IK & Surface-Aware Finger Stop (zero-GC, runs before HairSpringBone order 200)

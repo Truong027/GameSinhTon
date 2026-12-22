@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_GoldShovel
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: GoldShovel
+  displayName: Gilded Shovel
+  description: Swift ceremonial spade that glides through soft strata.
+  category: 1
+  meshShape: 278
+  tier: 4
+  harvestTierRequired: 0
+  accentColor: {r: 0.96, g: 0.78, b: 0.24, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: f1f78798ce0c6184b80d3da61c098d21, type: 3}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 210
+  toolSpecialty: 3
+  attackDamage: 17
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 1
+  harvestAreaRadius: 0
+  soilDigMultiplier: 2.15
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
+  useCooldown: 0.4
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  deployBoatKind: 0
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.82
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
+  itemMesh: {fileID: -4585574780254293255, guid: 758ef67eca4ee4040afbd53098315fd9, type: 3}
+  worldPrefab: {fileID: 1580417440272114466, guid: f4c02cb33e9cd4147a36fc834bf42437, type: 3}
+  viewmodelPrefab: {fileID: 762594440910658198, guid: 342b21ffa98ec0d4b8226cbe09b30232, type: 3}

@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_BronzeHammer
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: BronzeHammer
+  displayName: Bronze Hammer
+  description: Dense bronze construction mallet.
+  category: 1
+  meshShape: 300
+  tier: 2
+  harvestTierRequired: 0
+  accentColor: {r: 0.76, g: 0.58, b: 0.3, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: d954cb240f5ed644f8a89eb95f9b2943, type: 3}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 210
+  toolSpecialty: 7
+  attackDamage: 20
+  treeDamageMultiplier: 1
+  rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 1
+  harvestAreaRadius: 0
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
+  useCooldown: 0.38
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  deployBoatKind: 0
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.82
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
+  itemMesh: {fileID: 3496973984633532808, guid: 51448305fd3ec7e4986f9406763b2cbd, type: 3}
+  worldPrefab: {fileID: 8181222619739050046, guid: 092b9256a188e994b9d142dfd022e0bc, type: 3}
+  viewmodelPrefab: {fileID: 3214493405673713172, guid: d524bad98409d7a43837bba882154f1d, type: 3}

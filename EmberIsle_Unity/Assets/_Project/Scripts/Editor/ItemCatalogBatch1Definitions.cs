@@ -71,7 +71,7 @@ namespace EmberIsle.Editor
             def("IronNails", "Iron Nails", "Box of forged iron nails required for heavy carpentry.", ItemCategory.Resource, ItemMeshShape.IronNails, new Color(0.56f, 0.60f, 0.66f), 50).tier = ItemTier.Iron;
 
             // 4. Tiered Tools & Weapons (#64-#83)
-            void Tool(string id, string name, string desc, ItemCategory cat, ItemMeshShape shape, Color accent, ItemTier tier, float dmg, float treeMult, float rockMult, float dur, float cd = 0.40f)
+            void Tool(string id, string name, string desc, ItemCategory cat, ItemMeshShape shape, Color accent, ItemTier tier, float dmg, float treeMult, float rockMult, float dur, float cd = 0.40f, ToolSpecialtyKind specialty = ToolSpecialtyKind.None)
             {
                 var so = def(id, name, desc, cat, shape, accent, 1);
                 so.tier = tier;
@@ -81,15 +81,16 @@ namespace EmberIsle.Editor
                 so.treeDamageMultiplier = treeMult;
                 so.rockDamageMultiplier = rockMult;
                 so.useCooldown = cd;
+                so.toolSpecialty = specialty;
             }
 
-            Tool("CopperAxe", "Copper Axe", "Clean copper felling axe (+3.0x trees, 24 dmg).", ItemCategory.Tool, ItemMeshShape.CopperAxe, new Color(0.84f, 0.48f, 0.28f), ItemTier.Copper, 24f, 3.0f, 1.0f, 160f, 0.40f);
-            Tool("IronAxe", "Iron Axe", "Forged iron woodcutting axe (+3.8x trees, 30 dmg).", ItemCategory.Tool, ItemMeshShape.IronAxe, new Color(0.68f, 0.72f, 0.78f), ItemTier.Iron, 30f, 3.8f, 1.1f, 240f, 0.38f);
-            Tool("SteelAxe", "Steel Axe", "Razor steel forestry axe (+4.8x trees, 38 dmg).", ItemCategory.Tool, ItemMeshShape.SteelAxe, new Color(0.76f, 0.82f, 0.90f), ItemTier.Steel, 38f, 4.8f, 1.2f, 360f, 0.36f);
+            Tool("CopperAxe", "Copper Axe", "Clean copper felling axe (+3.0x trees, 24 dmg).", ItemCategory.Tool, ItemMeshShape.CopperAxe, new Color(0.84f, 0.48f, 0.28f), ItemTier.Copper, 24f, 3.0f, 1.0f, 160f, 0.40f, ToolSpecialtyKind.Axe);
+            Tool("IronAxe", "Iron Axe", "Forged iron woodcutting axe (+3.8x trees, 30 dmg).", ItemCategory.Tool, ItemMeshShape.IronAxe, new Color(0.68f, 0.72f, 0.78f), ItemTier.Iron, 30f, 3.8f, 1.1f, 240f, 0.38f, ToolSpecialtyKind.Axe);
+            Tool("SteelAxe", "Steel Axe", "Razor steel forestry axe (+4.8x trees, 38 dmg).", ItemCategory.Tool, ItemMeshShape.SteelAxe, new Color(0.76f, 0.82f, 0.90f), ItemTier.Steel, 38f, 4.8f, 1.2f, 360f, 0.36f, ToolSpecialtyKind.Axe);
 
-            Tool("CopperPickaxe", "Copper Pickaxe", "Copper mining pick (+3.0x stone/ore, 20 dmg).", ItemCategory.Tool, ItemMeshShape.CopperPickaxe, new Color(0.84f, 0.48f, 0.28f), ItemTier.Copper, 20f, 1.0f, 3.0f, 160f, 0.44f);
-            Tool("IronPickaxe", "Iron Pickaxe", "Heavy iron pickaxe (+3.8x ore/granite, 26 dmg).", ItemCategory.Tool, ItemMeshShape.IronPickaxe, new Color(0.68f, 0.72f, 0.78f), ItemTier.Iron, 26f, 1.0f, 3.8f, 240f, 0.42f);
-            Tool("SteelPickaxe", "Steel Pickaxe", "Hardened steel pickaxe (+5.0x obsidian/ores, 34 dmg).", ItemCategory.Tool, ItemMeshShape.SteelPickaxe, new Color(0.76f, 0.82f, 0.90f), ItemTier.Steel, 34f, 1.0f, 5.0f, 360f, 0.40f);
+            Tool("CopperPickaxe", "Copper Pickaxe", "Copper mining pick (+3.0x stone/ore, 20 dmg).", ItemCategory.Tool, ItemMeshShape.CopperPickaxe, new Color(0.84f, 0.48f, 0.28f), ItemTier.Copper, 20f, 1.0f, 3.0f, 160f, 0.44f, ToolSpecialtyKind.Pickaxe);
+            Tool("IronPickaxe", "Iron Pickaxe", "Heavy iron pickaxe (+3.8x ore/granite, 26 dmg).", ItemCategory.Tool, ItemMeshShape.IronPickaxe, new Color(0.68f, 0.72f, 0.78f), ItemTier.Iron, 26f, 1.0f, 3.8f, 240f, 0.42f, ToolSpecialtyKind.Pickaxe);
+            Tool("SteelPickaxe", "Steel Pickaxe", "Hardened steel pickaxe (+5.0x obsidian/ores, 34 dmg).", ItemCategory.Tool, ItemMeshShape.SteelPickaxe, new Color(0.76f, 0.82f, 0.90f), ItemTier.Steel, 34f, 1.0f, 5.0f, 360f, 0.40f, ToolSpecialtyKind.Pickaxe);
 
             Tool("FlintKnife", "Flint Knife", "Fast skinning & carving blade (20 dmg, rapid swing).", ItemCategory.Weapon, ItemMeshShape.FlintKnife, new Color(0.50f, 0.54f, 0.60f), ItemTier.Stone, 20f, 1.2f, 1.0f, 95f, 0.26f);
             Tool("CopperSword", "Copper Sword", "Balanced bronze-age short sword (30 dmg).", ItemCategory.Weapon, ItemMeshShape.CopperSword, new Color(0.86f, 0.50f, 0.30f), ItemTier.Copper, 30f, 1.2f, 1.0f, 180f, 0.32f);
@@ -101,13 +102,13 @@ namespace EmberIsle.Editor
             Tool("ObsidianSpear", "Obsidian Spear", "Volcanic glass spear carving deep into Shadow Stalkers (56 dmg).", ItemCategory.Weapon, ItemMeshShape.ObsidianSpear, new Color(0.42f, 0.24f, 0.62f), ItemTier.Obsidian, 56f, 1.0f, 1.0f, 320f, 0.35f);
 
             var hoe = def("CopperHoe", "Copper Garden Hoe", "Durable garden hoe that waters & tends soil cleanly.", ItemCategory.Tool, ItemMeshShape.CopperHoe, new Color(0.84f, 0.48f, 0.28f), 1);
-            hoe.tier = ItemTier.Copper; hoe.hasDurability = true; hoe.maxDurability = 140f; hoe.attackDamage = 14f;
+            hoe.tier = ItemTier.Copper; hoe.toolSpecialty = ToolSpecialtyKind.Hoe; hoe.hasDurability = true; hoe.maxDurability = 140f; hoe.attackDamage = 14f;
 
-            var shovel = def("IronShovel", "Iron Shovel", "Heavy iron spade for digging clay, sand & ash.", ItemCategory.Tool, ItemMeshShape.IronShovel, new Color(0.64f, 0.68f, 0.74f), 1);
-            shovel.tier = ItemTier.Iron; shovel.hasDurability = true; shovel.maxDurability = 200f; shovel.attackDamage = 16f;
+            var shovel = def("IronShovel", "Iron Shovel", "Heavy iron spade for digging soil, sand, mud & gravel layers.", ItemCategory.Tool, ItemMeshShape.IronShovel, new Color(0.64f, 0.68f, 0.74f), 1);
+            shovel.tier = ItemTier.Iron; shovel.toolSpecialty = ToolSpecialtyKind.Shovel; shovel.soilDigMultiplier = 1.6f; shovel.hasDurability = true; shovel.maxDurability = 200f; shovel.attackDamage = 16f;
 
             var hammer = def("RepairHammer", "Steel Repair Hammer", "Master builder mallet for constructing & reinforcing bases.", ItemCategory.Tool, ItemMeshShape.RepairHammer, new Color(0.76f, 0.80f, 0.86f), 1);
-            hammer.tier = ItemTier.Steel; hammer.hasDurability = true; hammer.maxDurability = 280f; hammer.attackDamage = 22f;
+            hammer.tier = ItemTier.Steel; hammer.toolSpecialty = ToolSpecialtyKind.Hammer; hammer.hasDurability = true; hammer.maxDurability = 280f; hammer.attackDamage = 22f;
 
             var cBow = def("CompositeBow", "Composite Recurve Bow", "Resin-and-steel laminated bow firing high-velocity arrows (46 dmg).", ItemCategory.Weapon, ItemMeshShape.CompositeBow, new Color(0.56f, 0.66f, 0.78f), 1);
             cBow.tier = ItemTier.Steel; cBow.hasDurability = true; cBow.maxDurability = 260f; cBow.attackDamage = 46f; cBow.isRangedWeapon = true; cBow.ammoItem = dict["WoodArrow"]; cBow.useCooldown = 0.42f;

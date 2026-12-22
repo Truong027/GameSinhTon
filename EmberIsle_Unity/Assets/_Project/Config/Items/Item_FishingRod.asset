@@ -26,9 +26,17 @@ MonoBehaviour:
   maxStack: 1
   hasDurability: 1
   maxDurability: 80
+  toolSpecialty: 10
   attackDamage: 8
   treeDamageMultiplier: 1
   rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 1
+  harvestAreaRadius: 0
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
   useCooldown: 0.45
   warmthAura: 0
   repelsShadowStalkers: 0
@@ -62,7 +70,7 @@ MonoBehaviour:
   gripRotationOffset: {x: 0, y: 0, z: 0}
   fingerCurlScale: 0.84
   useOffHandIkTarget: 1
-  offHandLocalPosition: {x: 0, y: 0.16, z: 0}
+  offHandLocalPosition: {x: 0.015, y: 0.14, z: 0.03}
   offHandLocalRotation: {x: 0, y: 0, z: 0}
   itemMesh: {fileID: -7534095547972300363, guid: 8eeff20c108380d4a840dc76474e92b6, type: 3}
   worldPrefab: {fileID: 7115546140160194505, guid: af908222f418f1c4095d43179cf9ead0, type: 3}

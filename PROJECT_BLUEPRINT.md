@@ -4,16 +4,16 @@
 ```text
 Assets/_Project/
 ├── Art/
-│   ├── Animations/Kimodo/   # 11 standalone In-Place Humanoid FBX locomotion clips (Anim_Idle..Anim_CrouchWalk, preserveHierarchy=true, auto-configured by KimodoImportIsolationPostprocessor) + README_KimodoImport.txt (NVIDIA Kimodo Space 11-prompt guide)
+│   ├── Animations/Kimodo/   # 14 standalone In-Place Humanoid FBX clips (11 locomotion + 3 v34a fishing: Anim_FishCast, Anim_FishIdleWait, Anim_FishPullBite, preserveHierarchy=true, auto-configured by KimodoImportIsolationPostprocessor)
 │   ├── Materials/           # URP Lit PBR multi-material sets (calibrated roughness/AO, MetalCopper/Bronze/Steel/Gold/Silver/ObsidianGlass/CrystalGem, Produce*/Leaf*/Petal*, Mat_PBR_EmberGlow HDR * 5.8f, Mat_FX_Flame/Smoke/Spark), Triplanar Terrain, Realistic Water, Foliage Wind, Skybox
-│   ├── Meshes/              # Character/ (CHAR_Survivor_Master.fbx 70-bone Humanoid w/ normalized body Bone Rolls, 30 finger bones, 14 hair bones & RightHand_PalmSocket, CHAR_Survivor_FPArms.fbx 5-finger FP rig w/ ViewmodelPalmSocket, EmberIsle_Survivor3P/FPArms AnimatorControllers), Boats/ (BOAT_WoodenRaft.fbx 1730 tris, BOAT_ExplorerSailboat.fbx 1712 tris w/ closed double-sided SailMesh, bow brazier stanchion & solid transom), Items/ (266 Blender FBX props: 265/265 ItemDataSO + PROP_Station_CookingPot.fbx, 0 legacy Mesh_Item_*.asset), BuildPieces/ (14 Blender FBXs incl. BUILD_DeadfallHeavyLog.fbx, 0 legacy Mesh_Build_*.asset), Nodes/ (11 Blender FBXs incl. NODE_DryGrass.fbx w/ slope grounding & explicit foliage card UVs, 0 legacy Mesh_Node_*.asset), plus creatures & 6-region terrain
+│   ├── Meshes/              # Character/ (CHAR_Survivor_Master.fbx 70-bone Humanoid w/ normalized body Bone Rolls, 30 finger bones, 14 hair bones & RightHand_PalmSocket, CHAR_Survivor_FPArms.fbx 5-finger FP rig w/ ViewmodelPalmSocket, EmberIsle_Survivor3P/FPArms AnimatorControllers), Boats/ (BOAT_WoodenRaft.fbx 1730 tris, BOAT_ExplorerSailboat.fbx 1712 tris w/ closed double-sided SailMesh, bow brazier stanchion & solid transom), Items/ (336 Blender FBX props: 335/335 ItemDataSO + PROP_Station_CookingPot.fbx, 0 legacy Mesh_Item_*.asset), BuildPieces/ (14 Blender FBXs incl. BUILD_DeadfallHeavyLog.fbx, 0 legacy Mesh_Build_*.asset), Nodes/ (11 Blender FBXs incl. NODE_DryGrass.fbx w/ slope grounding & explicit foliage card UVs, 0 legacy Mesh_Node_*.asset), plus creatures & 6-region terrain
 │   ├── Textures/PBR/        # 45 seamless calibrated PBR triplets (+ DryGrass_Straw matte <= 0.24, Foliage_DryGrass alpha-cutout pair) + StudioSoftbox.cubemap
 │   └── UI/                  # 29 supersampled 2x UI frames, rings, pills, category/vital icons + ItemIcons/ (265 baked 256x256 transparent 3D PBR item sprite icons)
 ├── Config/
 │   ├── Modes/               # SurvivalModeConfigSO (Survival, BloodMoonHardcore, CozySandbox w/ buildCostMultiplier & freeBuildCost)
 │   ├── Character/           # Default CharacterProfileSO asset (4 bodies, 8 hairs, 8 hair/skin tones, 5 eyes, 4 beards, 4 accessories, 6 outfits)
-│   ├── Items/               # 265 ItemDataSO assets (33 base/Stage 3 + 50 Batch 1 + 50 Batch 2 + 130 Batch 3 + WoodenRaft & ExplorerSailboat deployables)
-│   ├── Recipes/             # 190 CraftingRecipeSO assets (22 base/Stage 3 + 32 Batch 1 + 34 Batch 2 + 100 Batch 3 + WoodenRaft & ExplorerSailboat)
+│   ├── Items/               # 335 ItemDataSO assets (265 v33c + 70 v34 tools, rods, baits, cordage & strata drops)
+│   ├── Recipes/             # 262 CraftingRecipeSO assets (190 v33c + 72 v34 recipes incl. cordage, Saw milling, tools, rods & baits)
 │   ├── BuildPieces/         # 14 BuildPieceDataSO assets (incl. interactive CookingPot & 16-slot StorageChest)
 │   ├── Events/              # Dedicated SO Event Channel assets (incl. Ev_CookingPotSnapshot/Action, Ev_ChestSnapshot/Action, Ev_GraphicsSettingsSnapshot/Action, UI/Craft/Toast/Badge/Character channels)
 │   └── GameFeelConfig.asset # GameFeelConfigSO (incl. torch light intensity/range/flicker, hair spring & foot IK tuning)

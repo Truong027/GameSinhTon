@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_BronzeSickle
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: BronzeSickle
+  displayName: Bronze Sickle
+  description: Hardened bronze crescent blade (2.8m AoE).
+  category: 1
+  meshShape: 287
+  tier: 2
+  harvestTierRequired: 0
+  accentColor: {r: 0.76, g: 0.58, b: 0.3, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: e20e4d08a18e35247a5cd26bb8369ffe, type: 3}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 190
+  toolSpecialty: 5
+  attackDamage: 21
+  treeDamageMultiplier: 1.8
+  rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 2.7
+  harvestAreaRadius: 2.8
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
+  useCooldown: 0.35
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  deployBoatKind: 0
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.82
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
+  itemMesh: {fileID: -7859766233475611502, guid: 32b2387e1a6b68542a72d9e2628cf1ec, type: 3}
+  worldPrefab: {fileID: 6003751878946306424, guid: 4e051a44146652547ac2f6ab474992d2, type: 3}
+  viewmodelPrefab: {fileID: 8102457705713548150, guid: c445168b780dfe841bc9ddf99f280999, type: 3}

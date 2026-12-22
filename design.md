@@ -14,7 +14,7 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 265 Active Assets)
+## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 335 Active Assets)
 ### A. Core & Stage 3 Set (`#1–#33`)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|

@@ -448,6 +448,134 @@ namespace EmberIsle.Core
     }
 
     /// <summary>
+    /// Minecraft-style geological strata classifier:
+    /// Biome-calibrated soft overburden (Sand 5.0-6.5m, Soil 3.5-5.0m, SwampMud 4.0-5.5m, Gravel 1.0-2.2m)
+    /// dug rapidly with Shovels before hitting Stone/Granite/Basalt layers (Pickaxe required).
+    /// Zero GC allocations.
+    /// </summary>
+    public static class VoxelStrataClassifier
+    {
+        public static bool IsSoftOverburden(VoxelStratumKind s)
+        {
+            return s == VoxelStratumKind.Soil ||
+                   s == VoxelStratumKind.Sand ||
+                   s == VoxelStratumKind.SwampMud ||
+                   s == VoxelStratumKind.Gravel;
+        }
+
+        public static float GetOverburdenThickness(OpenWorldBiome biome, float wx, float wz, int seed)
+        {
+            float n = WorldDensitySampler.Hash01(Mathf.FloorToInt(wx * 0.15f), 29, Mathf.FloorToInt(wz * 0.15f), seed + 4409);
+            switch (biome)
+            {
+                case OpenWorldBiome.TropicalCoast:
+                case OpenWorldBiome.Desert:
+                    return Mathf.Lerp(5.0f, 6.5f, n);
+                case OpenWorldBiome.Swamp:
+                    return Mathf.Lerp(4.0f, 5.5f, n);
+                case OpenWorldBiome.HighlandPeaks:
+                case OpenWorldBiome.AncientTemple:
+                case OpenWorldBiome.DarkCursedLand:
+                case OpenWorldBiome.AshenCaldera:
+                    return Mathf.Lerp(1.0f, 2.2f, n);
+                default:
+                    return Mathf.Lerp(3.5f, 5.0f, n);
+            }
+        }
+
+        public static VoxelStratumKind Classify(
+            Vector3 worldPos,
+            int seed,
+            out float overburdenDepth,
+            out float depthBelowSurface,
+            out int minPickaxeTier)
+        {
+            if (worldPos.y <= WorldTerrainConfig.BedrockY + 0.5f)
+            {
+                overburdenDepth = 0f;
+                depthBelowSurface = 999f;
+                minPickaxeTier = 99;
+                return VoxelStratumKind.Bedrock;
+            }
+
+            BiomeSample bio = BiomeFieldSampler.Sample(worldPos.x, worldPos.z, seed);
+            float surfY = WorldDensitySampler.SampleSurfaceHeight(worldPos.x, worldPos.z, seed);
+            overburdenDepth = GetOverburdenThickness(bio.biome, worldPos.x, worldPos.z, seed);
+            depthBelowSurface = surfY - worldPos.y;
+
+            if (depthBelowSurface <= overburdenDepth)
+            {
+                minPickaxeTier = 0;
+                switch (bio.biome)
+                {
+                    case OpenWorldBiome.TropicalCoast:
+                    case OpenWorldBiome.Desert:
+                        return VoxelStratumKind.Sand;
+                    case OpenWorldBiome.Swamp:
+                        return VoxelStratumKind.SwampMud;
+                    case OpenWorldBiome.HighlandPeaks:
+                    case OpenWorldBiome.AncientTemple:
+                    case OpenWorldBiome.DarkCursedLand:
+                    case OpenWorldBiome.AshenCaldera:
+                        return VoxelStratumKind.Gravel;
+                    default:
+                        return VoxelStratumKind.Soil;
+                }
+            }
+
+            if (worldPos.y > -35f)
+            {
+                minPickaxeTier = 0;
+                return VoxelStratumKind.Stone;
+            }
+            if (worldPos.y > -80f)
+            {
+                minPickaxeTier = 1;
+                return VoxelStratumKind.Granite;
+            }
+            minPickaxeTier = 2;
+            return VoxelStratumKind.Basalt;
+        }
+
+        public static void ResolveOverburdenDrop(
+            VoxelStratumKind stratum,
+            Vector3 worldPos,
+            int seed,
+            int editOrdinal,
+            out string primaryId,
+            out string bonusId,
+            out int bonusCount)
+        {
+            int hx = Mathf.FloorToInt(worldPos.x * 2f);
+            int hy = Mathf.FloorToInt(worldPos.y * 2f);
+            int hz = Mathf.FloorToInt(worldPos.z * 2f);
+            float roll = WorldDensitySampler.Hash01(hx, hy, hz, seed + editOrdinal * 71 + 1907);
+
+            bonusId = null;
+            bonusCount = 0;
+            switch (stratum)
+            {
+                case VoxelStratumKind.Sand:
+                    primaryId = "SandPile";
+                    if (roll < 0.12f) { bonusId = roll < 0.06f ? "Clay" : "SaltCrystal"; bonusCount = 1; }
+                    break;
+                case VoxelStratumKind.SwampMud:
+                    primaryId = "Clay";
+                    if (roll < 0.35f) { bonusId = "SoilClod"; bonusCount = 1; }
+                    break;
+                case VoxelStratumKind.Gravel:
+                    primaryId = "GravelPile";
+                    if (roll < 0.25f) { bonusId = roll < 0.12f ? "FlintStone" : "Cobblestone"; bonusCount = 1; }
+                    break;
+                default:
+                    primaryId = "SoilClod";
+                    if (roll < 0.15f) { bonusId = roll < 0.08f ? "Clay" : "FlintStone"; bonusCount = 1; }
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
     /// Depth-stratified ore &amp; gem table: deeper strata yield rarer spawns with higher-value resources.
     /// </summary>
     public static class OreStratificationTable

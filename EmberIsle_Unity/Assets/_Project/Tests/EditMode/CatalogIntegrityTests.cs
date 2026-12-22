@@ -805,7 +805,7 @@ namespace EmberIsle.Tests.EditMode
             Assert.IsNotNull(rn, "Node_DryGrass must include ResourceNode.");
             var so = new SerializedObject(rn);
             Assert.AreEqual((int)ResourceNodeKind.DryGrass, so.FindProperty("_nodeKind").enumValueIndex);
-            Assert.IsFalse(so.FindProperty("_allowDirectHarvestInteract").boolValue, "DryGrass must be chopped with Axe/Machete (no direct [E] harvest).");
+            Assert.IsTrue(so.FindProperty("_allowDirectHarvestInteract").boolValue, "DryGrass must support direct [E] plucking (v34a) and [LMB] cutting with x2 Shears/Sickle bonus.");
             Assert.AreEqual(2, so.FindProperty("_dropCount").intValue);
             Assert.AreEqual(4, so.FindProperty("_dropCountMax").intValue);
 

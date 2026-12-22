@@ -26,9 +26,17 @@ namespace EmberIsle.Core
         public float maxDurability = 100f;
 
         [Header("Tool / Weapon / Light")]
+        public ToolSpecialtyKind toolSpecialty;
         public float attackDamage = 8f;
         public float treeDamageMultiplier = 1f;
         public float rockDamageMultiplier = 1f;
+        public float foliageHarvestMultiplier = 1f;
+        public float harvestAreaRadius;
+        public float soilDigMultiplier = 1f;
+        public float fishingBiteSpeedBonus;
+        public float fishingRareLuckBonus;
+        public bool isFishingBait;
+        public float baitLuckBonus;
         public float useCooldown = 0.45f;
         public float warmthAura;
         public bool repelsShadowStalkers;

@@ -44,6 +44,12 @@ namespace EmberIsle.Gameplay
                 new List<Matrix4x4>(32),
                 new List<Matrix4x4>(32)
             };
+            public readonly List<long>[] layerHashes =
+            {
+                new List<long>(48),
+                new List<long>(32),
+                new List<long>(32)
+            };
         }
 
         private WorldChunkManager _chunkManager;
@@ -61,6 +67,7 @@ namespace EmberIsle.Gameplay
         private readonly List<FoliageChunkBucket> _activeFoliageChunkList = new List<FoliageChunkBucket>(128);
 
         private readonly HashSet<long> _harvestedHashes = new HashSet<long>();
+        private readonly HashSet<long> _harvestedFoliageHashes = new HashSet<long>();
         private readonly Matrix4x4[] _batchMatrices = new Matrix4x4[MaxBatchInstances];
         private RenderParams[] _renderParams = new RenderParams[FoliageLayerCount];
         private bool _paramsReady;
@@ -74,6 +81,7 @@ namespace EmberIsle.Gameplay
         public int ActiveStreamedNodes { get; private set; }
         public int ActiveGpuInstanceCount { get; private set; }
         public int HarvestedHashCount => _harvestedHashes.Count;
+        public int HarvestedFoliageHashCount => _harvestedFoliageHashes.Count;
         public float FoliageDensityScale => _foliageDensityScale;
 
         public void ApplyFoliageDensity(float density01, int nodeRadius)
@@ -256,7 +264,7 @@ namespace EmberIsle.Gameplay
             RefreshChunksAround(cXZ, maxNewNodeChunks: 200, maxNewFoliageChunks: 200);
         }
 
-        public void ResetForSeed(int newSeed, List<long> harvestedHashes = null)
+        public void ResetForSeed(int newSeed, List<long> harvestedHashes = null, List<long> harvestedFoliageHashes = null)
         {
             _worldSeed = newSeed != 0 ? newSeed : WorldTerrainConfig.CanonicalSeed;
             ClearAllActive();
@@ -266,6 +274,14 @@ namespace EmberIsle.Gameplay
                 for (int i = 0; i < harvestedHashes.Count; i++)
                 {
                     _harvestedHashes.Add(harvestedHashes[i]);
+                }
+            }
+            _harvestedFoliageHashes.Clear();
+            if (harvestedFoliageHashes != null)
+            {
+                for (int i = 0; i < harvestedFoliageHashes.Count; i++)
+                {
+                    _harvestedFoliageHashes.Add(harvestedFoliageHashes[i]);
                 }
             }
             _lastCenterChunkXZ = new Vector2Int(int.MinValue, int.MinValue);
@@ -294,6 +310,186 @@ namespace EmberIsle.Gameplay
             _harvestedHashes.Clear();
             if (src == null) return;
             for (int i = 0; i < src.Count; i++) _harvestedHashes.Add(src[i]);
+        }
+
+        public void ExportHarvestedFoliageHashes(List<long> dst)
+        {
+            if (dst == null) return;
+            dst.Clear();
+            foreach (long h in _harvestedFoliageHashes)
+            {
+                dst.Add(h);
+            }
+        }
+
+        public void ImportHarvestedFoliageHashes(List<long> src)
+        {
+            _harvestedFoliageHashes.Clear();
+            if (src == null) return;
+            for (int i = 0; i < src.Count; i++) _harvestedFoliageHashes.Add(src[i]);
+        }
+
+        /// <summary>
+        /// Zero-GC ray-to-instance query for GPU-instanced FreshGrass (layer 0) and DryGrass (layer 2).
+        /// </summary>
+        public bool TryQueryInstancedFoliageTarget(
+            Vector3 rayOriginLocal,
+            Vector3 rayDir,
+            float maxDist,
+            out int hitLayer,
+            out Vector2Int chunkCoord,
+            out int instanceIndex,
+            out Vector3 tuftLocalPos,
+            out long tuftHash)
+        {
+            hitLayer = -1;
+            chunkCoord = default;
+            instanceIndex = -1;
+            tuftLocalPos = Vector3.zero;
+            tuftHash = 0;
+            if (_activeFoliageChunks.Count == 0 || maxDist <= 0.1f) return false;
+
+            float dirLenSq = rayDir.sqrMagnitude;
+            if (dirLenSq < 1e-6f) return false;
+            float invLen = 1f / Mathf.Sqrt(dirLenSq);
+            Vector3 dir = rayDir * invLen;
+
+            Vector3 originShift = _floatingOrigin != null ? _floatingOrigin.WorldOriginOffset : Vector3.zero;
+            Vector3 wOrigin = rayOriginLocal + originShift;
+            Vector2Int centerC = WorldToChunkXZ(wOrigin);
+
+            float bestAlong = maxDist + 0.01f;
+            float hitRadiusSq = 0.78f * 0.78f;
+
+            for (int dz = -1; dz <= 1; dz++)
+            {
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var key = new Vector2Int(centerC.x + dx, centerC.y + dz);
+                    if (!_activeFoliageChunks.TryGetValue(key, out FoliageChunkBucket bucket)) continue;
+
+                    for (int l = 0; l <= 2; l += 2) // 0=FreshGrass, 2=DryGrass
+                    {
+                        List<Matrix4x4> mats = bucket.layerMatrices[l];
+                        List<long> hashes = bucket.layerHashes[l];
+                        int n = mats.Count;
+                        for (int i = 0; i < n; i++)
+                        {
+                            Matrix4x4 m = mats[i];
+                            Vector3 posLocal = new Vector3(m.m03 - originShift.x, m.m13 - originShift.y + 0.32f, m.m23 - originShift.z);
+                            Vector3 toTuft = posLocal - rayOriginLocal;
+                            float along = Vector3.Dot(toTuft, dir);
+                            if (along < 0.25f || along > maxDist || along >= bestAlong) continue;
+                            float perpSq = toTuft.sqrMagnitude - along * along;
+                            if (perpSq <= hitRadiusSq)
+                            {
+                                bestAlong = along;
+                                hitLayer = l;
+                                chunkCoord = key;
+                                instanceIndex = i;
+                                tuftLocalPos = posLocal;
+                                tuftHash = i < hashes.Count ? hashes[i] : 0L;
+                            }
+                        }
+                    }
+                }
+            }
+            return hitLayer >= 0;
+        }
+
+        /// <summary>
+        /// Zero-GC swap-remove harvest of a single GPU-instanced foliage tuft.
+        /// </summary>
+        public bool TryHarvestInstancedFoliage(Vector2Int chunkCoord, int layer, int instanceIndex, out Vector3 harvestedLocalPos)
+        {
+            harvestedLocalPos = Vector3.zero;
+            if (layer < 0 || layer >= FoliageLayerCount) return false;
+            if (!_activeFoliageChunks.TryGetValue(chunkCoord, out FoliageChunkBucket bucket)) return false;
+
+            List<Matrix4x4> mats = bucket.layerMatrices[layer];
+            List<long> hashes = bucket.layerHashes[layer];
+            if (instanceIndex < 0 || instanceIndex >= mats.Count) return false;
+
+            Vector3 originShift = _floatingOrigin != null ? _floatingOrigin.WorldOriginOffset : Vector3.zero;
+            Matrix4x4 m = mats[instanceIndex];
+            harvestedLocalPos = new Vector3(m.m03 - originShift.x, m.m13 - originShift.y + 0.20f, m.m23 - originShift.z);
+
+            if (instanceIndex < hashes.Count)
+            {
+                long h = hashes[instanceIndex];
+                if (h != 0L) _harvestedFoliageHashes.Add(h);
+            }
+
+            int last = mats.Count - 1;
+            if (instanceIndex != last)
+            {
+                mats[instanceIndex] = mats[last];
+                if (last < hashes.Count && instanceIndex < hashes.Count) hashes[instanceIndex] = hashes[last];
+            }
+            mats.RemoveAt(last);
+            if (last < hashes.Count) hashes.RemoveAt(last);
+            ActiveGpuInstanceCount = Mathf.Max(0, ActiveGpuInstanceCount - 1);
+            return true;
+        }
+
+        /// <summary>
+        /// Zero-GC AoE swath harvest for Sickles across nearby foliage chunks.
+        /// </summary>
+        public int HarvestInstancedFoliageInRadius(
+            Vector3 centerLocal,
+            float radius,
+            bool includeFreshGrass,
+            bool includeDryGrass,
+            out int freshCount,
+            out int dryCount)
+        {
+            freshCount = 0;
+            dryCount = 0;
+            if (radius <= 0.1f || _activeFoliageChunks.Count == 0) return 0;
+
+            float radSq = radius * radius;
+            Vector3 originShift = _floatingOrigin != null ? _floatingOrigin.WorldOriginOffset : Vector3.zero;
+            Vector3 wCenter = centerLocal + originShift;
+            Vector2Int cMin = WorldToChunkXZ(new Vector3(wCenter.x - radius, 0f, wCenter.z - radius));
+            Vector2Int cMax = WorldToChunkXZ(new Vector3(wCenter.x + radius, 0f, wCenter.z + radius));
+
+            for (int cz = cMin.y; cz <= cMax.y; cz++)
+            {
+                for (int cx = cMin.x; cx <= cMax.x; cx++)
+                {
+                    if (!_activeFoliageChunks.TryGetValue(new Vector2Int(cx, cz), out FoliageChunkBucket bucket)) continue;
+                    for (int l = 0; l <= 2; l += 2)
+                    {
+                        if (l == 0 && !includeFreshGrass) continue;
+                        if (l == 2 && !includeDryGrass) continue;
+                        List<Matrix4x4> mats = bucket.layerMatrices[l];
+                        List<long> hashes = bucket.layerHashes[l];
+                        for (int i = mats.Count - 1; i >= 0; i--)
+                        {
+                            Matrix4x4 m = mats[i];
+                            float dx = m.m03 - wCenter.x;
+                            float dy = m.m13 - wCenter.y;
+                            float dz = m.m23 - wCenter.z;
+                            if (dx * dx + dz * dz <= radSq && Mathf.Abs(dy) <= 2.8f)
+                            {
+                                if (i < hashes.Count && hashes[i] != 0L) _harvestedFoliageHashes.Add(hashes[i]);
+                                int last = mats.Count - 1;
+                                if (i != last)
+                                {
+                                    mats[i] = mats[last];
+                                    if (last < hashes.Count && i < hashes.Count) hashes[i] = hashes[last];
+                                }
+                                mats.RemoveAt(last);
+                                if (last < hashes.Count) hashes.RemoveAt(last);
+                                ActiveGpuInstanceCount = Mathf.Max(0, ActiveGpuInstanceCount - 1);
+                                if (l == 0) freshCount++;
+                                else dryCount++;
+                            }
+                        }
+                    }
+                }
+            }
+            return freshCount + dryCount;
         }
 
         private void ClearAllActive()
@@ -470,7 +666,11 @@ namespace EmberIsle.Gameplay
         {
             FoliageChunkBucket bucket = _foliageBucketPool.Count > 0 ? _foliageBucketPool.Pop() : new FoliageChunkBucket();
             bucket.coord = cCoord;
-            for (int l = 0; l < FoliageLayerCount; l++) bucket.layerMatrices[l].Clear();
+            for (int l = 0; l < FoliageLayerCount; l++)
+            {
+                bucket.layerMatrices[l].Clear();
+                bucket.layerHashes[l].Clear();
+            }
 
             float baseX = cCoord.x * WorldTerrainConfig.ChunkSizeXZ;
             float baseZ = cCoord.y * WorldTerrainConfig.ChunkSizeXZ;
@@ -522,11 +722,15 @@ namespace EmberIsle.Gameplay
                     float scaleXZ = Mathf.Lerp(1.05f, 1.75f, WorldDensitySampler.Hash01(i, cCoord.y, cCoord.x, _worldSeed + 2203));
                     float scaleY = Mathf.Lerp(0.90f, 1.50f, WorldDensitySampler.Hash01(cCoord.x, i * 5, cCoord.y, _worldSeed + 3491));
 
+                    long tuftHash = ComputeFoliageHash(_worldSeed, cCoord.x, cCoord.y, layer, i);
+                    if (_harvestedFoliageHashes.Contains(tuftHash)) continue;
+
                     Matrix4x4 m = Matrix4x4.TRS(
                         new Vector3(wx, s.elevation - 0.08f, wz),
                         Quaternion.Euler(0f, yaw, 0f),
                         new Vector3(scaleXZ, scaleY, scaleXZ));
                     bucket.layerMatrices[layer].Add(m);
+                    bucket.layerHashes[layer].Add(tuftHash);
                     ActiveGpuInstanceCount++;
                 }
             }
@@ -663,6 +867,7 @@ namespace EmberIsle.Gameplay
             {
                 ActiveGpuInstanceCount = Mathf.Max(0, ActiveGpuInstanceCount - bucket.layerMatrices[l].Count);
                 bucket.layerMatrices[l].Clear();
+                bucket.layerHashes[l].Clear();
             }
             _foliageBucketPool.Push(bucket);
         }
@@ -683,6 +888,18 @@ namespace EmberIsle.Gameplay
                 h = (h ^ cz) * 1442695040888963407L;
                 h = (h ^ idx) * 2862933555777941757L;
                 return h == 0 ? 1L : h;
+            }
+        }
+
+        private static long ComputeFoliageHash(int seed, int cx, int cz, int layer, int idx)
+        {
+            unchecked
+            {
+                long h = (seed ^ 0x5F3759DF) * 1099511628211L;
+                h = (h ^ cx) * 6364136223846793005L;
+                h = (h ^ cz) * 1442695040888963407L;
+                h = (h ^ (layer * 7919 + idx)) * 2862933555777941757L;
+                return h == 0 ? 2L : h;
             }
         }
     }

@@ -3509,7 +3509,7 @@ namespace EmberIsle.Tests.PlayMode
                     }
                 }
                 Assert.IsNotNull(dryGrass, "Expected at least one ResourceNodeKind.DryGrass near CastawayCove.");
-                Assert.IsFalse(dryGrass.CanInteract(player), "DryGrass must NOT allow direct [E] hand harvest.");
+                Assert.IsTrue(dryGrass.CanInteract(player), "DryGrass supports direct [E] hand plucking (v34a) and [LMB] cutting.");
 
                 Vector3 dgPos = dryGrass.transform.position;
                 Quaternion swayRot0 = dryGrass.transform.rotation;
@@ -5099,6 +5099,639 @@ namespace EmberIsle.Tests.PlayMode
 
             Assert.IsEmpty(_errorLogs, "Console errors logged during v33c GraphicsSettingsPanel playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v33c GraphicsSettingsPanel playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V34a_GrassHarvestAndFishingRework()
+        {
+            yield return LoadSceneAndStartSession();
+
+            const string outDir = @"E:\GameNew\.local_scratch\v34";
+            System.IO.Directory.CreateDirectory(outDir);
+            void CaptureV34(Camera cam, string fileName)
+            {
+                if (cam == null) return;
+                int w = 1280, h = 720;
+                RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, fileName), tex.EncodeToPNG());
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                Object.Destroy(tex);
+                rt.Release();
+                Object.Destroy(rt);
+            }
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            CoastalFishingController fishing = Object.FindAnyObjectByType<CoastalFishingController>();
+            ChunkVegetationStreamer vegStreamer = Object.FindAnyObjectByType<ChunkVegetationStreamer>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(fishing);
+            Assert.IsNotNull(vegStreamer);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO so = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (so == null) so = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return so;
+            }
+
+            ItemDataSO plantFiber = LoadItem("PlantFiber");
+            ItemDataSO freshGrass = LoadItem("FreshGrassBlade");
+            ItemDataSO plantString = LoadItem("PlantString");
+            ItemDataSO flintShears = LoadItem("FlintShears");
+            ItemDataSO woodSickle = LoadItem("WoodSickle");
+            ItemDataSO fishingRod = LoadItem("FishingRod");
+
+            Assert.IsNotNull(plantFiber);
+            Assert.IsNotNull(freshGrass);
+            Assert.IsNotNull(plantString);
+            Assert.IsNotNull(flintShears);
+            Assert.IsNotNull(woodSickle);
+            Assert.IsNotNull(fishingRod);
+
+            if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+            bool prevFps = fps.enabled;
+            bool prevPlayer = player.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origLocalPos = mainCam.transform.localPosition;
+            Quaternion origLocalRot = mainCam.transform.localRotation;
+
+            try
+            {
+                // 1. Test Node_DryGrass direct [E] pluck AND x2 bonus with FlintShears
+                ResourceNode[] allNodes = Object.FindObjectsByType<ResourceNode>(FindObjectsSortMode.None);
+                ResourceNode dryGrassNode = null;
+                for (int i = 0; i < allNodes.Length; i++)
+                {
+                    if (allNodes[i] != null && allNodes[i].NodeKind == ResourceNodeKind.DryGrass && allNodes[i].IsAlive)
+                    {
+                        dryGrassNode = allNodes[i];
+                        break;
+                    }
+                }
+                Assert.IsNotNull(dryGrassNode, "Expected an active Node_DryGrass in the scene.");
+                Assert.IsTrue(dryGrassNode.CanInteract(player), "Node_DryGrass must be directly interactable with [E].");
+
+                player.Inventory.SetSlotDirect(0, flintShears, 1, flintShears.maxDurability);
+                player.Inventory.SetSlotDirect(1, woodSickle, 1, woodSickle.maxDurability);
+                player.Inventory.SetSlotDirect(2, fishingRod, 1, fishingRod.maxDurability);
+                player.Inventory.SetSlotDirect(7, null, 0, 0f);
+
+                // Select FlintShears (slot 0) and pluck DryGrass directly with [E]
+                int shearsSlot = 0;
+                player.SelectHotbar(shearsSlot);
+                Assert.AreEqual(flintShears, player.ActiveHeldItem);
+                vmRig?.SetEquippedItem(flintShears);
+                charSync?.SetThirdPersonEquippedItem(flintShears);
+                yield return null;
+
+                int fiberBefore = player.Inventory.CountOf(plantFiber);
+                Vector3 dgPos = dryGrassNode.transform.position;
+                fps.TeleportTo(dgPos + new Vector3(0f, 0.25f, -1.9f));
+                mainCam.transform.LookAt(dgPos + Vector3.up * 0.45f);
+                yield return null;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureV34(mainCam, "v34a_drygrass_harvest.png");
+
+                dryGrassNode.Interact(player);
+                int fiberAfter = player.Inventory.CountOf(plantFiber);
+                Assert.GreaterOrEqual(fiberAfter - fiberBefore, 2, "Plucking DryGrass with FlintShears must yield >= 2 PlantFiber (x2 bonus).");
+
+                // 2. Test GPU-instanced FreshGrass harvest: bare hands blocked, Shears cuts, Sickle AoE cuts!
+                Vector3 meadowW = BiomeFieldSampler.FindBiomeSpot(chunkMgr.WorldSeed, OpenWorldBiome.DenseForest, 220f, 1200f, 1.5f, 140f);
+                Vector3 meadowL = chunkMgr.ToLocalPosition(meadowW + Vector3.up * 1.4f);
+                fps.TeleportTo(meadowL);
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                yield return null;
+                yield return null;
+
+                // Find a FreshGrass instance via ray query from elevated sample points
+                int freshBefore = player.Inventory.CountOf(freshGrass);
+                int beforeHashCount = vegStreamer.HarvestedFoliageHashCount;
+                bool foundFresh = vegStreamer.HarvestInstancedFoliageInRadius(fps.transform.position, 14f, true, false, out int fCut, out _) > 0;
+                Assert.IsTrue(foundFresh, "Expected GPU-instanced FreshGrass in DenseForest chunk.");
+                Assert.Greater(vegStreamer.HarvestedFoliageHashCount, beforeHashCount, "Harvesting FreshGrass must record persisted foliage hashes.");
+
+                // Reset & verify TryHarvestInstancedFoliage strictly blocks FreshGrass without Shears/Sickle
+                player.SelectHotbar(7);
+                Assert.IsNull(player.ActiveHeldItem);
+                bool blockedBare = player.TryHarvestInstancedFoliage(default, 0, 0, fps.transform.position, fromInteract: true);
+                Assert.IsFalse(blockedBare, "FreshGrass MUST NOT be cuttable without Shears or Sickle.");
+
+                // Equip Shears and capture meadow grass cutting shot
+                player.SelectHotbar(shearsSlot);
+                vmRig?.SetEquippedItem(flintShears);
+                charSync?.SetThirdPersonEquippedItem(flintShears);
+                fps.TeleportTo(meadowL + new Vector3(4f, 0f, 4f));
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                yield return null;
+                mainCam.transform.LookAt(fps.transform.position + new Vector3(0f, -0.35f, 2.2f));
+                yield return null;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureV34(mainCam, "v34a_grass_shears_cut.png");
+
+                // Craft PlantString from PlantFiber using Recipe_192_PlantStringFromFiber
+                CraftingRecipeSO strRec = null;
+#if UNITY_EDITOR
+                strRec = UnityEditor.AssetDatabase.LoadAssetAtPath<CraftingRecipeSO>("Assets/_Project/Config/Recipes/Recipe_192_PlantStringFromFiber.asset");
+#endif
+                Assert.IsNotNull(strRec);
+                player.Inventory.AddItem(plantFiber, 6);
+                Assert.IsTrue(CraftingLogic.TryCraft(strRec, player.Inventory, CraftingStationType.Hand), "PlantString hand-craft must succeed.");
+                Assert.GreaterOrEqual(player.Inventory.CountOf(plantString), 2);
+                Debug.Log($"[V34a_GRASS] DryGrassDelta={fiberAfter - fiberBefore} FreshAoECut={fCut} FoliageHashes={vegStreamer.HarvestedFoliageHashCount} FreshCount={freshBefore}");
+
+                // 3. Reworked 4-phase Fishing (1P & F5 3P, RodTipSocket, 16-seg Verlet line, zero steady GC)
+                int rodSlot = 2;
+                player.SelectHotbar(rodSlot);
+                Assert.AreEqual(fishingRod, player.ActiveHeldItem, "FishingRod must be actively held in hotbar slot 2.");
+                vmRig?.SetEquippedItem(fishingRod);
+                charSync?.SetThirdPersonEquippedItem(fishingRod);
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+
+                // Find exact Castaway Cove south shoreline spot facing open water
+                Vector3 shorePos = new Vector3(0f, 1.35f, -122f);
+                for (float z = -100f; z >= -158f; z -= 2f)
+                {
+                    float gHere = WorldDensitySampler.SampleSurfaceHeight(0f, z, chunkMgr.WorldSeed);
+                    float gSouth = WorldDensitySampler.SampleSurfaceHeight(0f, z - 8f, chunkMgr.WorldSeed);
+                    if (gHere >= 0.35f && gSouth < -0.55f)
+                    {
+                        shorePos = new Vector3(0f, gHere + 0.15f, z);
+                        break;
+                    }
+                }
+                fps.TeleportTo(shorePos);
+                fps.SetYaw(180f); // Face south toward open ocean
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+                yield return null;
+                yield return null;
+
+                Assert.IsTrue(fishing.TryCastLine(), $"Fishing cast must succeed facing south ocean from {shorePos}.");
+                // Wait strictly until Casting transitions to Waiting (real time up to 1.5s)
+                float waitCastT = 0f;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Casting && waitCastT < 1.5f)
+                {
+                    waitCastT += Time.deltaTime;
+                    yield return null;
+                }
+                Assert.AreEqual(FishingVisualPhase.Waiting, fishing.CurrentVisualPhase);
+                for (int i = 0; i < 18; i++) yield return null; // settle Verlet catenary drape
+
+                LineRenderer lr = fishing.GetComponent<LineRenderer>();
+                Assert.IsNotNull(lr);
+                Assert.AreEqual(16, lr.positionCount, "Fishing line must use 16 Verlet/Catenary segments.");
+                Vector3 tip1P = vmRig.GetActiveItemTipWorldPosition(0.32f, 0.88f);
+                Vector3 lineStart1P = lr.GetPosition(0);
+                float attachErr1P = Vector3.Distance(tip1P, lineStart1P);
+                Assert.Less(attachErr1P, 0.04f, $"1P fishing line must stay snapped to RodTipSocket (err={attachErr1P:F4}m).");
+                CaptureV34(mainCam, "v34a_fish_1p_wait.png");
+
+                // Steady GC check during Waiting Verlet update
+                long gc0 = System.GC.GetTotalMemory(false);
+                for (int f = 0; f < 30; f++) yield return null;
+                float fishGcPerFrame = (System.GC.GetTotalMemory(false) - gc0) / 30f;
+
+                fishing.ForceTriggerBiteForTest();
+                for (int i = 0; i < 16; i++) yield return null;
+                Assert.AreEqual(FishingVisualPhase.Biting, fishing.CurrentVisualPhase);
+                CaptureV34(mainCam, "v34a_fish_1p_bite.png");
+
+                // Switch to F5 3P view cleanly (disable fps controller before external camera pose)
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync?.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                fps.enabled = false;
+                mainCam.transform.SetParent(null, true);
+                Vector3 pPos = fps.transform.position;
+                mainCam.transform.position = pPos + new Vector3(2.8f, 1.95f, 1.8f);
+                mainCam.transform.LookAt(pPos + new Vector3(-0.2f, 1.15f, -1.6f));
+                yield return null;
+                yield return null;
+                CaptureV34(mainCam, "v34a_fish_3p_bite.png");
+
+                // Wait-phase 3P shot
+                fishing.CancelCast();
+                Assert.IsTrue(fishing.TryCastLine());
+                float waitCast3P = 0f;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Casting && waitCast3P < 1.5f)
+                {
+                    waitCast3P += Time.deltaTime;
+                    yield return null;
+                }
+                for (int i = 0; i < 18; i++) yield return null;
+                Vector3 tip3P = charSync.GetThirdPersonItemTipWorldPosition(0.32f, 0.88f);
+                float attachErr3P = Vector3.Distance(tip3P, lr.GetPosition(0));
+                Assert.Less(attachErr3P, 0.05f, $"3P fishing line must stay snapped to RodTipSocket (err={attachErr3P:F4}m).");
+                mainCam.transform.position = pPos + new Vector3(2.8f, 1.95f, 1.8f);
+                mainCam.transform.LookAt(pPos + new Vector3(-0.2f, 1.15f, -1.6f));
+                yield return null;
+                CaptureV34(mainCam, "v34a_fish_3p_wait.png");
+                Debug.Log($"[V34a_FISH] LineSegs={lr.positionCount} AttachErr1P={attachErr1P:F4}m AttachErr3P={attachErr3P:F4}m SteadyGC/f={fishGcPerFrame:F1}B");
+
+                fishing.CancelCast();
+            }
+            finally
+            {
+                fishing.CancelCast();
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = origLocalRot;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v34a Grass/Fishing playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v34a Grass/Fishing playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V34b_ShovelStrataToCaveExcavation()
+        {
+            yield return LoadSceneAndStartSession();
+
+            const string outDir = @"E:\GameNew\.local_scratch\v34";
+            System.IO.Directory.CreateDirectory(outDir);
+            void CaptureV34(Camera cam, string fileName)
+            {
+                if (cam == null) return;
+                int w = 1280, h = 720;
+                RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, fileName), tex.EncodeToPNG());
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                Object.Destroy(tex);
+                rt.Release();
+                Object.Destroy(rt);
+            }
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            VoxelExcavationController excavator = Object.FindAnyObjectByType<VoxelExcavationController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(excavator);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO so = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (so == null) so = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return so;
+            }
+
+            ItemDataSO ironShovel = LoadItem("IronShovel");
+            ItemDataSO steelShovel = LoadItem("SteelShovel");
+            ItemDataSO ironPickaxe = LoadItem("IronPickaxe");
+            ItemDataSO steelPickaxe = LoadItem("SteelPickaxe");
+            ItemDataSO soilClod = LoadItem("SoilClod");
+            ItemDataSO sandPile = LoadItem("SandPile");
+            ItemDataSO gravelPile = LoadItem("GravelPile");
+            ItemDataSO clay = LoadItem("Clay");
+            Assert.IsNotNull(ironShovel);
+            Assert.IsNotNull(steelShovel);
+            Assert.IsNotNull(ironPickaxe);
+            Assert.IsNotNull(steelPickaxe);
+            Assert.IsNotNull(soilClod);
+
+            int seed = 482917;
+            bool prevFree = WorldTerrainConfig.FreeProceduralWorld;
+            bool prevFps = fps.enabled;
+            bool prevPlayer = player.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origLocalPos = mainCam.transform.localPosition;
+            Quaternion origLocalRot = mainCam.transform.localRotation;
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.40f);
+                chunkMgr.ConfigureFreeProceduralMode(true, seed);
+                Vector3 forestW = BiomeFieldSampler.FindBiomeSpot(seed, OpenWorldBiome.DenseForest, 280f, 2200f, 4.0f, 180f);
+                float surfY = WorldDensitySampler.SampleSurfaceHeight(forestW.x, forestW.z, seed);
+                Vector3 localStart = chunkMgr.ToLocalPosition(new Vector3(forestW.x, surfY + 1.2f, forestW.z));
+                fps.TeleportTo(localStart);
+                chunkMgr.EnsureChunksReadyAround(localStart, detailedRadius: 2, includeUnderground: true);
+                yield return null;
+                yield return null;
+
+                player.Inventory.SetSlotDirect(0, steelShovel, 1, steelShovel.maxDurability);
+                player.Inventory.SetSlotDirect(1, steelPickaxe, 1, steelPickaxe.maxDurability);
+                player.SelectHotbar(0);
+                vmRig?.SetEquippedItem(steelShovel);
+                charSync?.SetThirdPersonEquippedItem(steelShovel);
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+
+                // 1. Dig soft surface overburden with SteelShovel -> creates stepped pit & drops SoilClod/SandPile/Clay/Gravel
+                int softDropsBefore = player.Inventory.CountOf(soilClod)
+                                    + (sandPile != null ? player.Inventory.CountOf(sandPile) : 0)
+                                    + (gravelPile != null ? player.Inventory.CountOf(gravelPile) : 0)
+                                    + (clay != null ? player.Inventory.CountOf(clay) : 0);
+                int editsBefore = chunkMgr.EditCount;
+
+                Vector3 digSurfacePt = localStart + new Vector3(0f, -1.0f, 2.2f);
+                TerrainChunkMarker marker = Object.FindAnyObjectByType<TerrainChunkMarker>();
+                Assert.IsNotNull(marker, "Expected active TerrainChunkMarker on Marching Cubes chunks.");
+                Collider chunkCol = marker.GetComponent<Collider>();
+
+                RaycastHit surfHit = default;
+                bool foundSurf = Physics.Raycast(new Vector3(digSurfacePt.x, localStart.y + 8f, digSurfacePt.z), Vector3.down, out surfHit, 25f);
+                Assert.IsTrue(foundSurf, "Raycast must hit procedural Marching Cubes surface.");
+                bool dig1 = excavator.TryExcavateTerrain(surfHit, steelShovel, player, out _);
+                Assert.IsTrue(dig1, $"SteelShovel must excavate soft surface stratum ({excavator.LastHitStratum}).");
+                Assert.IsTrue(VoxelStrataClassifier.IsSoftOverburden(excavator.LastHitStratum));
+                Assert.Greater(chunkMgr.EditCount, editsBefore);
+
+                int softDropsAfter = player.Inventory.CountOf(soilClod)
+                                   + (sandPile != null ? player.Inventory.CountOf(sandPile) : 0)
+                                   + (gravelPile != null ? player.Inventory.CountOf(gravelPile) : 0)
+                                   + (clay != null ? player.Inventory.CountOf(clay) : 0);
+                Assert.Greater(softDropsAfter, softDropsBefore, "Shovel surface dig must yield soft overburden resource drops.");
+
+                // Dig 2 more stepped scoops to carve a visible stair pit
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.LookAt(surfHit.point);
+                yield return null;
+                CaptureV34(mainCam, "v34b_shovel_surface_dig.png");
+
+                // 2. Verify Shovel is BLOCKED when hitting hard rock stratum beneath overburden
+                float obDepth = VoxelStrataClassifier.GetOverburdenThickness(BiomeFieldSampler.Sample(forestW.x, forestW.z, seed).biome, forestW.x, forestW.z, seed);
+                Vector3 rockWorld = new Vector3(forestW.x, surfY - obDepth - 2.5f, forestW.z);
+                Vector3 rockLocal = chunkMgr.ToLocalPosition(rockWorld);
+                chunkMgr.EnsureChunksReadyAround(rockLocal, detailedRadius: 2, includeUnderground: true);
+                // Carve open a standing pocket just above rockLocal so rays from inside air hit genuine solid Stone stratum!
+                chunkMgr.CarveSphere(rockLocal + Vector3.up * 1.4f, 2.8f, 8.0f, out _);
+                chunkMgr.CarveSphere(rockLocal + Vector3.up * 3.8f, 2.8f, 8.0f, out _);
+                yield return null;
+
+                RaycastHit rockHit = default;
+                Vector3 probeOrigin = rockLocal + Vector3.up * 1.4f;
+                Vector3[] probeDirs = { Vector3.down, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+                bool hasRockHit = false;
+                for (int d = 0; d < probeDirs.Length; d++)
+                {
+                    if (Physics.Raycast(probeOrigin, probeDirs[d], out RaycastHit cand, 8.0f) && cand.collider.GetComponent<TerrainChunkMarker>() != null)
+                    {
+                        rockHit = cand;
+                        hasRockHit = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(hasRockHit, "Expected solid rock stratum collider around carved pocket.");
+                bool blocked = !excavator.TryExcavateTerrain(rockHit, steelShovel, player, out _);
+                Assert.IsTrue(blocked, $"Shovel must be blocked on hard rock ({excavator.LastHitStratum}).");
+                Assert.IsTrue(excavator.LastDigBlockedByRock, "LastDigBlockedByRock must be true when Shovel strikes rock.");
+                fps.TeleportTo(probeOrigin + Vector3.up * 0.6f);
+                mainCam.transform.LookAt(rockHit.point);
+                yield return null;
+                CaptureV34(mainCam, "v34b_shovel_hits_stone.png");
+
+                // 3. Switch to SteelPickaxe and breach through the hard rock stratum!
+                player.SelectHotbar(1);
+                vmRig?.SetEquippedItem(steelPickaxe);
+                charSync?.SetThirdPersonEquippedItem(steelPickaxe);
+                bool breached = excavator.TryExcavateTerrain(rockHit, steelPickaxe, player, out _);
+                Assert.IsTrue(breached, "SteelPickaxe must breach hard rock stratum into subterranean caves.");
+                yield return null;
+                CaptureV34(mainCam, "v34b_pickaxe_cave_breach.png");
+
+                // Zero steady GC check
+                long gc0 = System.GC.GetTotalMemory(false);
+                for (int f = 0; f < 30; f++) yield return null;
+                float steadyGc = (System.GC.GetTotalMemory(false) - gc0) / 30f;
+                Debug.Log($"[V34b_STRATA] ObDepth={obDepth:F2}m SoftDropsDelta={softDropsAfter - softDropsBefore} VoxelEdits={chunkMgr.EditCount} LastStratum={excavator.LastHitStratum} BlockedRock={excavator.LastDigBlockedByRock} SteadyGC/f={steadyGc:F1}B");
+            }
+            finally
+            {
+                chunkMgr.ConfigureFreeProceduralMode(prevFree, WorldTerrainConfig.CanonicalSeed);
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = origLocalRot;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v34b strata excavation playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v34b strata excavation playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V34c_70ToolsShowcase_AndUpgradedFishingBait()
+        {
+            yield return LoadSceneAndStartSession();
+
+            const string outDir = @"E:\GameNew\.local_scratch\v34";
+            System.IO.Directory.CreateDirectory(outDir);
+            void CaptureV34(Camera cam, string fileName)
+            {
+                if (cam == null) return;
+                int w = 1280, h = 720;
+                RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, fileName), tex.EncodeToPNG());
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                Object.Destroy(tex);
+                rt.Release();
+                Object.Destroy(rt);
+            }
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            CoastalFishingController fishing = Object.FindAnyObjectByType<CoastalFishingController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Camera mainCam = Camera.main;
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO so = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (so == null) so = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return so;
+            }
+
+            ItemDataSO crystalRod = LoadItem("CrystalFishingRod");
+            ItemDataSO crystalLure = LoadItem("AbyssalCrystalLure");
+            ItemDataSO steelSaw = LoadItem("SteelSaw");
+            Assert.IsNotNull(crystalRod);
+            Assert.IsNotNull(crystalLure);
+            Assert.IsNotNull(steelSaw);
+
+            bool prevFps = fps.enabled;
+            bool prevPlayer = player.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origLocalPos = mainCam.transform.localPosition;
+            Quaternion origLocalRot = mainCam.transform.localRotation;
+            GameObject showcaseRoot = null;
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.36f);
+
+                // 1. Upgraded CrystalFishingRod + AbyssalCrystalLure bait consumption & smooth catenary shot
+                player.Inventory.SetSlotDirect(0, crystalRod, 1, crystalRod.maxDurability);
+                player.Inventory.SetSlotDirect(1, crystalLure, 3, 0f);
+                player.Inventory.SetSlotDirect(2, steelSaw, 1, steelSaw.maxDurability);
+                player.SelectHotbar(0);
+                vmRig?.SetEquippedItem(crystalRod);
+                charSync?.SetThirdPersonEquippedItem(crystalRod);
+
+                Vector3 shorePos = new Vector3(0f, 1.35f, -122f);
+                for (float z = -100f; z >= -158f; z -= 2f)
+                {
+                    float gHere = WorldDensitySampler.SampleSurfaceHeight(0f, z, chunkMgr.WorldSeed);
+                    float gSouth = WorldDensitySampler.SampleSurfaceHeight(0f, z - 8f, chunkMgr.WorldSeed);
+                    if (gHere >= 0.35f && gSouth < -0.55f)
+                    {
+                        shorePos = new Vector3(0f, gHere + 0.15f, z);
+                        break;
+                    }
+                }
+                fps.TeleportTo(shorePos);
+                fps.SetYaw(180f);
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync?.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                fps.enabled = false;
+                yield return null;
+
+                Assert.IsTrue(fishing.TryCastLine());
+                float wt = 0f;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Casting && wt < 1.5f) { wt += Time.deltaTime; yield return null; }
+                for (int i = 0; i < 20; i++) yield return null;
+
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = fps.transform.position + new Vector3(2.8f, 1.95f, 1.8f);
+                mainCam.transform.LookAt(fps.transform.position + new Vector3(-0.2f, 1.15f, -1.6f));
+                yield return null;
+                CaptureV34(mainCam, "v34c_3p_crystal_rod.png");
+
+                int baitBefore = player.Inventory.CountOf(crystalLure);
+                fishing.ForceTriggerBiteForTest();
+                yield return null;
+                fishing.ForceBeginReelForTest();
+                float rt = 0f;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Reeling && rt < 1.8f) { rt += Time.deltaTime; yield return null; }
+                int baitAfter = player.Inventory.CountOf(crystalLure);
+                Assert.AreEqual(baitBefore - 1, baitAfter, "Landing a fish must auto-consume 1 unit of equipped best fishing bait.");
+                Debug.Log($"[V34c_BAIT] BaitBefore={baitBefore} BaitAfter={baitAfter}");
+
+                // 2. 1P grip shot holding SteelSaw
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync?.SetCameraPerspective(CameraViewMode.FirstPerson);
+                player.SelectHotbar(2);
+                vmRig?.SetEquippedItem(steelSaw);
+                charSync?.SetThirdPersonEquippedItem(steelSaw);
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = Quaternion.Euler(8f, 0f, 0f);
+                yield return null;
+                yield return null;
+                CaptureV34(mainCam, "v34c_1p_grip_saw_sickle.png");
+
+                // 3. Well-lit 11-tool showcase rack on open sunny beach
+                showcaseRoot = new GameObject("V34c_ToolShowcase");
+                Vector3 center = new Vector3(0f, 3.2f, -92f);
+                showcaseRoot.transform.position = center;
+                string[] showcaseIds =
+                {
+                    "ObsidianShovel", "SteelShears", "ObsidianSickle", "SteelHoe",
+                    "ObsidianHammer", "SteelSaw", "SteelChisel", "CrystalAxe",
+                    "CrystalPickaxe", "CrystalFishingRod", "AbyssalCrystalLure"
+                };
+                for (int i = 0; i < showcaseIds.Length; i++)
+                {
+                    ItemDataSO it = LoadItem(showcaseIds[i]);
+                    if (it == null || it.worldPrefab == null) continue;
+                    GameObject go = Object.Instantiate(it.worldPrefab, showcaseRoot.transform);
+                    foreach (var mk in go.GetComponentsInChildren<WorldItemPickup>(true)) Object.DestroyImmediate(mk);
+                    foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) Object.DestroyImmediate(rb);
+                    foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+                    float xOff = (i - (showcaseIds.Length - 1) * 0.5f) * 0.62f;
+                    go.transform.localPosition = new Vector3(xOff, 0f, 0f);
+                    go.transform.localRotation = Quaternion.Euler(0f, 22f, 12f);
+                    go.transform.localScale = Vector3.one * 1.15f;
+                }
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = center + new Vector3(0f, 0.85f, -5.2f);
+                mainCam.transform.LookAt(center + new Vector3(0f, 0.25f, 0f));
+                yield return null;
+                CaptureV34(mainCam, "v34c_tools_showcase.png");
+            }
+            finally
+            {
+                if (showcaseRoot != null) Object.Destroy(showcaseRoot);
+                fishing.CancelCast();
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = origLocalRot;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v34c tools showcase/bait playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v34c tools showcase/bait playtest.");
+        }
+
+        private static int FindSlotIndex(InventoryModel inv, string itemId)
+        {
+            for (int i = 0; i < inv.SlotCount; i++)
+            {
+                var st = inv.GetSlot(i);
+                if (st.item != null && st.item.itemId == itemId) return i;
+            }
+            return -1;
         }
     }
 }

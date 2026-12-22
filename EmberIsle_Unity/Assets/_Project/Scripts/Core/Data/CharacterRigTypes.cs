@@ -84,6 +84,13 @@ namespace EmberIsle.Core
                 return ItemGripPose.Pinch;
             }
             if (item.meshShape == ItemMeshShape.FlintKnife ||
+                item.toolSpecialty == ToolSpecialtyKind.Shears ||
+                item.toolSpecialty == ToolSpecialtyKind.Sickle ||
+                item.toolSpecialty == ToolSpecialtyKind.Shovel ||
+                item.toolSpecialty == ToolSpecialtyKind.Hoe ||
+                item.toolSpecialty == ToolSpecialtyKind.Hammer ||
+                item.toolSpecialty == ToolSpecialtyKind.Saw ||
+                item.toolSpecialty == ToolSpecialtyKind.Chisel ||
                 item.category == ItemCategory.Tool ||
                 item.category == ItemCategory.Weapon ||
                 item.repelsShadowStalkers)
@@ -112,12 +119,17 @@ namespace EmberIsle.Core
             if (item.meshShape == ItemMeshShape.FlintKnife ||
                 item.meshShape == ItemMeshShape.CopperSword ||
                 item.meshShape == ItemMeshShape.IronSword ||
-                item.meshShape == ItemMeshShape.SteelMachete)
+                item.meshShape == ItemMeshShape.SteelMachete ||
+                item.toolSpecialty == ToolSpecialtyKind.Shears ||
+                item.toolSpecialty == ToolSpecialtyKind.Sickle ||
+                item.toolSpecialty == ToolSpecialtyKind.Chisel)
             {
-                return 0.0155f;
+                return 0.0160f;
             }
             if (item.repelsShadowStalkers ||
                 item.isFishingRod ||
+                item.toolSpecialty == ToolSpecialtyKind.Shovel ||
+                item.toolSpecialty == ToolSpecialtyKind.Hoe ||
                 item.meshShape == ItemMeshShape.WoodSpear ||
                 item.meshShape == ItemMeshShape.IronSpear ||
                 item.meshShape == ItemMeshShape.ObsidianSpear)
@@ -220,6 +232,22 @@ namespace EmberIsle.Core
             }
 
             visualRoot.localScale = Vector3.one;
+            if (item != null && item.isFishingRod)
+            {
+                // Natural forward-angled fishing rod stance in both 1P and F5 3P without arm/torso clipping
+                Vector3 rodPos = posOffset + (isFirstPerson ? new Vector3(0.02f, -0.02f, 0.01f) : new Vector3(0.0f, 0.0f, 0.0f));
+                Vector3 rodRot = rotOffset + (isFirstPerson ? new Vector3(26f, -6f, -4f) : new Vector3(18f, 0f, 0f));
+                visualRoot.localPosition = rodPos;
+                visualRoot.localRotation = Quaternion.Euler(rodRot);
+                return;
+            }
+            if (item != null && item.toolSpecialty == ToolSpecialtyKind.Saw)
+            {
+                // Flip serrated saw plate forward away from forearm/wrist in 1P and 3P
+                visualRoot.localPosition = posOffset;
+                visualRoot.localRotation = Quaternion.Euler(rotOffset + new Vector3(0f, 180f, 0f));
+                return;
+            }
             visualRoot.localPosition = posOffset;
             visualRoot.localRotation = Quaternion.Euler(rotOffset);
         }

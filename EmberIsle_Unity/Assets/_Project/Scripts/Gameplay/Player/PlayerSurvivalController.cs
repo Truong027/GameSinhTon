@@ -19,6 +19,9 @@ namespace EmberIsle.Gameplay
         [SerializeField] private ItemDataSO _arrowProjectileItem;
         [SerializeField] private ProjectileArrow _arrowPrefab;
         [SerializeField] private GameObject _deathPouchPrefab;
+        [SerializeField] private ItemDataSO _plantFiberItem;
+        [SerializeField] private ItemDataSO _freshGrassBladeItem;
+        [SerializeField] private ItemDataSO _wheatSeedItem;
 
         [Header("Scene Links")]
         [SerializeField] private Transform _cameraTransform;
@@ -49,6 +52,8 @@ namespace EmberIsle.Gameplay
         private bool _lastPublishedSwimming;
         private float _snapshotSyncTimer;
         private VoxelExcavationController _excavator;
+        private ChunkVegetationStreamer _vegStreamer;
+        private ImpactVfxManager _vfx;
 
         public InventoryModel Inventory { get; } = new InventoryModel(24, 8);
         public SurvivalVitalsModel Vitals { get; } = new SurvivalVitalsModel(100f, 100f);
@@ -87,6 +92,13 @@ namespace EmberIsle.Gameplay
             _inventoryActionEvent = inventoryActionEvent;
         }
 
+        public void ConfigureGrassHarvestItems(ItemDataSO plantFiber, ItemDataSO freshGrassBlade, ItemDataSO wheatSeed)
+        {
+            _plantFiberItem = plantFiber;
+            _freshGrassBladeItem = freshGrassBlade;
+            _wheatSeedItem = wheatSeed;
+        }
+
         private void Awake()
         {
             _fps = GetComponent<FirstPersonController>();
@@ -95,6 +107,8 @@ namespace EmberIsle.Gameplay
             _narrative = FindAnyObjectByType<NarrativeManager>();
             _session = FindAnyObjectByType<GameSessionManager>();
             _excavator = GetComponent<VoxelExcavationController>();
+            _vegStreamer = FindAnyObjectByType<ChunkVegetationStreamer>();
+            _vfx = FindAnyObjectByType<ImpactVfxManager>();
             _building = GetComponent<BaseBuildingController>();
             _sfx = FindAnyObjectByType<AudioManager>();
             _weather = FindAnyObjectByType<WeatherController>();
@@ -375,7 +389,98 @@ namespace EmberIsle.Gameplay
                         if (broke) ShowToast($"{item.displayName} broke!");
                     }
                 }
+                else if (TryCutInstancedFoliageFromAim(item))
+                {
+                    // Handled foliage burst, SFX, drops & durability inside helper
+                }
             }
+            else
+            {
+                TryCutInstancedFoliageFromAim(item);
+            }
+        }
+
+        private bool TryCutInstancedFoliageFromAim(ItemDataSO heldItem)
+        {
+            if (_vegStreamer == null || _cameraTransform == null) return false;
+            if (!_vegStreamer.TryQueryInstancedFoliageTarget(
+                _cameraTransform.position,
+                _cameraTransform.forward,
+                3.4f,
+                out int hitLayer,
+                out Vector2Int chunkCoord,
+                out int instIdx,
+                out Vector3 tuftPos,
+                out _))
+            {
+                return false;
+            }
+            return TryHarvestInstancedFoliage(chunkCoord, hitLayer, instIdx, tuftPos, fromInteract: false);
+        }
+
+        public bool TryHarvestInstancedFoliage(Vector2Int chunkCoord, int layer, int instanceIndex, Vector3 tuftLocalPos, bool fromInteract)
+        {
+            if (_vegStreamer == null) _vegStreamer = FindAnyObjectByType<ChunkVegetationStreamer>();
+            if (_vegStreamer == null) return false;
+
+            ItemDataSO held = ActiveHeldItem;
+            bool isShears = held != null && held.toolSpecialty == ToolSpecialtyKind.Shears;
+            bool isSickle = held != null && held.toolSpecialty == ToolSpecialtyKind.Sickle;
+            bool hasBladeTool = isShears || isSickle;
+            bool isFresh = layer == 0;
+
+            if (isFresh && !hasBladeTool)
+            {
+                ShowToast("Equip Shears or Sickle to cut Fresh Grass!");
+                return false;
+            }
+
+            int freshCut = 0;
+            int dryCut = 0;
+            if (isSickle && !fromInteract && held.harvestAreaRadius > 0.25f)
+            {
+                _vegStreamer.HarvestInstancedFoliageInRadius(tuftLocalPos, held.harvestAreaRadius, includeFreshGrass: true, includeDryGrass: true, out freshCut, out dryCut);
+            }
+            else
+            {
+                if (!_vegStreamer.TryHarvestInstancedFoliage(chunkCoord, layer, instanceIndex, out tuftLocalPos))
+                    return false;
+                if (isFresh) freshCut = 1;
+                else dryCut = 1;
+            }
+
+            if (freshCut + dryCut <= 0) return false;
+
+            if (fromInteract) TriggerGatherAnimation();
+            _sfx?.PlaySfx(SfxKind.BushRustle, tuftLocalPos, 0.82f);
+            _vfx?.PlayImpact(ImpactVfxKind.FoliageBurst, tuftLocalPos, Vector3.up);
+
+            if (freshCut > 0 && _freshGrassBladeItem != null)
+            {
+                int mult = isShears ? 2 : 1;
+                TryAddItem(_freshGrassBladeItem, freshCut * mult);
+                if (_wheatSeedItem != null && Random.value <= 0.12f * freshCut)
+                {
+                    TryAddItem(_wheatSeedItem, 1);
+                }
+            }
+            if (dryCut > 0 && _plantFiberItem != null)
+            {
+                int mult = hasBladeTool ? 2 : 1;
+                int qty = dryCut * (fromInteract ? 1 : 2) * mult;
+                TryAddItem(_plantFiberItem, qty);
+                if (_wheatSeedItem != null && Random.value <= 0.15f * dryCut)
+                {
+                    TryAddItem(_wheatSeedItem, 1);
+                }
+            }
+
+            if (hasBladeTool && held.hasDurability)
+            {
+                bool broke = Inventory.ConsumeDurability(SelectedHotbarIndex, 1.0f);
+                if (broke) ShowToast($"{held.displayName} broke!");
+            }
+            return true;
         }
 
         public void TriggerGatherAnimation()

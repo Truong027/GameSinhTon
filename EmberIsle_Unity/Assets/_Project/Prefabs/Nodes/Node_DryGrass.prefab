@@ -139,7 +139,7 @@ MonoBehaviour:
   _secondaryDropChance: 0.25
   _bonusDrop: {fileID: 11400000, guid: fc4b53c29d1d74446b0b46957fde29dc, type: 2}
   _bonusDropChance: 0.15
-  _allowDirectHarvestInteract: 0
+  _allowDirectHarvestInteract: 1
   _respawnSeconds: 120
 --- !u!114 &534410898118986795
 MonoBehaviour:

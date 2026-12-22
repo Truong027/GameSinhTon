@@ -19,6 +19,7 @@ namespace EmberIsle.Gameplay
         private IItemCollector _collector;
         private GameSessionManager _session;
         private BaseBuildingController _building;
+        private ChunkVegetationStreamer _vegStreamer;
         private Renderer _lastHighlightedRenderer;
         private MaterialPropertyBlock _mpb;
         private static readonly ProfilerMarker InteractRayMarker = new ProfilerMarker("EmberIsle.InteractionRay");
@@ -27,6 +28,7 @@ namespace EmberIsle.Gameplay
         private bool _lastPromptVisible;
         private bool _lastBadgeVisible;
         private IInteractable _lastPromptTarget;
+        private long _lastPromptFoliageHash;
         private ItemDataSO _lastPromptHeldItem;
 
         public void Configure(Transform cameraTransform, InteractionPromptEventChannelSO promptChannel, WorldBadgeEventChannelSO worldBadgeChannel = null)
@@ -43,6 +45,7 @@ namespace EmberIsle.Gameplay
             _collector = GetComponent<IItemCollector>();
             _session = FindAnyObjectByType<GameSessionManager>();
             _building = GetComponent<BaseBuildingController>();
+            _vegStreamer = FindAnyObjectByType<ChunkVegetationStreamer>();
             _mpb = new MaterialPropertyBlock();
         }
 
@@ -106,6 +109,7 @@ namespace EmberIsle.Gameplay
 
             if (target != null && target.CanInteract(_collector))
             {
+                _lastPromptFoliageHash = 0;
                 SetHighlight(targetRenderer);
                 ItemDataSO held = _collector.ActiveHeldItem;
                 _promptTimer += Time.deltaTime;
@@ -126,11 +130,51 @@ namespace EmberIsle.Gameplay
 
                 if (_input != null && _input.InteractPressed)
                 {
-                    if (target is WorldItemPickup || target is CropPlotStation || target is DeadfallTrapStation)
+                    if (target is WorldItemPickup || target is CropPlotStation || target is DeadfallTrapStation || target is ResourceNode)
                     {
                         _playerSurvival?.TriggerGatherAnimation();
                     }
                     target.Interact(_collector);
+                    _promptTimer = 1f;
+                }
+            }
+            else if (_vegStreamer != null && _vegStreamer.TryQueryInstancedFoliageTarget(
+                _cameraTransform.position,
+                _cameraTransform.forward,
+                _maxInteractDistance,
+                out int hitLayer,
+                out Vector2Int chunkCoord,
+                out int instIdx,
+                out Vector3 tuftPos,
+                out long tuftHash))
+            {
+                ClearHighlight();
+                ItemDataSO held = _collector.ActiveHeldItem;
+                bool hasBladeTool = held != null && (held.toolSpecialty == ToolSpecialtyKind.Shears || held.toolSpecialty == ToolSpecialtyKind.Sickle);
+                bool isFresh = hitLayer == 0;
+                _promptTimer += Time.deltaTime;
+                if (!_lastPromptVisible || _lastPromptTarget != null || _lastPromptFoliageHash != tuftHash || held != _lastPromptHeldItem || _promptTimer >= 0.16f)
+                {
+                    _promptTimer = 0f;
+                    _lastPromptVisible = true;
+                    _lastPromptTarget = null;
+                    _lastPromptFoliageHash = tuftHash;
+                    _lastPromptHeldItem = held;
+                    _promptChannel?.Raise(new InteractionPromptData
+                    {
+                        visible = true,
+                        actionKey = isFresh && !hasBladeTool ? "!" : "E",
+                        label = isFresh ? (hasBladeTool ? "Cut Fresh Grass" : "Fresh Grass") : (hasBladeTool ? "Cut Dry Grass (x2)" : "Pluck Dry Grass"),
+                        subLabel = isFresh
+                            ? (hasBladeTool ? (held.toolSpecialty == ToolSpecialtyKind.Sickle ? "Fresh Grass Blade • [LMB] Swath" : "Fresh Grass Blade") : "Need Shears or Sickle to cut")
+                            : "Plant Fiber • [LMB] Cut"
+                    });
+                }
+
+                if (_input != null && _input.InteractPressed && _playerSurvival != null)
+                {
+                    _playerSurvival.TryHarvestInstancedFoliage(chunkCoord, hitLayer, instIdx, tuftPos, fromInteract: true);
+                    _lastPromptFoliageHash = 0;
                     _promptTimer = 1f;
                 }
             }
@@ -141,6 +185,7 @@ namespace EmberIsle.Gameplay
                 {
                     _lastPromptVisible = false;
                     _lastPromptTarget = null;
+                    _lastPromptFoliageHash = 0;
                     _lastPromptHeldItem = null;
                     _promptChannel?.Raise(new InteractionPromptData { visible = false });
                 }

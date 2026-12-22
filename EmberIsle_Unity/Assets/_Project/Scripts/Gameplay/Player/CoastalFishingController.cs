@@ -17,7 +17,7 @@ namespace EmberIsle.Gameplay
         private const float CastDuration = 0.42f;
         private const float ReelDuration = 0.60f;
         private const float BiteWindowDuration = 2.8f;
-        private const int LineSegmentCount = 12;
+        private const int LineSegmentCount = 16;
 
         [SerializeField] private Transform _cameraTransform;
         [SerializeField] private Transform _rodTipSocket;
@@ -39,6 +39,9 @@ namespace EmberIsle.Gameplay
         private ImpactVfxManager _vfx;
         private readonly Dictionary<string, ItemDataSO> _catchableLookup = new Dictionary<string, ItemDataSO>(64);
         private readonly Vector3[] _linePoints = new Vector3[LineSegmentCount];
+        private readonly Vector3[] _verletPos = new Vector3[LineSegmentCount];
+        private readonly Vector3[] _verletPrev = new Vector3[LineSegmentCount];
+        private bool _verletInitialized;
 
         private FishingVisualPhase _phase = FishingVisualPhase.None;
         private float _stateTimer;
@@ -207,6 +210,7 @@ namespace EmberIsle.Gameplay
             _phase = FishingVisualPhase.Casting;
             _stateTimer = CastDuration;
             _biteSplashAccum = 0f;
+            _verletInitialized = false;
 
             _viewmodelRig?.SetFishingPhase(FishingVisualPhase.Casting);
             _characterSync?.SetThirdPersonFishingPhase(FishingVisualPhase.Casting);
@@ -267,6 +271,11 @@ namespace EmberIsle.Gameplay
 
             if (fish != null && _player != null && _player.TryAddItem(fish, 1))
             {
+                int baitSlot = FindBestBaitSlot(_player.Inventory, out _);
+                if (baitSlot >= 0)
+                {
+                    _player.Inventory.RemoveFromSlot(baitSlot, 1);
+                }
                 _sfx?.PlaySfx(SfxKind.PickupPop, transform.position, 0.85f);
                 _itemToastEvent?.Raise(new ItemToastPayload
                 {
@@ -279,10 +288,29 @@ namespace EmberIsle.Gameplay
 
             _phase = FishingVisualPhase.None;
             _stateTimer = 0f;
+            _verletInitialized = false;
             _viewmodelRig?.SetFishingPhase(FishingVisualPhase.None);
             _characterSync?.SetThirdPersonFishingPhase(FishingVisualPhase.None);
             if (_bobberGo != null) _bobberGo.SetActive(false);
             if (_lineRenderer != null) _lineRenderer.enabled = false;
+        }
+
+        private static int FindBestBaitSlot(InventoryModel inv, out float bestBonus)
+        {
+            bestBonus = 0f;
+            int bestIdx = -1;
+            if (inv == null) return -1;
+            int n = inv.SlotCount;
+            for (int i = 0; i < n; i++)
+            {
+                ItemStack st = inv.GetSlot(i);
+                if (st.item != null && st.count > 0 && st.item.isFishingBait && st.item.baitLuckBonus >= bestBonus)
+                {
+                    bestBonus = st.item.baitLuckBonus;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
         }
 
         private void TickState(float dt)
@@ -302,8 +330,11 @@ namespace EmberIsle.Gameplay
                 if (_stateTimer <= 0f)
                 {
                     float luck = _player != null ? _player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.AnglerLuck) : 0f;
+                    if (_player != null) { FindBestBaitSlot(_player.Inventory, out float baitB); luck += baitB * 0.6f; }
+                    ItemDataSO held = _player != null ? _player.ActiveHeldItem : null;
+                    float rodSpeedBonus = held != null ? Mathf.Clamp(held.fishingBiteSpeedBonus, 0f, 0.55f) : 0f;
                     _phase = FishingVisualPhase.Waiting;
-                    _stateTimer = Random.Range(2.8f, 4.6f) * Mathf.Clamp(1.0f - luck * 0.65f, 0.45f, 1.0f);
+                    _stateTimer = Random.Range(2.8f, 4.6f) * Mathf.Clamp(1.0f - luck * 0.65f - rodSpeedBonus, 0.30f, 1.0f);
                     _viewmodelRig?.SetFishingPhase(FishingVisualPhase.Waiting);
                     _characterSync?.SetThirdPersonFishingPhase(FishingVisualPhase.Waiting);
                     _sfx?.PlaySfx(SfxKind.WaterSplash, bobLocal, 0.78f);
@@ -349,6 +380,9 @@ namespace EmberIsle.Gameplay
             RegionId reg = MapBiomeToRegion(bio.biome, wPos);
             bool isNight = _dayNight != null && _dayNight.IsNight;
             float luck = _player != null ? _player.Vitals.Nutrition.GetBuffTotal(FoodBuffType.AnglerLuck) : 0f;
+            if (_player != null) { FindBestBaitSlot(_player.Inventory, out float baitB); luck += baitB; }
+            ItemDataSO held = _player != null ? _player.ActiveHeldItem : null;
+            if (held != null) luck += held.fishingRareLuckBonus;
             float depthY = WorldDensitySampler.SampleSurfaceHeight(wPos.x, wPos.z, seed);
             bool deep = _isDeepCast || depthY <= -0.75f;
             string fishId = FishingRegionResolver.ResolveWeightedCatchId(reg, deep, isNight, luck, Random.value);
@@ -379,6 +413,7 @@ namespace EmberIsle.Gameplay
         {
             _phase = FishingVisualPhase.None;
             _stateTimer = 0f;
+            _verletInitialized = false;
             _pendingCaughtFish = null;
             DestroyCaughtFishArcVisual();
             _viewmodelRig?.SetFishingPhase(FishingVisualPhase.None);
@@ -641,15 +676,75 @@ namespace EmberIsle.Gameplay
             if (_lineRenderer != null)
             {
                 if (!_lineRenderer.enabled) _lineRenderer.enabled = true;
+                float dt = Mathf.Clamp(Time.deltaTime, 0.001f, 0.04f);
+                if (!_verletInitialized || (_verletPos[0] - tipLocal).sqrMagnitude > 9f)
+                {
+                    for (int i = 0; i < LineSegmentCount; i++)
+                    {
+                        float u = i / (float)(LineSegmentCount - 1);
+                        Vector3 p = Vector3.Lerp(tipLocal, lineEndLocal, u);
+                        p.y -= sag * Mathf.Sin(u * Mathf.PI);
+                        _verletPos[i] = p;
+                        _verletPrev[i] = p;
+                    }
+                    _verletInitialized = true;
+                }
+
+                float span = Vector3.Distance(tipLocal, lineEndLocal);
+                float slackFactor = _phase == FishingVisualPhase.Waiting ? 1.07f : (_phase == FishingVisualPhase.Casting ? 1.03f : 1.00f);
+                float segLen = Mathf.Max(0.02f, (span * slackFactor) / (LineSegmentCount - 1));
+                float grav = _phase == FishingVisualPhase.Waiting ? 9.8f : (_phase == FishingVisualPhase.Casting ? 4.5f : 1.4f);
+                Vector3 stepGrav = new Vector3(
+                    Mathf.Sin(t * 2.1f) * (_phase == FishingVisualPhase.Waiting ? 0.25f : 0.0f),
+                    -grav,
+                    Mathf.Cos(t * 1.7f) * (_phase == FishingVisualPhase.Waiting ? 0.20f : 0.0f)) * (dt * dt);
+
+                // Verlet integration
+                for (int i = 1; i < LineSegmentCount - 1; i++)
+                {
+                    Vector3 cur = _verletPos[i];
+                    Vector3 vel = (cur - _verletPrev[i]) * 0.92f;
+                    _verletPrev[i] = cur;
+                    _verletPos[i] = cur + vel + stepGrav;
+                }
+
+                // 6 distance constraint iterations pinned to exact RodTipSocket & bobber/fish
+                for (int iter = 0; iter < 6; iter++)
+                {
+                    _verletPos[0] = tipLocal;
+                    _verletPos[LineSegmentCount - 1] = lineEndLocal;
+                    for (int i = 0; i < LineSegmentCount - 1; i++)
+                    {
+                        Vector3 delta = _verletPos[i + 1] - _verletPos[i];
+                        float dist = delta.magnitude;
+                        if (dist < 1e-5f) continue;
+                        float diff = (dist - segLen) / dist;
+                        if (i == 0) _verletPos[i + 1] -= delta * diff;
+                        else if (i == LineSegmentCount - 2) _verletPos[i] += delta * diff;
+                        else
+                        {
+                            Vector3 corr = delta * (0.5f * diff);
+                            _verletPos[i] += corr;
+                            _verletPos[i + 1] -= corr;
+                        }
+                    }
+                }
+
                 for (int i = 0; i < LineSegmentCount; i++)
                 {
-                    float u = i / (float)(LineSegmentCount - 1);
-                    Vector3 pt = Vector3.Lerp(tipLocal, lineEndLocal, u);
-                    float env = Mathf.Sin(u * Mathf.PI);
-                    pt.y -= sag * env;
-                    if (vibAmp > 0f)
+                    Vector3 pt = _verletPos[i];
+                    if (_phase == FishingVisualPhase.Waiting && i > 0 && i < LineSegmentCount - 1)
                     {
-                        pt.x += Mathf.Sin(t * 50f + u * 12f) * vibAmp * env;
+                        float u = i / (float)(LineSegmentCount - 1);
+                        Vector3 catPt = Vector3.Lerp(tipLocal, lineEndLocal, u);
+                        catPt.y -= sag * Mathf.Sin(u * Mathf.PI);
+                        pt = Vector3.Lerp(pt, catPt, 0.45f);
+                    }
+                    if (vibAmp > 0f && i > 0 && i < LineSegmentCount - 1)
+                    {
+                        float u = i / (float)(LineSegmentCount - 1);
+                        float env = Mathf.Sin(u * Mathf.PI);
+                        pt.x += Mathf.Sin(t * 52f + u * 14f) * vibAmp * env;
                     }
                     _linePoints[i] = pt;
                 }

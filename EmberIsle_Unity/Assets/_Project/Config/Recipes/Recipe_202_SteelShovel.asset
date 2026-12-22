@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_202_SteelShovel
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 202_SteelShovel
+  outputItem: {fileID: 11400000, guid: 07af463f4582101469b8d9beac94c87e, type: 2}
+  outputCount: 1
+  requiredStation: 2
+  ingredients:
+  - item: {fileID: 11400000, guid: 867beabfacc15c74fbf402b0f511b0f5, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: c5f4fbfba23ef584e8f1519822874c92, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: 39858ae8333244a4ca5f63fe76c1ada6, type: 2}
+    count: 2

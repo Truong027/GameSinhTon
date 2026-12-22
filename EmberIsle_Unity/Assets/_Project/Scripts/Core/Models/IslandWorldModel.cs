@@ -318,6 +318,7 @@ namespace EmberIsle.Core
         public List<SavedBuildData> placedBuildings = new List<SavedBuildData>();
         public List<SavedVoxelEditOp> voxelEdits = new List<SavedVoxelEditOp>();
         public List<long> harvestedNodeHashes = new List<long>();
+        public List<long> harvestedFoliageHashes = new List<long>();
         public List<SavedChestData> savedChests = new List<SavedChestData>();
         public List<SavedBoatData> placedBoats = new List<SavedBoatData>();
     }

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 768de6d709185644ca33fcbcae5481b2, type: 3}
+  m_Name: Recipe_252_CarbonFishingRod
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.CraftingRecipeSO
+  recipeId: 252_CarbonFishingRod
+  outputItem: {fileID: 11400000, guid: 36b0ef84ead33224883bee30737280de, type: 2}
+  outputCount: 1
+  requiredStation: 2
+  ingredients:
+  - item: {fileID: 11400000, guid: 296e91a7e5a3a094ba750a9ba62a0950, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: c5f4fbfba23ef584e8f1519822874c92, type: 2}
+    count: 2
+  - item: {fileID: 11400000, guid: 543eb55c64f45d04f99aec3c366c5529, type: 2}
+    count: 2

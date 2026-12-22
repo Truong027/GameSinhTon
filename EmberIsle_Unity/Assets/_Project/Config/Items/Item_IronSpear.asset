@@ -26,9 +26,17 @@ MonoBehaviour:
   maxStack: 1
   hasDurability: 1
   maxDurability: 240
+  toolSpecialty: 0
   attackDamage: 38
   treeDamageMultiplier: 1
   rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 1
+  harvestAreaRadius: 0
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
   useCooldown: 0.36
   warmthAura: 0
   repelsShadowStalkers: 0

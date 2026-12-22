@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0a547b6309eb6146b69e4807ceffb85, type: 3}
+  m_Name: Item_SteelSickle
+  m_EditorClassIdentifier: EmberIsle.Core::EmberIsle.Core.ItemDataSO
+  itemId: SteelSickle
+  displayName: Steel Sickle
+  description: Razor steel reaper sweeping 3.2m of grass & reeds.
+  category: 1
+  meshShape: 289
+  tier: 4
+  harvestTierRequired: 0
+  accentColor: {r: 0.78, g: 0.84, b: 0.9, a: 1}
+  useVisualTint: 0
+  visualTint: {r: 1, g: 1, b: 1, a: 1}
+  icon: {fileID: 21300000, guid: bca27fabe906e09438bed045ea28291d, type: 3}
+  maxStack: 1
+  hasDurability: 1
+  maxDurability: 360
+  toolSpecialty: 5
+  attackDamage: 30
+  treeDamageMultiplier: 2.2
+  rockDamageMultiplier: 1
+  foliageHarvestMultiplier: 3.4
+  harvestAreaRadius: 3.2
+  soilDigMultiplier: 1
+  fishingBiteSpeedBonus: 0
+  fishingRareLuckBonus: 0
+  isFishingBait: 0
+  baitLuckBonus: 0
+  useCooldown: 0.32
+  warmthAura: 0
+  repelsShadowStalkers: 0
+  isRangedWeapon: 0
+  ammoItem: {fileID: 0}
+  isFishingRod: 0
+  isWateringTool: 0
+  isCropSeed: 0
+  isFood: 0
+  nutritionBonusHp: 0
+  nutritionBonusStamina: 0
+  nutritionDurationSeconds: 150
+  foodBuffType: 0
+  foodBuffMagnitude: 0
+  foodBuffSummary: 
+  instantHpRestore: 0
+  instantThirstRestore: 0
+  instantWarmthRestore: 0
+  isCampfireFuel: 0
+  fuelBurnSeconds: 0
+  isCookingSpice: 0
+  isCookable: 0
+  cookSeconds: 12
+  cookedOutput: {fileID: 0}
+  burnAfterCookSeconds: 18
+  burntOutput: {fileID: 0}
+  inkKnotOnRead: 
+  deployBuildType: 0
+  deployBoatKind: 0
+  gripPositionOffset: {x: 0, y: 0, z: 0}
+  gripRotationOffset: {x: 0, y: 0, z: 0}
+  fingerCurlScale: 0.82
+  useOffHandIkTarget: 0
+  offHandLocalPosition: {x: 0, y: 0, z: 0}
+  offHandLocalRotation: {x: 0, y: 0, z: 0}
+  itemMesh: {fileID: 2475422309933673852, guid: 9f9be02b80c758542bc8a11c507b74c4, type: 3}
+  worldPrefab: {fileID: 7715122240876369342, guid: e33cc85b4b916dd4997ced1125b361d4, type: 3}
+  viewmodelPrefab: {fileID: 3887468026784041513, guid: 99ba08caf6c8ef6448454fbadc204260, type: 3}

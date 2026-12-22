@@ -20,6 +20,10 @@ namespace EmberIsle.Gameplay
         private MaterialPropertyBlock _mpb;
         private GameObject _currentVisual;
         private Transform _offHandSocket;
+        private Transform _activeRodTipSocket;
+        private Quaternion _activeBaseVisualRot = Quaternion.identity;
+        private float _rodBendDeg;
+        private float _rodBendVel;
         private ItemDataSO _currentItem;
         private int _currentGripPose;
         private Vector3 _baseSocketPos;
@@ -127,6 +131,9 @@ namespace EmberIsle.Gameplay
 
             _currentItem = item;
             _offHandSocket = null;
+            _activeRodTipSocket = null;
+            _rodBendDeg = 0f;
+            _rodBendVel = 0f;
             _torchFlicker?.SetFirstPersonTipAnchor(null);
             _rightFingerSolver.ClearTarget();
             _leftFingerSolver.ClearTarget();
@@ -145,6 +152,8 @@ namespace EmberIsle.Gameplay
             {
                 _currentVisual = Instantiate(item.viewmodelPrefab, activeSocket, false);
                 ItemGripResolver.ApplyHeldVisualPose(_currentVisual.transform, item, grip, isFirstPerson: true);
+                _activeBaseVisualRot = _currentVisual.transform.localRotation;
+                _activeRodTipSocket = item.isFishingRod ? _currentVisual.transform.Find("RodTipSocket") : null;
                 if (item.useVisualTint)
                 {
                     if (_mpb == null) _mpb = new MaterialPropertyBlock();
@@ -186,6 +195,10 @@ namespace EmberIsle.Gameplay
 
         public Vector3 GetActiveItemTipWorldPosition(float forwardDist = 0.92f, float upDist = 0.42f)
         {
+            if (_activeRodTipSocket != null)
+            {
+                return _activeRodTipSocket.position;
+            }
             if (_currentVisual != null)
             {
                 return _currentVisual.transform.TransformPoint(new Vector3(0f, upDist, forwardDist));
@@ -344,6 +357,18 @@ namespace EmberIsle.Gameplay
             float damp = 1f - Mathf.Exp(-20f * deltaTime);
             motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos + fishPos + wallPosOffset, damp);
             motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * wallRotOffset * fishRot * swingRot, damp);
+
+            // Smooth procedural rod flex around base equip pose (zero drift, 0 B/frame GC)
+            if (_currentVisual != null && _currentItem != null && _currentItem.isFishingRod)
+            {
+                float tNow = Time.time;
+                float targetBend = _fishingPhase == FishingVisualPhase.Biting
+                    ? 22f + Mathf.Sin(tNow * 38f) * 5.2f
+                    : (_fishingPhase == FishingVisualPhase.Reeling ? 16f + Mathf.Sin(tNow * 24f) * 3.0f
+                    : (_fishingPhase == FishingVisualPhase.Waiting ? 4.5f + Mathf.Sin(tNow * 2.1f) * 1.2f : 0f));
+                _rodBendDeg = Mathf.SmoothDamp(_rodBendDeg, targetBend, ref _rodBendVel, 0.06f, Mathf.Infinity, Mathf.Max(0.0001f, deltaTime));
+                _currentVisual.transform.localRotation = _activeBaseVisualRot * Quaternion.Euler(_rodBendDeg, 0f, 0f);
+            }
             if (_armsAnimator != null && _armsAnimator.isActiveAndEnabled && _armsAnimator.runtimeAnimatorController != null && _armsAnimator.GetInteger(GripPoseHash) != _currentGripPose)
             {
                 _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);

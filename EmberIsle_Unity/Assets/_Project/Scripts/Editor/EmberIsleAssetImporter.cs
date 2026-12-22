@@ -394,7 +394,8 @@ namespace EmberIsle.Editor
                                       n.IndexOf("Strafe", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Fall", StringComparison.OrdinalIgnoreCase) >= 0 ||
                                       n.IndexOf("Sit", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                      n.IndexOf("Wait", StringComparison.OrdinalIgnoreCase) >= 0;
+                                      n.IndexOf("Wait", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                      n.IndexOf("Bite", StringComparison.OrdinalIgnoreCase) >= 0;
 
                     if (clips[c].loopTime != shouldLoop) { clips[c].loopTime = shouldLoop; clipChanged = true; }
                     if (!clips[c].lockRootPositionXZ) { clips[c].lockRootPositionXZ = true; clipChanged = true; }
@@ -478,6 +479,7 @@ namespace EmberIsle.Editor
             ctrl.AddParameter("BowDraw", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("FishCast", AnimatorControllerParameterType.Trigger);
             ctrl.AddParameter("IsFishingWait", AnimatorControllerParameterType.Bool);
+            ctrl.AddParameter("IsFishingBiting", AnimatorControllerParameterType.Bool);
             ctrl.AddParameter("FishReel", AnimatorControllerParameterType.Trigger);
 
             AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
@@ -510,8 +512,9 @@ namespace EmberIsle.Editor
             AnimationClip attackMelee = FindClip(clips, "Anim_AttackMelee") ?? attackSwing;
             AnimationClip bowDraw = FindClip(clips, "Anim_BowDraw") ?? attackSwing;
             AnimationClip fishCast = FindClip(clips, "Anim_FishCast") ?? attackSwing;
-            AnimationClip fishWait = FindClip(clips, "Anim_FishWait") ?? idle;
-            AnimationClip fishReel = FindClip(clips, "Anim_FishReel") ?? attackSwing;
+            AnimationClip fishWait = FindClip(clips, "Anim_FishIdleWait") ?? FindClip(clips, "Anim_FishWait") ?? idle;
+            AnimationClip fishPullBite = FindClip(clips, "Anim_FishPullBite") ?? FindClip(clips, "Anim_FishReel") ?? attackSwing;
+            AnimationClip fishReel = FindClip(clips, "Anim_FishReel") ?? fishPullBite;
 
             if (idle != null) tree.AddChild(idle, new Vector2(0f, 0f));
             if (walk != null) tree.AddChild(walk, new Vector2(0f, 1.0f));
@@ -701,6 +704,8 @@ namespace EmberIsle.Editor
             fishCastState.motion = fishCast;
             AnimatorState fishWaitState = atkSm.AddState("FishWait");
             fishWaitState.motion = fishWait;
+            AnimatorState fishBiteState = atkSm.AddState("FishBite");
+            fishBiteState.motion = fishPullBite;
 
             AnimatorStateTransition enterCast = atkSm.AddAnyStateTransition(fishCastState);
             enterCast.hasExitTime = false;
@@ -725,10 +730,28 @@ namespace EmberIsle.Editor
             emptyToWait.duration = 0.16f;
             emptyToWait.AddCondition(AnimatorConditionMode.If, 0, "IsFishingWait");
 
+            AnimatorStateTransition waitToBite = fishWaitState.AddTransition(fishBiteState);
+            waitToBite.hasExitTime = false;
+            waitToBite.duration = 0.08f;
+            waitToBite.AddCondition(AnimatorConditionMode.If, 0, "IsFishingBiting");
+
+            AnimatorStateTransition biteToWait = fishBiteState.AddTransition(fishWaitState);
+            biteToWait.hasExitTime = false;
+            biteToWait.duration = 0.12f;
+            biteToWait.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingBiting");
+            biteToWait.AddCondition(AnimatorConditionMode.If, 0, "IsFishingWait");
+
+            AnimatorStateTransition biteToEmpty = fishBiteState.AddTransition(emptyAtk);
+            biteToEmpty.hasExitTime = false;
+            biteToEmpty.duration = 0.12f;
+            biteToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingBiting");
+            biteToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingWait");
+
             AnimatorStateTransition waitToEmpty = fishWaitState.AddTransition(emptyAtk);
             waitToEmpty.hasExitTime = false;
             waitToEmpty.duration = 0.14f;
             waitToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingWait");
+            waitToEmpty.AddCondition(AnimatorConditionMode.IfNot, 0, "IsFishingBiting");
 
             EditorUtility.SetDirty(tree);
             EditorUtility.SetDirty(crouchTree);

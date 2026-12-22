@@ -151,6 +151,7 @@ namespace EmberIsle.Gameplay
             if (_vegStreamer != null)
             {
                 _vegStreamer.ExportHarvestedHashes(data.harvestedNodeHashes);
+                _vegStreamer.ExportHarvestedFoliageHashes(data.harvestedFoliageHashes);
             }
 
             for (int i = 0; i < StorageChestStation.AllChests.Count; i++)
@@ -220,7 +221,7 @@ namespace EmberIsle.Gameplay
             {
                 int seed = data.worldSeed != 0 ? data.worldSeed : WorldTerrainConfig.CanonicalSeed;
                 _chunkManager.RestoreWorld(seed, data.voxelEdits);
-                _vegStreamer?.ResetForSeed(seed, data.harvestedNodeHashes);
+                _vegStreamer?.ResetForSeed(seed, data.harvestedNodeHashes, data.harvestedFoliageHashes);
                 _exploration?.RefreshForSeed(seed);
             }
 

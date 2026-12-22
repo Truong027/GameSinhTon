@@ -300,7 +300,120 @@ namespace EmberIsle.Core
 
         // D. Boats & Ocean Exploration (2) — #264..#265
         WoodenRaft = 263,
-        ExplorerSailboat = 264
+        ExplorerSailboat = 264,
+
+        // E. V34a Cordage, Grass & Starter Harvesting Tools (6) — #266..#271
+        FreshGrassBlade = 265,
+        PlantString = 266,
+        Twine = 267,
+        ReinforcedRope = 268,
+        FlintShears = 269,
+        WoodSickle = 270,
+
+        // F. V34b Geological Strata Drops & Full Shovel Suite (9) — #272..#280
+        SoilClod = 271,
+        GravelPile = 272,
+        WoodShovel = 273,
+        FlintShovel = 274,
+        CopperShovel = 275,
+        BronzeShovel = 276,
+        SteelShovel = 277,
+        GoldShovel = 278,
+        ObsidianShovel = 279,
+
+        // G. V34c Full 55-Item Tool/Rod/Bait Expansion (55) — #281..#335
+        CopperShears = 280,
+        BronzeShears = 281,
+        IronShears = 282,
+        SteelShears = 283,
+        ObsidianShears = 284,
+
+        FlintSickle = 285,
+        CopperSickle = 286,
+        BronzeSickle = 287,
+        IronSickle = 288,
+        SteelSickle = 289,
+        ObsidianSickle = 290,
+
+        WoodHoe = 291,
+        FlintHoe = 292,
+        BronzeHoe = 293,
+        IronHoe = 294,
+        SteelHoe = 295,
+        ObsidianHoe = 296,
+
+        WoodMallet = 297,
+        FlintHammer = 298,
+        CopperHammer = 299,
+        BronzeHammer = 300,
+        SteelHammer = 301,
+        ObsidianHammer = 302,
+
+        FlintSaw = 303,
+        CopperSaw = 304,
+        BronzeSaw = 305,
+        IronSaw = 306,
+        SteelSaw = 307,
+        ObsidianSaw = 308,
+
+        FlintChisel = 309,
+        CopperChisel = 310,
+        BronzeChisel = 311,
+        IronChisel = 312,
+        SteelChisel = 313,
+        ObsidianChisel = 314,
+
+        BronzeAxe = 315,
+        SilverAxe = 316,
+        GoldAxe = 317,
+        ObsidianAxe = 318,
+        CrystalAxe = 319,
+
+        BronzePickaxe = 320,
+        SilverPickaxe = 321,
+        GoldPickaxe = 322,
+        ObsidianPickaxe = 323,
+        CrystalPickaxe = 324,
+
+        BambooFishingRod = 325,
+        ReinforcedFishingRod = 326,
+        CarbonFishingRod = 327,
+        CrystalFishingRod = 328,
+
+        EarthwormBait = 329,
+        BerryLure = 330,
+        ShrimpBait = 331,
+        GlowWormLure = 332,
+        SpinnerLure = 333,
+        AbyssalCrystalLure = 334
+    }
+
+    public enum VoxelStratumKind
+    {
+        Soil = 0,
+        Sand = 1,
+        SwampMud = 2,
+        Gravel = 3,
+        Stone = 4,
+        Granite = 5,
+        Basalt = 6,
+        Bedrock = 7
+    }
+
+    public enum ToolSpecialtyKind
+    {
+        None = 0,
+        Axe = 1,
+        Pickaxe = 2,
+        Shovel = 3,
+        Shears = 4,
+        Sickle = 5,
+        Hoe = 6,
+        Hammer = 7,
+        Saw = 8,
+        Chisel = 9,
+        FishingRod = 10,
+        Bait = 11
     }
 
     public enum BoatKind
