@@ -28,6 +28,8 @@ namespace EmberIsle.Gameplay
         private float _wanderTimer;
         private PlayerSurvivalController _player;
         private DayNightController _dayNight;
+        private WorldChunkManager _chunkManager;
+        private FloatingOriginManager _floatingOrigin;
         private ISfxService _sfx;
         private ImpactVfxManager _vfx;
         private ProceduralCreatureAnimator _animator;
@@ -56,6 +58,8 @@ namespace EmberIsle.Gameplay
             _wanderTarget = _wanderCenter;
             _player = FindAnyObjectByType<PlayerSurvivalController>();
             _dayNight = FindAnyObjectByType<DayNightController>();
+            _chunkManager = FindAnyObjectByType<WorldChunkManager>();
+            _floatingOrigin = FindAnyObjectByType<FloatingOriginManager>();
             _sfx = FindAnyObjectByType<AudioManager>();
             _vfx = FindAnyObjectByType<ImpactVfxManager>();
             _animator = GetComponent<ProceduralCreatureAnimator>();
@@ -159,49 +163,22 @@ namespace EmberIsle.Gameplay
         }
 
         private static readonly RaycastHit[] GroundHitsBuffer = new RaycastHit[8];
-        private static MeshCollider _cachedTerrainMesh;
-        private TerrainCollider _cachedTerrainCollider;
 
         private void SnapToGround(float dt)
         {
             Vector3 probe = transform.position + Vector3.up * 12.0f;
             Ray downRay = new Ray(probe, Vector3.down);
 
-            if (_cachedTerrainCollider == null)
-            {
-                Terrain activeTerrain = Terrain.activeTerrain;
-                if (activeTerrain != null) _cachedTerrainCollider = activeTerrain.GetComponent<TerrainCollider>();
-            }
-
-            if (_cachedTerrainCollider != null && _cachedTerrainCollider.Raycast(downRay, out RaycastHit terrainHit, 30.0f))
-            {
-                Vector3 pos = transform.position;
-                pos.y = terrainHit.point.y;
-                transform.position = pos;
-                return;
-            }
-
-            if (_cachedTerrainMesh == null)
-            {
-                GameObject terrainGo = GameObject.Find("EmberIsle_Terrain");
-                if (terrainGo != null) _cachedTerrainMesh = terrainGo.GetComponent<MeshCollider>();
-            }
-
-            if (_cachedTerrainMesh != null && _cachedTerrainMesh.Raycast(downRay, out RaycastHit meshTerrainHit, 30.0f))
-            {
-                Vector3 pos = transform.position;
-                pos.y = meshTerrainHit.point.y;
-                transform.position = pos;
-                return;
-            }
-
-            int hitCount = Physics.RaycastNonAlloc(downRay, GroundHitsBuffer, 30.0f, ~0, QueryTriggerInteraction.Ignore);
+            // Prioritize live 3D Marching Cubes chunks and solid world geometry across the 8km world
+            int hitCount = Physics.RaycastNonAlloc(downRay, GroundHitsBuffer, 36.0f, ~0, QueryTriggerInteraction.Ignore);
             float bestY = float.NegativeInfinity;
             bool found = false;
             for (int i = 0; i < hitCount; i++)
             {
                 Collider col = GroundHitsBuffer[i].collider;
-                if (col == null || col.GetComponentInParent<NightCreatureAI>() != null) continue;
+                if (col == null) continue;
+                if (col.GetComponentInParent<NightCreatureAI>() != null) continue;
+                if (col.GetComponentInParent<FirstPersonController>() != null) continue;
                 if (GroundHitsBuffer[i].point.y > bestY)
                 {
                     bestY = GroundHitsBuffer[i].point.y;
@@ -212,7 +189,19 @@ namespace EmberIsle.Gameplay
             if (found)
             {
                 Vector3 pos = transform.position;
-                pos.y = Mathf.Lerp(pos.y, bestY, Mathf.Clamp01(dt * 20f));
+                pos.y = Mathf.Lerp(pos.y, bestY, Mathf.Clamp01(dt * 24f));
+                transform.position = pos;
+                return;
+            }
+
+            // Fallback to deterministic open-world surface heightfield when outside detailed chunks
+            int seed = _chunkManager != null ? _chunkManager.WorldSeed : WorldTerrainConfig.CanonicalSeed;
+            Vector3 wPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(transform.position) : transform.position;
+            float surfY = WorldDensitySampler.SampleSurfaceHeight(wPos.x, wPos.z, seed);
+            if (surfY > -120f)
+            {
+                Vector3 pos = transform.position;
+                pos.y = Mathf.Lerp(pos.y, surfY, Mathf.Clamp01(dt * 14f));
                 transform.position = pos;
             }
         }
@@ -244,8 +233,18 @@ namespace EmberIsle.Gameplay
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.04f) return;
             dir.Normalize();
+            Vector3 nextPos = transform.position + dir * (speed * dt);
+            if (_chunkManager != null && _chunkManager.IsSubmergedAtLocal(nextPos + Vector3.down * 0.25f))
+            {
+                return;
+            }
+            if (_chunkManager != null)
+            {
+                float nextSurf = _chunkManager.SampleSurfaceHeightAtLocal(nextPos);
+                if (transform.position.y - nextSurf > 4.0f) return;
+            }
             _currentMoveSpeed = speed;
-            transform.position += dir * (speed * dt);
+            transform.position = nextPos;
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), dt * 8f);
         }
 

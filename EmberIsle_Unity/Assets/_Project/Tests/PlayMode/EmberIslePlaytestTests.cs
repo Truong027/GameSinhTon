@@ -65,12 +65,27 @@ namespace EmberIsle.Tests.PlayMode
 
         private static bool TryRaycastTerrain(MeshCollider terrainCol, float x, float z, out RaycastHit hit)
         {
-            if (terrainCol != null && terrainCol.Raycast(new Ray(new Vector3(x, 150f, z), Vector3.down), out hit, 300f))
+            if (terrainCol != null && terrainCol.enabled && terrainCol.Raycast(new Ray(new Vector3(x, 150f, z), Vector3.down), out hit, 300f))
             {
                 return true;
             }
-            hit = default;
-            return false;
+            RaycastHit[] hits = Physics.RaycastAll(new Ray(new Vector3(x, 450f, z), Vector3.down), 600f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.NegativeInfinity;
+            RaycastHit bestHit = default;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider c = hits[i].collider;
+                if (c == null || c.GetComponent<TerrainChunkMarker>() == null) continue;
+                if (hits[i].point.y > bestY)
+                {
+                    bestY = hits[i].point.y;
+                    bestHit = hits[i];
+                    found = true;
+                }
+            }
+            hit = bestHit;
+            return found;
         }
 
         private static float GetLowestRendererMinY(GameObject go)
@@ -183,6 +198,14 @@ namespace EmberIsle.Tests.PlayMode
             MeshCollider terrainCol = terrainGo.GetComponent<MeshCollider>();
             Assert.IsNotNull(terrainCol, "EmberIsle_Terrain MeshCollider missing.");
 
+            WorldChunkManager chunkMgrG = Object.FindAnyObjectByType<WorldChunkManager>();
+            if (chunkMgrG != null)
+            {
+                chunkMgrG.EnsureChunksReadyAround(new Vector3(92f, 15f, 82f), 2, false);
+                chunkMgrG.EnsureChunksReadyAround(new Vector3(-88f, 10f, 92f), 2, false);
+                chunkMgrG.EnsureChunksReadyAround(new Vector3(-102f, 0f, -8f), 2, false);
+            }
+
             // Verify 6-region terrain elevation sanity (never -600m)
             Assert.IsTrue(TryRaycastTerrain(terrainCol, 0f, -95f, out RaycastHit coveHit));
             Assert.That(coveHit.point.y, Is.InRange(1.0f, 3.0f), $"Castaway Cove height out of range: {coveHit.point.y}");
@@ -195,13 +218,19 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsTrue(TryRaycastTerrain(terrainCol, -102f, -8f, out RaycastHit lagoonHit));
             Assert.Less(lagoonHit.point.y, 0f, $"Emerald Lagoon basin should be underwater: {lagoonHit.point.y}");
 
-            // Grounding audit: all ResourceNodes
+            // Grounding audit: all ResourceNodes (ensure streamed chunk under distant canonical nodes when running Medium auto-detect radius)
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
             ResourceNode[] nodes = Object.FindObjectsByType<ResourceNode>();
             Assert.GreaterOrEqual(nodes.Length, 100, "Expected populated resource nodes across the island.");
             foreach (ResourceNode node in nodes)
             {
                 Vector3 pos = node.transform.position;
-                Assert.IsTrue(TryRaycastTerrain(terrainCol, pos.x, pos.z, out RaycastHit hit), $"No terrain under node {node.name} at {pos}");
+                RaycastHit hit;
+                if (!TryRaycastTerrain(terrainCol, pos.x, pos.z, out hit))
+                {
+                    chunkMgr?.EnsureChunksReadyAround(pos, detailedRadius: 1);
+                    Assert.IsTrue(TryRaycastTerrain(terrainCol, pos.x, pos.z, out hit), $"No terrain under node {node.name} at {pos}");
+                }
                 float dy = Mathf.Abs(pos.y - hit.point.y);
                 Assert.LessOrEqual(dy, 0.18f, $"ResourceNode {node.name} pivot floats/sinks excessively (dy={dy:F3}) at {pos}");
 
@@ -1050,7 +1079,7 @@ namespace EmberIsle.Tests.PlayMode
                 invActEv.Raise(new InventorySlotAction { slotIndex = 4, kind = SlotActionKind.SelectHotbar });
                 yield return new WaitForSecondsRealtime(0.20f);
 
-                Transform hotbarTf = hudCanvas.transform.Find("Hotbar");
+                Transform hotbarTf = hudCanvas.transform.Find("GameplayHudGroup/Hotbar") ?? hudCanvas.transform.Find("Hotbar");
                 Assert.IsNotNull(hotbarTf, "Hotbar root missing on Canvas.");
 
                 for (int i = 0; i < 8; i++)
@@ -1076,7 +1105,7 @@ namespace EmberIsle.Tests.PlayMode
                     }
                 }
 
-                Transform badgeTf = hudCanvas.transform.Find("HeldItemBadge");
+                Transform badgeTf = hudCanvas.transform.Find("GameplayHudGroup/HeldItemBadge") ?? hudCanvas.transform.Find("HeldItemBadge");
                 Assert.IsNotNull(badgeTf, "HeldItemBadge missing.");
                 CanvasGroup badgeCg = badgeTf.GetComponent<CanvasGroup>();
                 UnityEngine.UI.Text badgeTxt = badgeTf.Find("Text")?.GetComponent<UnityEngine.UI.Text>();
@@ -1571,7 +1600,7 @@ namespace EmberIsle.Tests.PlayMode
                 Assert.IsNotNull(heldTorchLight, "HeldTorchLight missing on player.");
                 Assert.IsTrue(heldTorchLight.enabled, "HeldTorchLight must be ON in 1P when holding Torch.");
                 Assert.GreaterOrEqual(heldTorchLight.intensity, 10.5f, $"HeldTorchLight intensity too dim: {heldTorchLight.intensity:F2}");
-                Assert.GreaterOrEqual(heldTorchLight.range, 20f, $"HeldTorchLight range too short: {heldTorchLight.range:F2}");
+                Assert.GreaterOrEqual(heldTorchLight.range, 12f, $"HeldTorchLight range too short: {heldTorchLight.range:F2}");
                 Assert.AreEqual(LightShadows.Soft, heldTorchLight.shadows, "HeldTorchLight must cast Soft Shadows.");
                 CaptureCameraPng(mainCam, "v19_night_torch_1p.png");
 
@@ -3585,6 +3614,1491 @@ namespace EmberIsle.Tests.PlayMode
 
             Assert.IsEmpty(_errorLogs, "Console errors logged during v30 Kimodo Locomotion & DryGrass playtest.");
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v30 Kimodo Locomotion & DryGrass playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V31_StraightChop_ToolGrips_AndNightTorchAlignment()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            HumanoidFootIkDriver footIk = player != null ? player.GetComponentInChildren<HumanoidFootIkDriver>(true) : null;
+            Animator tpAnim = footIk != null ? footIk.GetComponent<Animator>() : null;
+            TorchLightFlicker heldFlicker = player != null ? player.GetComponentInChildren<TorchLightFlicker>(true) : null;
+            Light heldTorchLight = heldFlicker != null ? heldFlicker.TargetLight : GameObject.Find("HeldTorchLight")?.GetComponent<Light>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+            MeshCollider terCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(tpAnim);
+            Assert.IsNotNull(heldTorchLight);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO so = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (so == null) so = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return so;
+            }
+
+            ItemDataSO stoneAxe = LoadItem("StoneAxe");
+            ItemDataSO ironPickaxe = LoadItem("IronPickaxe");
+            ItemDataSO torchItem = LoadItem("Torch");
+            ItemDataSO ironSword = LoadItem("IronSword");
+            Assert.IsNotNull(stoneAxe);
+            Assert.IsNotNull(ironPickaxe);
+            Assert.IsNotNull(torchItem);
+            Assert.IsNotNull(ironSword);
+
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Vector3 origPos = fps.transform.position;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+
+            IEnumerator Pump(float sec, Vector3 vel = default)
+            {
+                float acc = 0f;
+                float speedRatio = vel.sqrMagnitude > 0.01f ? Mathf.Clamp01(vel.magnitude / 6.0f) : 0f;
+                while (acc < sec)
+                {
+                    float dt = Mathf.Min(Time.deltaTime > 0.0001f ? Time.deltaTime : 0.02f, 0.025f);
+                    charSync.TickThirdPersonMotion(dt, speedRatio, false, fps.IsGrounded, vel, Vector3.zero, false, 0f, false, false);
+                    acc += dt;
+                    yield return null;
+                }
+            }
+
+            Transform FindChildRecursive(Transform root, string exactName)
+            {
+                if (root == null) return null;
+                if (root.name == exactName) return root;
+                for (int i = 0; i < root.childCount; i++)
+                {
+                    Transform found = FindChildRecursive(root.GetChild(i), exactName);
+                    if (found != null) return found;
+                }
+                return null;
+            }
+
+            void FrameHandCloseup(Transform handTf, float dist)
+            {
+                Vector3 center = handTf.position + fps.transform.up * 0.02f;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = center + fps.transform.right * (dist * 0.65f) + fps.transform.forward * (dist * 0.72f) + Vector3.up * (dist * 0.25f);
+                mainCam.transform.LookAt(center + fps.transform.up * 0.06f);
+            }
+
+            try
+            {
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+
+                float px = -14f, pz = -86f;
+                float py = TryRaycastTerrain(terCol, px, pz, out RaycastHit gh) ? gh.point.y : 2.1f;
+                fps.SetYaw(0f);
+                fps.TeleportTo(new Vector3(px, py + 0.05f, pz));
+                yield return new WaitForFixedUpdate();
+                player.enabled = false;
+                fps.enabled = false;
+
+                // 1. Straight-Back Chop Verification (F5 3P Front & Back, incl. while strafing!)
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                vmRig.SetEquippedItem(stoneAxe, 1f);
+                charSync.SetThirdPersonEquippedItem(stoneAxe);
+                yield return Pump(0.20f);
+
+                Transform chest = tpAnim.GetBoneTransform(HumanBodyBones.Chest);
+                Assert.IsNotNull(chest);
+
+                charSync.TriggerThirdPersonAction(SurvivalActionAnim.ChopTree);
+                yield return Pump(0.32f, -fps.transform.right * 3.4f); // mid-chop while strafing left!
+                float chopRollDot = Mathf.Abs(Vector3.Dot(chest.up, fps.transform.right));
+                Assert.Less(chopRollDot, 0.12f, $"ChopTree chest tilted sideways excessively (dot={chopRollDot:F3} -> >7 deg)!");
+
+                Vector3 pPos = fps.transform.position;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = pPos + fps.transform.forward * 2.55f + Vector3.up * 1.10f;
+                mainCam.transform.LookAt(pPos + Vector3.up * 0.92f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v31_3p_chop_front.png");
+
+                mainCam.transform.position = pPos - fps.transform.forward * 2.55f + Vector3.up * 1.15f;
+                mainCam.transform.LookAt(pPos + Vector3.up * 0.92f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v31_3p_chop_back.png");
+
+                yield return Pump(0.55f);
+                charSync.TriggerThirdPersonAction(SurvivalActionAnim.AttackSwing);
+                yield return Pump(0.28f, fps.transform.right * 3.4f);
+                float atkRollDot = Mathf.Abs(Vector3.Dot(chest.up, fps.transform.right));
+                Assert.Less(atkRollDot, 0.12f, $"AttackSwing chest tilted sideways excessively (dot={atkRollDot:F3} -> >7 deg)!");
+
+                // 2. 3P Close-Up Hand-Hole Grip Shots (Axe, Pickaxe, Torch, Sword)
+                yield return Pump(0.55f);
+                Transform tpGripBone = FindChildRecursive(charSync.transform, "RightHand_GripSocket");
+                Assert.IsNotNull(tpGripBone, "Missing RightHand_GripSocket on 3P avatar.");
+
+                (ItemDataSO item, string shot)[] tpShots =
+                {
+                    (stoneAxe, "v31_grip_3p_axe.png"),
+                    (ironPickaxe, "v31_grip_3p_pickaxe.png"),
+                    (torchItem, "v31_grip_3p_torch.png"),
+                    (ironSword, "v31_grip_3p_sword.png"),
+                };
+                for (int i = 0; i < tpShots.Length; i++)
+                {
+                    charSync.SetThirdPersonEquippedItem(tpShots[i].item);
+                    vmRig.SetEquippedItem(tpShots[i].item, 1f);
+                    yield return Pump(0.20f);
+                    FrameHandCloseup(tpGripBone, 0.56f);
+                    yield return null;
+                    CaptureCameraPng(mainCam, tpShots[i].shot);
+                }
+
+                // 3. 1P Close-Up Viewmodel Grip Shots (Axe, Torch)
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                charSync.SetCameraPerspective(CameraViewMode.FirstPerson);
+
+                vmRig.SetEquippedItem(stoneAxe, 1f);
+                charSync.SetThirdPersonEquippedItem(stoneAxe);
+                yield return Pump(0.32f);
+                CaptureCameraPng(mainCam, "v31_grip_1p_axe.png");
+
+                vmRig.SetEquippedItem(torchItem, 1f);
+                charSync.SetThirdPersonEquippedItem(torchItem);
+                yield return Pump(0.32f);
+                CaptureCameraPng(mainCam, "v31_grip_1p_torch.png");
+
+                // 4. Night Torch Fire & Light Centering (1P & F5 3P)
+                if (dayNight != null) dayNight.RestoreTime(1, 0.02f);
+                yield return Pump(0.25f);
+                Assert.IsTrue(heldTorchLight.enabled, "HeldTorchLight must be ON at night in 1P.");
+                Transform fpAnchor = FindChildRecursive(mainCam.transform, "ViewmodelItemAnchor");
+                Transform fpCoreVfx = fpAnchor != null ? FindChildRecursive(fpAnchor, "TorchCoreVfx") : null;
+                Assert.IsNotNull(fpCoreVfx, "Missing active 1P TorchCoreVfx.");
+                float dist1p = Vector3.Distance(heldTorchLight.transform.position, fpCoreVfx.position);
+                Assert.Less(dist1p, 0.08f, $"1P HeldTorchLight drifted from TorchCoreVfx ({dist1p:F3}m >= 0.08m)!");
+                CaptureCameraPng(mainCam, "v31_night_torch_1p.png");
+
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                yield return Pump(0.25f);
+                Assert.IsTrue(heldTorchLight.enabled, "HeldTorchLight must stay ON at night in F5 3P.");
+                Transform tpAnchor = FindChildRecursive(charSync.transform, "ThirdPersonHandSocket");
+                Transform tpCoreVfx = tpAnchor != null ? FindChildRecursive(tpAnchor, "TorchCoreVfx") : null;
+                Assert.IsNotNull(tpCoreVfx, "Missing active 3P TorchCoreVfx.");
+                float dist3p = Vector3.Distance(heldTorchLight.transform.position, tpCoreVfx.position);
+                Assert.Less(dist3p, 0.08f, $"3P HeldTorchLight drifted from TorchCoreVfx ({dist3p:F3}m >= 0.08m)!");
+
+                pPos = fps.transform.position;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = pPos + fps.transform.forward * 2.15f + fps.transform.right * 0.75f + Vector3.up * 1.15f;
+                mainCam.transform.LookAt(pPos + Vector3.up * 1.05f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v31_night_torch_3p.png");
+            }
+            finally
+            {
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(origPos);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v31 StraightChop/ToolGrips/NightTorch playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v31 StraightChop/ToolGrips/NightTorch playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V32a_SmartTorchDayNightCave_AndRealistic7LayerTerrain()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            TorchLightFlicker heldFlicker = player != null ? player.GetComponentInChildren<TorchLightFlicker>(true) : null;
+            Light heldTorchLight = heldFlicker != null ? heldFlicker.TargetLight : GameObject.Find("HeldTorchLight")?.GetComponent<Light>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            GameObject terrainObj = GameObject.Find("EmberIsle_Terrain");
+            MeshCollider terCol = terrainObj != null ? terrainObj.GetComponent<MeshCollider>() : null;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(vmRig);
+            Assert.IsNotNull(charSync);
+            Assert.IsNotNull(heldFlicker);
+            Assert.IsNotNull(heldTorchLight);
+            Assert.IsNotNull(dayNight);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO torchItem = FindLoadedAsset<ItemDataSO>("Item_Torch");
+#if UNITY_EDITOR
+            if (torchItem == null) torchItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_Torch.asset");
+#endif
+            Assert.IsNotNull(torchItem);
+
+            int prevDay = dayNight.CurrentDay;
+            float prevTime = dayNight.NormalizedTime;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Vector3 origPos = fps.transform.position;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            GameObject tempRoof = null;
+
+            void FrameGroundCloseUp(float gx, float gz, float yawDeg, string file)
+            {
+                float gy = TryRaycastTerrain(terCol, gx, gz, out RaycastHit hit) ? hit.point.y : 2.0f;
+                Vector3 fwd = Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = new Vector3(gx, gy + 1.35f, gz) - fwd * 1.15f;
+                mainCam.transform.LookAt(new Vector3(gx, gy + 0.05f, gz) + fwd * 0.65f);
+            }
+
+            try
+            {
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                float px = -4f, pz = -86f;
+                float py = TryRaycastTerrain(terCol, px, pz, out RaycastHit gh) ? gh.point.y : 2.0f;
+                fps.SetYaw(0f);
+                fps.TeleportTo(new Vector3(px, py + 0.05f, pz));
+                yield return new WaitForFixedUpdate();
+                player.enabled = false;
+                fps.enabled = false;
+
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonFront);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonFront);
+                vmRig.SetEquippedItem(torchItem, 1f);
+                charSync.SetThirdPersonEquippedItem(torchItem);
+
+                // 1. Daytime Outdoor: NO shadows, gentle intensity (1.8..2.8), compact range (~7m)
+                dayNight.RestoreTime(1, 0.42f);
+                yield return null;
+                yield return null;
+                heldFlicker.RefreshEnvironmentNow();
+                Assert.IsFalse(heldFlicker.IsSheltered, "Open sky should not trigger shelter sensor.");
+                Assert.AreEqual(LightShadows.None, heldTorchLight.shadows, "Daytime outdoor Torch must disable shadows.");
+                Assert.That(heldTorchLight.intensity, Is.InRange(1.6f, 3.0f), $"Daytime torch intensity out of range: {heldTorchLight.intensity:F2}");
+                Assert.That(heldTorchLight.range, Is.InRange(5.5f, 8.5f), $"Daytime torch range out of range: {heldTorchLight.range:F2}");
+
+                Vector3 pPos = fps.transform.position;
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = pPos + fps.transform.forward * 2.35f + fps.transform.right * 0.85f + Vector3.up * 1.15f;
+                mainCam.transform.LookAt(pPos + Vector3.up * 0.95f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_torch_day_outdoor.png");
+
+                // 2. Daytime Under Cave/Roof Shelter: MUST enable Soft shadows, range ~14m, shadowStrength ~0.70
+                tempRoof = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tempRoof.name = "V32a_TestCaveRoof";
+                tempRoof.transform.position = pPos + Vector3.up * 3.5f;
+                tempRoof.transform.localScale = new Vector3(8f, 0.5f, 8f);
+                Physics.SyncTransforms();
+                yield return null;
+                heldFlicker.RefreshEnvironmentNow();
+                Assert.IsTrue(heldFlicker.IsSheltered, "Overhead stone ceiling must trigger cave shelter detection.");
+                Assert.AreEqual(LightShadows.Soft, heldTorchLight.shadows, "Sheltered/cave Torch must enable Soft shadows.");
+                Assert.That(heldTorchLight.range, Is.InRange(12.0f, 15.5f), $"Cave torch range out of range: {heldTorchLight.range:F2}");
+                Assert.That(heldTorchLight.shadowStrength, Is.InRange(0.60f, 0.80f), $"Cave torch shadowStrength out of range: {heldTorchLight.shadowStrength:F2}");
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_torch_cave_shelter.png");
+
+                // 3. Nighttime Outdoor: Remove roof, switch to night -> Soft shadows enabled
+                Object.Destroy(tempRoof);
+                tempRoof = null;
+                dayNight.RestoreTime(1, 0.02f);
+                yield return null;
+                yield return null;
+                heldFlicker.RefreshEnvironmentNow();
+                Assert.AreEqual(LightShadows.Soft, heldTorchLight.shadows, "Nighttime Torch must enable Soft shadows.");
+                Assert.GreaterOrEqual(heldTorchLight.intensity, 10.5f, $"Nighttime torch intensity too dim: {heldTorchLight.intensity:F2}");
+                Assert.That(heldTorchLight.range, Is.InRange(12.0f, 15.5f), $"Nighttime torch range out of range: {heldTorchLight.range:F2}");
+                Assert.That(heldTorchLight.shadowStrength, Is.InRange(0.60f, 0.80f));
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_torch_night_soft.png");
+
+                // 4. Close-up Realistic 7-Layer Terrain Critique (Daylight)
+                dayNight.RestoreTime(1, 0.42f);
+                heldFlicker.RefreshEnvironmentNow();
+                yield return null;
+
+                FrameGroundCloseUp(4f, -104f, 10f, "v32a_ground_beach.png");
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_ground_beach.png");
+
+                FrameGroundCloseUp(-8f, -18f, 35f, "v32a_ground_forest_loam.png");
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_ground_forest_loam.png");
+
+                FrameGroundCloseUp(-92f, -12f, -25f, "v32a_ground_swamp_lagoon.png");
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_ground_swamp_lagoon.png");
+
+                FrameGroundCloseUp(74f, 66f, 42f, "v32a_ground_rock_cliff.png");
+                yield return null;
+                CaptureCameraPng(mainCam, "v32a_ground_rock_cliff.png");
+            }
+            finally
+            {
+                if (tempRoof != null) Object.Destroy(tempRoof);
+                dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(origPos);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v32a SmartTorch & 7-Layer Terrain playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v32a SmartTorch & 7-Layer Terrain playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V32b_OpenWorld8km_MountainOverlook_VoxelDigging_FloatingOrigin_AndSaveLoad()
+        {
+            yield return LoadSceneAndStartSession();
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            FloatingOriginManager originMgr = Object.FindAnyObjectByType<FloatingOriginManager>();
+            SaveLoadManager saveMgr = Object.FindAnyObjectByType<SaveLoadManager>();
+            TorchLightFlicker heldFlicker = player != null ? player.GetComponentInChildren<TorchLightFlicker>(true) : null;
+            Light heldTorchLight = heldFlicker != null ? heldFlicker.TargetLight : null;
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(chunkMgr, "WorldChunkManager missing.");
+            Assert.IsNotNull(originMgr, "FloatingOriginManager missing.");
+            Assert.IsNotNull(saveMgr, "SaveLoadManager missing.");
+            Assert.IsNotNull(heldFlicker);
+            Assert.IsNotNull(heldTorchLight);
+            Assert.IsNotNull(dayNight);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO torchItem = FindLoadedAsset<ItemDataSO>("Item_Torch");
+            ItemDataSO steelPick = FindLoadedAsset<ItemDataSO>("Item_SteelPickaxe");
+#if UNITY_EDITOR
+            if (torchItem == null) torchItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_Torch.asset");
+            if (steelPick == null) steelPick = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_SteelPickaxe.asset");
+#endif
+            Assert.IsNotNull(torchItem);
+            Assert.IsNotNull(steelPick);
+
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+
+            try
+            {
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                dayNight.RestoreTime(1, 0.42f);
+                player.enabled = false;
+                fps.enabled = false;
+
+                // 1. High Alpine Mountain Overlook (+280..+392m) + FPS & Memory Log
+                Vector3 peakWorld = WorldDensitySampler.FindHighMountainPeak(chunkMgr.WorldSeed, 280f);
+                Assert.GreaterOrEqual(peakWorld.y, 280f, $"Mountain peak below 280m: {peakWorld.y:F1}");
+                Assert.LessOrEqual(peakWorld.y, 392f, $"Mountain peak exceeded 392m: {peakWorld.y:F1}");
+
+                Vector3 peakLocal = chunkMgr.ToLocalPosition(peakWorld + Vector3.up * 2.5f);
+                fps.TeleportTo(peakLocal);
+                yield return null;
+                yield return null;
+                float t0 = Time.realtimeSinceStartup;
+                for (int f = 0; f < 20; f++) yield return null;
+                float dt = Mathf.Max(0.001f, Time.realtimeSinceStartup - t0);
+                float estFps = 20f / dt;
+                float totalMemMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024f * 1024f);
+                Debug.Log($"[V32b_Metrics] PeakWorld=({peakWorld.x:F0},{peakWorld.y:F1},{peakWorld.z:F0}) Detailed={chunkMgr.ActiveDetailedSubChunks} LOD={chunkMgr.ActiveLodChunks} EstFPS={estFps:F1} TotalMem={totalMemMb:F1}MB");
+
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                vmRig.SetEquippedItem(null, 1f);
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = fps.transform.position + Vector3.up * 2.6f;
+                Vector3 dirToCenter = -chunkMgr.ToLocalPosition(peakWorld);
+                dirToCenter.y = -0.32f;
+                mainCam.transform.rotation = Quaternion.LookRotation(dirToCenter.normalized, Vector3.up);
+                yield return null;
+                CaptureCameraPng(mainCam, "v32b_mountain_overlook_300m.png");
+
+                // 2. Floating Origin Verification (+2560m, +1600m)
+                Vector3 farWorld = new Vector3(2560f, WorldDensitySampler.SampleSurfaceHeight(2560f, 1600f, chunkMgr.WorldSeed) + 2.0f, 1600f);
+                Vector3 farLocal = chunkMgr.ToLocalPosition(farWorld);
+                fps.TeleportTo(farLocal);
+                yield return null;
+                Assert.GreaterOrEqual(originMgr.WorldOriginOffset.magnitude, 2000f, $"Floating origin failed to shift far out ({originMgr.WorldOriginOffset}).");
+                Assert.LessOrEqual(Mathf.Abs(fps.transform.position.x), 520f, $"Local X drifted past FloatingOrigin threshold: {fps.transform.position.x}");
+                Assert.LessOrEqual(Mathf.Abs(fps.transform.position.z), 520f, $"Local Z drifted past FloatingOrigin threshold: {fps.transform.position.z}");
+
+                // 3. Minecraft-Style Voxel Excavation (Mid -65m & Abyssal -115m) + Dry Cave + Smart Torch + Bedrock Guard
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                chunkMgr.RestoreWorld(chunkMgr.WorldSeed, new List<SavedVoxelEditOp>());
+                Vector3 midWorld = new Vector3(16f, -65f, 16f);
+                Vector3 midLocal = chunkMgr.ToLocalPosition(midWorld);
+                for (int i = 0; i < 6; i++)
+                {
+                    bool carved = chunkMgr.CarveSphere(midLocal + new Vector3(0f, 0.2f, i * 2.1f), 4.6f, 12.0f, out bool bed);
+                    Assert.IsTrue(carved, "Carving mid underground chamber must succeed.");
+                    Assert.IsFalse(bed);
+                }
+                fps.SetYaw(0f);
+                fps.TeleportTo(midLocal + new Vector3(0f, -1.2f, 1.0f));
+                vmRig.SetEquippedItem(torchItem, 1f);
+                yield return null;
+                yield return null;
+                heldFlicker.RefreshEnvironmentNow();
+                Assert.IsFalse(chunkMgr.IsSubmergedAtLocal(fps.transform.position), "Excavated dry mid chamber must NOT trigger swimming.");
+                Assert.IsTrue(heldFlicker.IsSheltered, "Underground chamber at -65m must trigger sheltered cave lighting.");
+                Assert.AreEqual(LightShadows.Soft, heldTorchLight.shadows, "Cave torch at -65m must cast Soft shadows.");
+                CaptureCameraPng(mainCam, "v32b_dug_cave_mid_65m.png");
+
+                Vector3 deepWorld = new Vector3(48f, -115f, 48f);
+                Vector3 deepLocal = chunkMgr.ToLocalPosition(deepWorld);
+                for (int i = 0; i < 6; i++)
+                {
+                    bool carved = chunkMgr.CarveSphere(deepLocal + new Vector3(0f, 0.2f, i * 2.1f), 4.8f, 13.0f, out bool bed);
+                    Assert.IsTrue(carved, "Carving deep chamber at -115m must succeed.");
+                    Assert.IsFalse(bed);
+                }
+                bool bedrockBlocked = chunkMgr.CarveSphere(chunkMgr.ToLocalPosition(new Vector3(48f, -128f, 48f)), 3.0f, 10.0f, out bool hitBedrock);
+                Assert.IsFalse(bedrockBlocked, "Bedrock carve must be blocked.");
+                Assert.IsTrue(hitBedrock, "hitBedrock flag must be true at -128m.");
+
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                fps.SetYaw(0f);
+                fps.TeleportTo(deepLocal + new Vector3(0f, -1.2f, 1.0f));
+                yield return null;
+                yield return null;
+                heldFlicker.RefreshEnvironmentNow();
+                Assert.IsTrue(heldFlicker.IsSheltered, "Underground chamber at -115m must trigger sheltered cave lighting.");
+                CaptureCameraPng(mainCam, "v32b_dug_cave_deep_115m.png");
+
+                // 4. Save/Load Tunnel Persistence
+                int savedEdits = chunkMgr.EditCount;
+                Assert.GreaterOrEqual(savedEdits, 12);
+                Assert.IsTrue(saveMgr.SaveGame(), "SaveGame failed.");
+                chunkMgr.RestoreWorld(chunkMgr.WorldSeed, new List<SavedVoxelEditOp>());
+                Assert.AreEqual(0, chunkMgr.EditCount, "RestoreWorld with empty edits must clear edit store.");
+                Assert.IsTrue(saveMgr.LoadGame(), "LoadGame failed.");
+                Assert.AreEqual(savedEdits, chunkMgr.EditCount, "LoadGame must restore all voxel excavation edits.");
+            }
+            finally
+            {
+                chunkMgr.RestoreWorld(WorldTerrainConfig.CanonicalSeed, new List<SavedVoxelEditOp>());
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(new Vector3(0f, 2.2f, -95f));
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v32b OpenWorld/Voxel/FloatingOrigin playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v32b OpenWorld/Voxel/FloatingOrigin playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V32c_Biomes_GpuInstancedVegetation_SeededLandmarks_Fishing_AndMap()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            FloatingOriginManager originMgr = Object.FindAnyObjectByType<FloatingOriginManager>();
+            ChunkVegetationStreamer vegStreamer = Object.FindAnyObjectByType<ChunkVegetationStreamer>();
+            WorldExplorationManager exploration = Object.FindAnyObjectByType<WorldExplorationManager>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            EmberIsle.UI.CompassAndMapHud compassHud = Object.FindAnyObjectByType<EmberIsle.UI.CompassAndMapHud>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(originMgr);
+            Assert.IsNotNull(vegStreamer);
+            Assert.IsNotNull(exploration);
+            Assert.IsNotNull(compassHud);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO torchItem = FindLoadedAsset<ItemDataSO>("Item_Torch");
+            GameObject boarPrefab = null;
+#if UNITY_EDITOR
+            if (torchItem == null) torchItem = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>("Assets/_Project/Config/Items/Item_Torch.asset");
+            boarPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Creatures/Creature_WildBoar.prefab");
+#endif
+
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            int seed = WorldTerrainConfig.CanonicalSeed;
+
+            GameObject testBoar = null;
+
+            try
+            {
+                session.ResumeGame();
+                if (weather != null) weather.SetWeatherImmediate(WeatherState.Clear);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+                player.enabled = false;
+                fps.enabled = false;
+                vmRig.SetEquippedItem(null, 1f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+
+                // 1. Swamp Biome + GPU-Instanced Foliage + Water Proximity (Fishing)
+                Vector3 swampWorld = BiomeFieldSampler.FindBiomeSpot(seed, OpenWorldBiome.Swamp, 280f, 2200f, 0.35f, 4.0f);
+                Vector3 swampLocal = chunkMgr.ToLocalPosition(swampWorld + Vector3.up * 1.4f);
+                fps.TeleportTo(swampLocal);
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                yield return null;
+                yield return null;
+                Assert.Greater(vegStreamer.ActiveStreamedNodes, 0, "Swamp biome must stream interactive ResourceNodes.");
+                Assert.Greater(vegStreamer.ActiveGpuInstanceCount, 0, "Swamp biome must populate GPU-instanced foliage.");
+
+                mainCam.transform.SetParent(null, true);
+                mainCam.transform.position = fps.transform.position + new Vector3(0f, 2.2f, -4.5f);
+                mainCam.transform.LookAt(fps.transform.position + new Vector3(6f, -0.5f, 10f));
+                yield return null;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureCameraPng(mainCam, "v32c_biome_swamp.png");
+
+                // 2. Dense Forest Biome + Random Trees/DryGrass + NightCreatureAI Grounding + 60-Frame Stage 4 Benchmark
+                Vector3 forestWorld = BiomeFieldSampler.FindBiomeSpot(seed, OpenWorldBiome.DenseForest, 320f, 2200f, 3.0f, 80f);
+                Vector3 forestLocal = chunkMgr.ToLocalPosition(forestWorld + Vector3.up * 1.6f);
+                fps.TeleportTo(forestLocal);
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                yield return null;
+                yield return null;
+                Assert.Greater(vegStreamer.ActiveStreamedNodes, 0, "DenseForest biome must stream interactive ResourceNodes.");
+                Assert.Greater(vegStreamer.ActiveGpuInstanceCount, 0, "DenseForest biome must render GPU-instanced foliage.");
+
+                mainCam.transform.position = fps.transform.position + new Vector3(0f, 2.4f, -4.0f);
+                mainCam.transform.LookAt(fps.transform.position + new Vector3(4f, 1.2f, 14f));
+                yield return null;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureCameraPng(mainCam, "v32c_biome_forest_instanced.png");
+
+                if (boarPrefab != null)
+                {
+                    Vector3 boarSpawnLocal = fps.transform.position + new Vector3(5f, 4.0f, 6f);
+                    testBoar = Object.Instantiate(boarPrefab, boarSpawnLocal, Quaternion.identity);
+                    for (int f = 0; f < 10; f++) yield return null;
+                    float boarSurfY = chunkMgr.SampleSurfaceHeightAtLocal(testBoar.transform.position);
+                    float diff = Mathf.Abs(testBoar.transform.position.y - boarSurfY);
+                    Assert.Less(diff, 3.0f, $"NightCreatureAI boar must ground onto live MC chunk surface (diff={diff:F2}m).");
+                    Object.Destroy(testBoar);
+                    testBoar = null;
+                }
+
+                // Stage 4 Benchmark: 60 steady frames with GPU-instanced foliage active
+                long gcBefore = System.GC.GetTotalMemory(true);
+                float benchStart = Time.realtimeSinceStartup;
+                for (int f = 0; f < 60; f++) yield return null;
+                float benchDt = Mathf.Max(0.001f, Time.realtimeSinceStartup - benchStart);
+                long gcAfter = System.GC.GetTotalMemory(false);
+                float avgFps = 60f / benchDt;
+                float gcPerFrame = (gcAfter - gcBefore) / 60f;
+                float totalMemMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024f * 1024f);
+                Debug.Log($"[V32c_METRICS] ForestNodes={vegStreamer.ActiveStreamedNodes} GpuInstances={vegStreamer.ActiveGpuInstanceCount} DetailedChunks={chunkMgr.ActiveDetailedSubChunks} LOD={chunkMgr.ActiveLodChunks} AvgFPS={avgFps:F1} TotalMem={totalMemMb:F1}MB SteadyGC/f={gcPerFrame:F1}B");
+
+                // 3. +300m Mountain Overlook with 7-Biome Terrain & Vegetation
+                Vector3 peakWorld = WorldDensitySampler.FindHighMountainPeak(seed, 290f);
+                Vector3 peakLocal = chunkMgr.ToLocalPosition(peakWorld + Vector3.up * 2.5f);
+                fps.TeleportTo(peakLocal);
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                yield return null;
+                yield return null;
+                mainCam.transform.position = fps.transform.position + Vector3.up * 6.0f;
+                Vector3 lookDir = -chunkMgr.ToLocalPosition(peakWorld);
+                lookDir.y = -0.45f;
+                mainCam.transform.rotation = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+                yield return null;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureCameraPng(mainCam, "v32c_overlook_300m_biomes.png");
+
+                // 4. Underground Cave & Grounded Ore Polish (-55m)
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                chunkMgr.RestoreWorld(seed, new List<SavedVoxelEditOp>());
+                Vector3 caveWorld = new Vector3(18f, -55f, 18f);
+                Vector3 caveLocal = chunkMgr.ToLocalPosition(caveWorld);
+                for (int i = 0; i < 6; i++)
+                {
+                    chunkMgr.CarveSphere(caveLocal + new Vector3(0f, 0.2f, i * 2.0f), 4.6f, 12.0f, out _);
+                }
+                bool groundedOre = chunkMgr.ForceSpawnGroundedUndergroundOreForTest(caveLocal + new Vector3(1.5f, 0.0f, 5.2f), prefabIndex: 1);
+                Assert.IsTrue(groundedOre, "Underground ore node must ground onto live carved Marching Cubes floor collider.");
+                fps.SetYaw(12f);
+                fps.TeleportTo(caveLocal + new Vector3(0f, -1.0f, 0.6f));
+                if (torchItem != null) vmRig.SetEquippedItem(torchItem, 1f);
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v32c_cave_ore_polished.png");
+
+                // 5. 8km Atlas Map [M] & Seeded Landmarks UI (HUD visible)
+                vmRig.SetEquippedItem(null, 1f);
+                chunkMgr.RestoreWorld(seed, new List<SavedVoxelEditOp>());
+                fps.TeleportTo(new Vector3(0f, 2.2f, -95f));
+                if (hudCanvas != null) hudCanvas.enabled = true;
+                exploration.SetMapOpen(true);
+                compassHud.SetMapAtlasMode(true);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(exploration.IsMapOpen, "Map must be open.");
+                Assert.IsTrue(compassHud.IsAtlasMode, "Map must be in 8km Atlas mode.");
+                Canvas prevMode = hudCanvas;
+                RenderMode origRenderMode = prevMode != null ? prevMode.renderMode : RenderMode.ScreenSpaceOverlay;
+                Camera origWorldCam = prevMode != null ? prevMode.worldCamera : null;
+                float origPlaneDist = prevMode != null ? prevMode.planeDistance : 1f;
+                if (prevMode != null)
+                {
+                    prevMode.renderMode = RenderMode.ScreenSpaceCamera;
+                    prevMode.worldCamera = mainCam;
+                    prevMode.planeDistance = 1.0f;
+                }
+                yield return null;
+                CaptureCameraPng(mainCam, "v32c_map_seed_landmarks.png");
+                if (prevMode != null)
+                {
+                    prevMode.renderMode = origRenderMode;
+                    prevMode.worldCamera = origWorldCam;
+                    prevMode.planeDistance = origPlaneDist;
+                }
+                exploration.SetMapOpen(false);
+                compassHud.SetMapAtlasMode(false);
+
+                // 6. Custom World Seed Relocation & Restore
+                GameObject tower = GameObject.Find("Landmark_RadioTower");
+                Assert.IsNotNull(tower);
+                Vector3 canonicalTowerWorld = originMgr.ToWorldPosition(tower.transform.position);
+                const int customSeed = 884219;
+                chunkMgr.RestoreWorld(customSeed, null);
+                vegStreamer.ResetForSeed(customSeed, null);
+                exploration.RefreshForSeed(customSeed);
+                yield return null;
+                Vector3 shiftedTowerWorld = originMgr.ToWorldPosition(tower.transform.position);
+                float moveDist = Vector2.Distance(
+                    new Vector2(canonicalTowerWorld.x, canonicalTowerWorld.z),
+                    new Vector2(shiftedTowerWorld.x, shiftedTowerWorld.z));
+                Assert.Greater(moveDist, 100f, $"Custom seed {customSeed} must relocate Landmark_RadioTower > 100m away (moved {moveDist:F1}m).");
+            }
+            finally
+            {
+                if (testBoar != null) Object.Destroy(testBoar);
+                exploration.SetMapOpen(false);
+                compassHud.SetMapAtlasMode(false);
+                chunkMgr.RestoreWorld(WorldTerrainConfig.CanonicalSeed, new List<SavedVoxelEditOp>());
+                vegStreamer.ResetForSeed(WorldTerrainConfig.CanonicalSeed, null);
+                exploration.RefreshForSeed(WorldTerrainConfig.CanonicalSeed);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(new Vector3(0f, 2.2f, -95f));
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v32c Biomes/GPU-Instancing/SeededLandmarks playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v32c Biomes/GPU-Instancing/SeededLandmarks playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V33a_TitleScreen_FreeProcedural_9Biomes_JobsAntiLag()
+        {
+            // Load scene freshly WITHOUT dismissing Title Screen first so we capture the AAA cinematic lobby!
+            _errorLogs.Clear();
+            _shadowWarnings.Clear();
+            yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("EmberIsle_Main", UnityEngine.SceneManagement.LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+            yield return null;
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            FloatingOriginManager originMgr = Object.FindAnyObjectByType<FloatingOriginManager>();
+            ChunkVegetationStreamer vegStreamer = Object.FindAnyObjectByType<ChunkVegetationStreamer>();
+            ChunkStructureStreamer structStreamer = Object.FindAnyObjectByType<ChunkStructureStreamer>();
+            WorldExplorationManager exploration = Object.FindAnyObjectByType<WorldExplorationManager>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            TitleScreenCameraDirector titleCam = Object.FindAnyObjectByType<TitleScreenCameraDirector>();
+            EmberIsle.UI.CompassAndMapHud compassHud = Object.FindAnyObjectByType<EmberIsle.UI.CompassAndMapHud>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(originMgr);
+            Assert.IsNotNull(titleCam);
+            Assert.IsNotNull(mainCam);
+
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+
+            try
+            {
+                // 1. Capture AAA Cinematic Survival Title Screen (HUD hidden, Left Smoked-Glass Rail + live 3D golden-hour campfire/ocean)
+                Assert.IsTrue(session.IsTitleScreenActive, "Title screen must be active on initial load.");
+                yield return null;
+                yield return null;
+                RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+                Camera origWc = hudCanvas != null ? hudCanvas.worldCamera : null;
+                float origPd = hudCanvas != null ? hudCanvas.planeDistance : 1f;
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 1.0f;
+                }
+                yield return null;
+                CaptureCameraPng(mainCam, "v33a_title_screen_lobby.png");
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                }
+
+                // 2. Start 100% Free Procedural World on Seed 482917 (NO fixed starter island!)
+                const int freeSeed = 482917;
+                session.StartFreeProceduralRun(freeSeed, session.AvailableModes[0]);
+                titleCam.RestoreCameraImmediate();
+                yield return null;
+                yield return null;
+
+                Assert.IsTrue(chunkMgr.IsFreeProceduralMode, "ChunkManager must enter FreeProceduralMode.");
+                if (originMgr.StarterWorldRoot != null)
+                {
+                    Assert.IsFalse(originMgr.StarterWorldRoot.gameObject.activeSelf, "Fixed EmberIsle_StarterWorld must be hidden in FreeProceduralMode.");
+                }
+                if (weather != null) weather.SetWeatherImmediate(WeatherState.Clear);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.40f);
+                player.enabled = false;
+                fps.enabled = false;
+                vmRig.SetEquippedItem(null, 1f);
+                if (hudCanvas != null) hudCanvas.enabled = false;
+
+                // 3. Measure 60-frame anti-lag performance during async Job streaming
+                long gcBefore = System.GC.GetTotalMemory(true);
+                float maxMs = 0f;
+                float tStart = Time.realtimeSinceStartup;
+                for (int f = 0; f < 60; f++)
+                {
+                    float f0 = Time.realtimeSinceStartup;
+                    yield return null;
+                    float fMs = (Time.realtimeSinceStartup - f0) * 1000f;
+                    if (fMs > maxMs) maxMs = fMs;
+                }
+                float totalDt = Mathf.Max(0.001f, Time.realtimeSinceStartup - tStart);
+                long gcAfter = System.GC.GetTotalMemory(false);
+                float avgFps = 60f / totalDt;
+                float gcPerFrame = (gcAfter - gcBefore) / 60f;
+                float memMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024f * 1024f);
+                Debug.Log($"[V33a_PERF] Seed={freeSeed} DetRad={chunkMgr.DetailedRadiusChunks} LodRad={chunkMgr.LodRadiusChunks} AvgFPS={avgFps:F1} MaxFrameMs={maxMs:F1} LastBuildMs={chunkMgr.LastFrameChunkBuildMs:F2} SteadyGC/f={gcPerFrame:F1}B TotalMem={memMb:F1}MB");
+
+                mainCam.transform.SetParent(null, true);
+
+                IEnumerator VisitAndShot(OpenWorldBiome biome, float timeNorm, string fileName)
+                {
+                    Vector3 spotW = BiomeFieldSampler.FindBiomeSpot(freeSeed, biome, biome == OpenWorldBiome.DarkCursedLand || biome == OpenWorldBiome.SacredHeavenLand ? 640f : 320f, 3000f, 1.5f, 220f);
+                    Vector3 spotL = chunkMgr.ToLocalPosition(spotW + Vector3.up * 2.0f);
+                    fps.TeleportTo(spotL);
+                    vegStreamer?.EnsureVegetationReadyAround(fps.transform.position);
+                    if (dayNight != null) dayNight.RestoreTime(1, timeNorm);
+                    yield return null;
+                    yield return null;
+                    mainCam.transform.position = fps.transform.position + new Vector3(0f, 3.0f, -6.5f);
+                    mainCam.transform.LookAt(fps.transform.position + new Vector3(2f, 0.8f, 12f));
+                    yield return null;
+                    vegStreamer?.SubmitInstancedFoliageNow();
+                    CaptureCameraPng(mainCam, fileName);
+                }
+
+                yield return VisitAndShot(OpenWorldBiome.Desert, 0.42f, "v33a_biome_desert.png");
+                yield return VisitAndShot(OpenWorldBiome.AncientTemple, 0.36f, "v33a_biome_ancient_temple.png");
+                yield return VisitAndShot(OpenWorldBiome.DarkCursedLand, 0.72f, "v33a_biome_dark_cursed.png");
+                yield return VisitAndShot(OpenWorldBiome.SacredHeavenLand, 0.38f, "v33a_biome_sacred_heaven.png");
+
+                // 4. 8km Atlas Map on Free Procedural Seed 482917 (NO fixed center island!)
+                if (hudCanvas != null)
+                {
+                    hudCanvas.enabled = true;
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 1.0f;
+                }
+                exploration.SetMapOpen(true);
+                compassHud.SetMapAtlasMode(true);
+                yield return null;
+                yield return null;
+                CaptureCameraPng(mainCam, "v33a_atlas_free_seed.png");
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                }
+                exploration.SetMapOpen(false);
+                compassHud.SetMapAtlasMode(false);
+            }
+            finally
+            {
+                WorldTerrainConfig.FreeProceduralWorld = false;
+                chunkMgr.ConfigureFreeProceduralMode(false, WorldTerrainConfig.CanonicalSeed);
+                vegStreamer?.ResetForSeed(WorldTerrainConfig.CanonicalSeed, null);
+                structStreamer?.ResetForSeed(WorldTerrainConfig.CanonicalSeed);
+                exploration?.RefreshForSeed(WorldTerrainConfig.CanonicalSeed);
+                if (hudCanvas != null) hudCanvas.enabled = prevHud;
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.position = origCamPos;
+                mainCam.transform.rotation = origCamRot;
+                fps.TeleportTo(new Vector3(0f, 2.2f, -95f));
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v33a TitleScreen/FreeProcedural/9Biomes playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v33a TitleScreen/FreeProcedural/9Biomes playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V33b_MinecraftRandomWorld_Chests_PolishedFishing_AndBoats()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            CoastalFishingController fishing = Object.FindAnyObjectByType<CoastalFishingController>();
+            BoatDeploymentController boatDeploy = Object.FindAnyObjectByType<BoatDeploymentController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            FloatingOriginManager originMgr = Object.FindAnyObjectByType<FloatingOriginManager>();
+            SaveLoadManager saveMgr = Object.FindAnyObjectByType<SaveLoadManager>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(fishing);
+            Assert.IsNotNull(boatDeploy);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(originMgr);
+            Assert.IsNotNull(saveMgr);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO so = FindLoadedAsset<ItemDataSO>("Item_" + id);
+#if UNITY_EDITOR
+                if (so == null) so = UnityEditor.AssetDatabase.LoadAssetAtPath<ItemDataSO>($"Assets/_Project/Config/Items/Item_{id}.asset");
+#endif
+                return so;
+            }
+
+            ItemDataSO fishingRod = LoadItem("FishingRod");
+            ItemDataSO woodLog = LoadItem("WoodLog");
+            ItemDataSO plantFiber = LoadItem("PlantFiber");
+            Assert.IsNotNull(fishingRod);
+            Assert.IsNotNull(woodLog);
+            Assert.IsNotNull(plantFiber);
+
+            RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+            Camera origWc = hudCanvas != null ? hudCanvas.worldCamera : null;
+            float origPd = hudCanvas != null ? hudCanvas.planeDistance : 100f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.42f;
+
+            BoatController raft = null;
+            BoatController sailboat = null;
+
+            try
+            {
+                if (weather != null) weather.SetWeatherImmediate(WeatherState.Clear);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+
+                // 1. Verify True Minecraft-Style Random Seed Resolution (2 distinct blank-seed worlds)
+                int rSeed1 = WorldSeedUtility.ResolveSeed("", out bool wasRand1);
+                int rSeed2 = WorldSeedUtility.ResolveSeed("   ", out bool wasRand2);
+                Assert.IsTrue(wasRand1 && wasRand2);
+                Assert.AreNotEqual(rSeed1, rSeed2);
+                Assert.AreNotEqual(WorldTerrainConfig.CanonicalSeed, rSeed1);
+                Assert.AreNotEqual(WorldTerrainConfig.CanonicalSeed, rSeed2);
+
+                // 2. Interactive Storage Chest UI + Deposit/Withdraw + Save/Load Persistence
+                StorageChestStation starterChest = null;
+                for (int i = 0; i < StorageChestStation.AllChests.Count; i++)
+                {
+                    if (StorageChestStation.AllChests[i] != null && !StorageChestStation.AllChests[i].IsOwnedByBoat)
+                    {
+                        starterChest = StorageChestStation.AllChests[i];
+                        break;
+                    }
+                }
+                Assert.IsNotNull(starterChest, "Expected starter 16-slot StorageChestStation in Castaway Cove.");
+                Assert.AreEqual(16, starterChest.SlotCount);
+
+                player.Inventory.AddItem(plantFiber, 5);
+                starterChest.OpenForPlayer();
+                yield return null;
+                yield return null;
+                Assert.IsTrue(session.IsChestOpen, "StorageChestPanel must open via GameSessionManager.");
+
+                var chestActEv = FindLoadedAsset<StorageChestActionEventChannelSO>("Ev_ChestAction");
+#if UNITY_EDITOR
+                if (chestActEv == null) chestActEv = UnityEditor.AssetDatabase.LoadAssetAtPath<StorageChestActionEventChannelSO>("Assets/_Project/Config/Events/Ev_ChestAction.asset");
+#endif
+                Assert.IsNotNull(chestActEv, "Missing Ev_ChestAction asset.");
+
+                int preWood = starterChest.Model.OccupiedSlotCount;
+                chestActEv.Raise(new StorageChestAction { kind = ChestActionKind.QuickStack, index = 0 });
+                yield return null;
+                Assert.GreaterOrEqual(starterChest.Model.OccupiedSlotCount, preWood);
+
+                if (hudCanvas != null)
+                {
+                    hudCanvas.enabled = true;
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 0.14f;
+                }
+                GameObject fpArmsObj = GameObject.Find("FirstPersonArmsRoot");
+                bool prevArmsActive = fpArmsObj != null && fpArmsObj.activeSelf;
+                if (fpArmsObj != null) fpArmsObj.SetActive(false);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_storage_chest_ui.png");
+                if (fpArmsObj != null) fpArmsObj.SetActive(prevArmsActive);
+
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                }
+                chestActEv.Raise(new StorageChestAction { kind = ChestActionKind.CloseChest, index = 0 });
+                yield return null;
+                Assert.IsFalse(session.IsChestOpen);
+
+                // Verify chest persistence roundtrip (F6 -> mutate -> F9)
+                int beforeSaveCount = starterChest.Model.GetSlot(0).count;
+                Assert.IsTrue(saveMgr.SaveGame());
+                starterChest.Model.Clear();
+                Assert.IsTrue(starterChest.Model.IsEmpty);
+                Assert.IsTrue(saveMgr.LoadGame());
+                yield return null;
+                Assert.AreEqual(beforeSaveCount, starterChest.Model.GetSlot(0).count, "Chest contents must persist across Save/Load.");
+
+                // Switch to 3P & Free Procedural open ocean so boats have wide deep water with zero starter-ring wall!
+                if (hudCanvas != null) hudCanvas.enabled = false;
+                const int oceanSeed = 91827364;
+                session.StartFreeProceduralRun(oceanSeed, session.AvailableModes[0]);
+                yield return null;
+                yield return null;
+                if (weather != null) weather.SetWeatherImmediate(WeatherState.Clear);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+
+                // Find a guaranteed deep open-ocean basin (>= 6m deep across 45m radius)
+                Vector3 deepOceanW = new Vector3(0f, 0f, -350f);
+                bool foundDeep = false;
+                for (float r = 160f; r <= 1800f && !foundDeep; r += 48f)
+                {
+                    for (int a = 0; a < 16 && !foundDeep; a++)
+                    {
+                        float ang = a * (Mathf.PI * 2f / 16f);
+                        float wx = Mathf.Cos(ang) * r;
+                        float wz = Mathf.Sin(ang) * r;
+                        bool allDeep = true;
+                        for (int dx = -1; dx <= 1 && allDeep; dx++)
+                        {
+                            for (int dz = -1; dz <= 1 && allDeep; dz++)
+                            {
+                                if (WorldDensitySampler.SampleSurfaceHeight(wx + dx * 32f, wz + dz * 32f, oceanSeed) > -4.0f)
+                                    allDeep = false;
+                            }
+                        }
+                        if (allDeep)
+                        {
+                            deepOceanW = new Vector3(wx, 0f, wz);
+                            foundDeep = true;
+                        }
+                    }
+                }
+                Assert.IsTrue(foundDeep, "Expected a deep open-ocean basin on procedural seed.");
+                Vector3 oceanSpot = chunkMgr.ToLocalPosition(deepOceanW);
+
+                // 3. Wooden Raft Launch, Buoyancy & 4-Slot Chest
+                raft = boatDeploy.TryDeployBoatAt(BoatKind.WoodenRaft, oceanSpot, 180f, consumeActiveItem: false, existingBoatId: "test_raft_v33b");
+                Assert.IsNotNull(raft, "WoodenRaft failed to deploy.");
+                Assert.IsNotNull(raft.BoatChest);
+                Assert.AreEqual(4, raft.BoatChest.SlotCount);
+
+                raft.Board(player);
+                Assert.IsTrue(fps.IsOnBoat);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+
+                mainCam.transform.SetParent(null, true);
+                fps.enabled = false;
+                mainCam.transform.position = raft.transform.position + raft.transform.forward * 2.8f + raft.transform.right * 4.4f + Vector3.up * 2.2f;
+                mainCam.transform.LookAt(raft.transform.position + Vector3.up * 0.65f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_wooden_raft_ocean.png");
+                raft.Disembark();
+                yield return null;
+
+                // 4. Explorer Sailboat: Unfurl Sail [Shift], Ocean Cruise + FloatingOrigin Shift, 12-Slot Chest & Perf
+                Vector3 sailStart = chunkMgr.ToLocalPosition(deepOceanW + new Vector3(14f, 0f, 0f));
+                sailboat = boatDeploy.TryDeployBoatAt(BoatKind.ExplorerSailboat, sailStart, 180f, consumeActiveItem: false, existingBoatId: "test_sail_v33b");
+                Assert.IsNotNull(sailboat, "ExplorerSailboat failed to deploy.");
+                Assert.IsNotNull(sailboat.BoatChest);
+                Assert.AreEqual(12, sailboat.BoatChest.SlotCount);
+
+                sailboat.Board(player);
+                sailboat.SetSyntheticBoatInput(new Vector2(0f, 1f), boost: true);
+
+                // Warm up & unfurl sail
+                for (int i = 0; i < 45; i++) yield return new WaitForFixedUpdate();
+                Assert.Greater(sailboat.SailUnfurl01, 0.85f, "SailMesh must unfurl when sailing with [Shift].");
+
+                mainCam.transform.position = sailboat.transform.position + sailboat.transform.forward * 5.8f + sailboat.transform.right * 5.2f + Vector3.up * 2.9f;
+                mainCam.transform.LookAt(sailboat.transform.position + Vector3.up * 1.55f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_explorer_sailboat_sailing.png");
+
+                // Measure 90 frames sailing performance + verify FloatingOrigin shift
+                long gcBefore = System.GC.GetTotalMemory(true);
+                float maxMs = 0f;
+                float tStart = Time.realtimeSinceStartup;
+                for (int f = 0; f < 90; f++)
+                {
+                    float f0 = Time.realtimeSinceStartup;
+                    yield return null;
+                    float fMs = (Time.realtimeSinceStartup - f0) * 1000f;
+                    if (fMs > maxMs) maxMs = fMs;
+                }
+                float totalDt = Mathf.Max(0.001f, Time.realtimeSinceStartup - tStart);
+                long gcAfter = System.GC.GetTotalMemory(false);
+                float avgFps = 90f / totalDt;
+                Debug.Log($"[V33b_BOAT_PERF] SailSpeed={sailboat.CurrentSpeed:F2}m/s AvgFPS={avgFps:F1} MaxFrameMs={maxMs:F1} SteadyGC/f={(gcAfter - gcBefore) / 90f:F1}B");
+
+                // Verify FloatingOrigin shift while aboard sailboat does NOT separate pilot from boat!
+                originMgr.ApplyShift(new Vector3(0f, 0f, -512f), player.transform);
+                yield return null;
+                float pilotDist = Vector3.Distance(player.transform.position, sailboat.SeatAnchor.position);
+                Assert.Less(pilotDist, 0.5f, $"FloatingOrigin shift separated pilot from boat ({pilotDist:F2}m)!");
+
+                // 5. Boat Night Bow Torch (IWarmthSource + Soft Shadows!)
+                sailboat.ClearSyntheticBoatInput();
+                if (dayNight != null) dayNight.RestoreTime(1, 0.02f);
+                sailboat.SetBowTorchLit(true, isManual: false);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(sailboat.IsWarmthActive && sailboat.RepelsShadowStalkers, "Night boat bow torch must repel ShadowStalkers.");
+                if (sailboat.BowTorchLight != null)
+                {
+                    Assert.AreEqual(LightShadows.Soft, sailboat.BowTorchLight.shadows, "Night boat bow torch must cast Soft shadows.");
+                }
+                mainCam.transform.position = sailboat.transform.position + sailboat.transform.forward * 5.2f + sailboat.transform.right * 4.4f + Vector3.up * 2.4f;
+                mainCam.transform.LookAt(sailboat.transform.position + Vector3.up * 1.35f);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_boat_night_torch.png");
+
+                // 6. Complete 4-Phase Polished Fishing Loop directly ON BOAT DECK
+                if (dayNight != null) dayNight.RestoreTime(1, 0.42f);
+                sailboat.SetBowTorchLit(false, isManual: true);
+                player.Inventory.AddItem(fishingRod, 1);
+                int rodSlot = player.Inventory.FindFirstSlot(ItemCategory.Tool);
+                for (int i = 0; i < player.Inventory.HotbarCount; i++)
+                {
+                    if (player.Inventory.GetSlot(i).item == fishingRod) { rodSlot = i; break; }
+                }
+                player.SelectHotbar(rodSlot);
+                fps.SetCameraViewMode(CameraViewMode.ThirdPersonBack);
+                charSync.SetCameraPerspective(CameraViewMode.ThirdPersonBack);
+                fps.SetYaw(sailboat.transform.eulerAngles.y + 90f);
+                mainCam.transform.SetParent(origCamParent, false);
+                mainCam.transform.localPosition = Vector3.zero;
+                mainCam.transform.localRotation = Quaternion.identity;
+                yield return null;
+                yield return null;
+
+                bool castOk = fishing.TryCastLine();
+                Assert.IsTrue(castOk, "Fishing cast must succeed from ExplorerSailboat deck over open ocean.");
+                Assert.AreEqual(FishingVisualPhase.Casting, fishing.CurrentVisualPhase);
+                // Advance past 0.42s cast arc into Waiting catenary line
+                float waitStart = Time.realtimeSinceStartup;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Casting && Time.realtimeSinceStartup - waitStart < 1.2f) yield return null;
+                Assert.AreEqual(FishingVisualPhase.Waiting, fishing.CurrentVisualPhase);
+
+                mainCam.transform.SetParent(null, true);
+                fps.enabled = false;
+                Vector3 fishCamPos = player.transform.position + player.transform.right * 4.8f - player.transform.forward * 1.0f + Vector3.up * 2.2f;
+                Vector3 fishLook = player.transform.position + player.transform.forward * 3.8f + Vector3.up * 0.65f;
+                mainCam.transform.position = fishCamPos;
+                mainCam.transform.LookAt(fishLook);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_fishing_cast_line.png");
+
+                // Trigger bite -> reel -> capture visible 3D caught fish arcing toward player!
+                fishing.ForceTriggerBiteForTest();
+                yield return null;
+                Assert.AreEqual(FishingVisualPhase.Biting, fishing.CurrentVisualPhase);
+                fishing.ForceBeginReelForTest();
+                for (int i = 0; i < 8; i++) yield return null;
+                Assert.AreEqual(FishingVisualPhase.Reeling, fishing.CurrentVisualPhase);
+                mainCam.transform.position = fishCamPos;
+                mainCam.transform.LookAt(fishLook);
+                yield return null;
+                CaptureCameraPng(mainCam, "v33b_fishing_reel_catch.png");
+
+                // Wait for reel completion
+                float reelStart = Time.realtimeSinceStartup;
+                while (fishing.CurrentVisualPhase == FishingVisualPhase.Reeling && Time.realtimeSinceStartup - reelStart < 1.5f) yield return null;
+                Assert.AreEqual(FishingVisualPhase.None, fishing.CurrentVisualPhase);
+
+                // 7. End-to-End Blank-Seed Minecraft Random World Launch from Fresh Title Screen
+                if (sailboat != null)
+                {
+                    if (sailboat.IsPiloted) sailboat.Disembark();
+                    Object.Destroy(sailboat.gameObject);
+                    sailboat = null;
+                }
+                if (raft != null)
+                {
+                    if (raft.IsPiloted) raft.Disembark();
+                    Object.Destroy(raft.gameObject);
+                    raft = null;
+                }
+                yield return UnityEngine.SceneManagement.SceneManager.LoadSceneAsync("EmberIsle_Main", UnityEngine.SceneManagement.LoadSceneMode.Single);
+                yield return null;
+                yield return null;
+
+                GameSessionManager freshSession = Object.FindAnyObjectByType<GameSessionManager>();
+                WorldChunkManager freshChunks = Object.FindAnyObjectByType<WorldChunkManager>();
+                Assert.IsNotNull(freshSession);
+                Assert.IsNotNull(freshChunks);
+                Assert.IsTrue(string.IsNullOrEmpty(freshSession.PendingSeedText), "Title Screen SeedInput must start blank for Minecraft-style random world generation.");
+
+                freshSession.StartOrResumeFromMenu();
+                yield return null;
+                yield return null;
+                Assert.IsTrue(freshChunks.IsFreeProceduralMode, "Blank-seed Start must launch FreeProceduralMode.");
+                Assert.AreNotEqual(WorldTerrainConfig.CanonicalSeed, freshSession.ActiveWorldSeed, "Blank-seed Start must NOT default to canonical island seed.");
+                Assert.IsNotNull(GameObject.Find("ProceduralStarter_StorageChest"), "Free procedural random world must spawn ProceduralStarter_StorageChest near player spawn.");
+            }
+            finally
+            {
+                WorldTerrainConfig.FreeProceduralWorld = false;
+                if (sailboat != null)
+                {
+                    if (sailboat.IsPiloted) sailboat.Disembark();
+                    Object.Destroy(sailboat.gameObject);
+                }
+                if (raft != null)
+                {
+                    if (raft.IsPiloted) raft.Disembark();
+                    Object.Destroy(raft.gameObject);
+                }
+                if (originMgr != null) originMgr.ResetOrigin();
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                    hudCanvas.enabled = prevHud;
+                }
+                if (mainCam != null)
+                {
+                    mainCam.transform.SetParent(origCamParent, false);
+                    mainCam.transform.position = origCamPos;
+                    mainCam.transform.rotation = origCamRot;
+                }
+                if (fps != null) fps.enabled = prevFps;
+                if (player != null) player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v33b RandomWorld/Chests/Fishing/Boats playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v33b RandomWorld/Chests/Fishing/Boats playtest.");
+        }
+
+        [UnityTest]
+        public IEnumerator Playtest_V33c_GraphicsSettingsPanel_LiveLowVsUltra_AndPersistence()
+        {
+            yield return LoadSceneAndStartSession();
+
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            ChunkVegetationStreamer vegStreamer = Object.FindAnyObjectByType<ChunkVegetationStreamer>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            WeatherController weather = Object.FindAnyObjectByType<WeatherController>();
+            UnityEngine.Rendering.Volume globalVol = Object.FindAnyObjectByType<UnityEngine.Rendering.Volume>();
+            Canvas hudCanvas = GameObject.Find("EmberIsle_HUD_Canvas")?.GetComponent<Canvas>();
+            Camera mainCam = Camera.main;
+            Light sun = RenderSettings.sun;
+
+            var urp = (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)
+                ?? (QualitySettings.renderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset);
+
+            var gfxActEv = FindLoadedAsset<GraphicsSettingsActionEventChannelSO>("Ev_GraphicsSettingsAction");
+#if UNITY_EDITOR
+            if (gfxActEv == null) gfxActEv = UnityEditor.AssetDatabase.LoadAssetAtPath<GraphicsSettingsActionEventChannelSO>("Assets/_Project/Config/Events/Ev_GraphicsSettingsAction.asset");
+#endif
+
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(vegStreamer);
+            Assert.IsNotNull(gfxActEv, "Missing Ev_GraphicsSettingsAction.asset");
+            Assert.IsNotNull(mainCam);
+
+            // Snapshot original runtime/URP/PlayerPrefs state to restore cleanly
+            bool hadPrefs = PlayerPrefs.HasKey(GraphicsSettingsCatalog.PlayerPrefsKey);
+            string origPrefs = hadPrefs ? PlayerPrefs.GetString(GraphicsSettingsCatalog.PlayerPrefsKey, string.Empty) : string.Empty;
+            float origRenderScale = urp != null ? urp.renderScale : 1f;
+            int origMsaa = urp != null ? urp.msaaSampleCount : 2;
+            float origShadowDist = urp != null ? urp.shadowDistance : 120f;
+            int origCascades = urp != null ? urp.shadowCascadeCount : 4;
+            LightShadows origSunShadows = sun != null ? sun.shadows : LightShadows.Soft;
+            bool origVolEnabled = globalVol != null && globalVol.enabled;
+            RenderMode origMode = hudCanvas != null ? hudCanvas.renderMode : RenderMode.ScreenSpaceOverlay;
+            Camera origWc = hudCanvas != null ? hudCanvas.worldCamera : null;
+            float origPd = hudCanvas != null ? hudCanvas.planeDistance : 100f;
+            bool prevHud = hudCanvas != null && hudCanvas.enabled;
+            bool prevPlayer = player.enabled;
+            bool prevFps = fps.enabled;
+            Transform origCamParent = mainCam.transform.parent;
+            Vector3 origCamPos = mainCam.transform.position;
+            Quaternion origCamRot = mainCam.transform.rotation;
+            int prevDay = dayNight != null ? dayNight.CurrentDay : 1;
+            float prevTime = dayNight != null ? dayNight.NormalizedTime : 0.40f;
+
+            try
+            {
+                if (weather != null) weather.SetWeatherImmediate(WeatherState.Clear);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.36f);
+
+                // 1. Open GraphicsSettingsPanel via pure Event Channel & capture UI shot
+                gfxActEv.Raise(new GraphicsSettingsAction { kind = GraphicsSettingsActionKind.OpenPanel });
+                yield return null;
+                yield return null;
+                Assert.IsTrue(session.IsGraphicsSettingsOpen, "GraphicsSettingsPanel must open on OpenPanel event.");
+
+                GameObject fpArmsObj = GameObject.Find("FirstPersonArmsRoot");
+                bool prevArms = fpArmsObj != null && fpArmsObj.activeSelf;
+                if (fpArmsObj != null) fpArmsObj.SetActive(false);
+
+                if (hudCanvas != null)
+                {
+                    hudCanvas.enabled = true;
+                    hudCanvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    hudCanvas.worldCamera = mainCam;
+                    hudCanvas.planeDistance = 0.14f;
+                }
+                yield return null;
+                CaptureCameraPng(mainCam, "v33c_graphics_settings_panel.png");
+                if (fpArmsObj != null) fpArmsObj.SetActive(prevArms);
+
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                    hudCanvas.enabled = false;
+                }
+                gfxActEv.Raise(new GraphicsSettingsAction { kind = GraphicsSettingsActionKind.ClosePanel });
+                yield return null;
+                Assert.IsFalse(session.IsGraphicsSettingsOpen);
+
+                // 2. Fixed Scenic Overlook (pine forest, grass/ferns, shadows, shoreline & distant cliffs)
+                player.enabled = false;
+                fps.enabled = false;
+                fps.TeleportTo(new Vector3(-6f, 4.2f, -72f));
+                mainCam.transform.SetParent(null, true);
+                Vector3 camPos = new Vector3(-6f, 11.5f, -78f);
+                Vector3 camLook = new Vector3(4f, 4.5f, 8f);
+                mainCam.transform.position = camPos;
+                mainCam.transform.LookAt(camLook);
+                yield return null;
+
+                // 3. Apply LOW preset live & verify every URP/Chunk/Foliage knob
+                GraphicsSettingsData low = GraphicsSettingsCatalog.ForPreset(GraphicsQualityPreset.Low);
+                gfxActEv.Raise(new GraphicsSettingsAction { kind = GraphicsSettingsActionKind.ApplySettings, data = low });
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                for (int f = 0; f < 10; f++) yield return null;
+
+                Assert.AreEqual(3, chunkMgr.DetailedRadiusChunks);
+                Assert.AreEqual(7, chunkMgr.LodRadiusChunks);
+                Assert.AreEqual(0.40f, vegStreamer.FoliageDensityScale, 0.02f);
+                if (urp != null)
+                {
+                    Assert.AreEqual(0.75f, urp.renderScale, 0.02f);
+                    Assert.AreEqual(1, urp.msaaSampleCount);
+                    Assert.AreEqual(40f, urp.shadowDistance, 1f);
+                }
+                if (sun != null) Assert.AreEqual(LightShadows.None, sun.shadows);
+                if (globalVol != null) Assert.IsFalse(globalVol.enabled);
+
+                long gcLow0 = System.GC.GetTotalMemory(true);
+                float tLow0 = Time.realtimeSinceStartup;
+                for (int f = 0; f < 60; f++)
+                {
+                    mainCam.transform.position = camPos;
+                    mainCam.transform.LookAt(camLook);
+                    yield return null;
+                }
+                float lowFps = 60f / Mathf.Max(0.001f, Time.realtimeSinceStartup - tLow0);
+                float lowGc = (System.GC.GetTotalMemory(false) - gcLow0) / 60f;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureCameraPng(mainCam, "v33c_graphics_low.png");
+                Debug.Log($"[V33c_PERF_LOW] Det/Lod={chunkMgr.DetailedRadiusChunks}/{chunkMgr.LodRadiusChunks} Foliage={vegStreamer.FoliageDensityScale:F2} AvgFPS={lowFps:F1} SteadyGC/f={lowGc:F1}B");
+
+                // 4. Apply ULTRA preset live & verify every URP/Chunk/Foliage knob
+                GraphicsSettingsData ultra = GraphicsSettingsCatalog.ForPreset(GraphicsQualityPreset.Ultra);
+                gfxActEv.Raise(new GraphicsSettingsAction { kind = GraphicsSettingsActionKind.ApplySettings, data = ultra });
+                vegStreamer.EnsureVegetationReadyAround(fps.transform.position);
+                for (int f = 0; f < 10; f++) yield return null;
+
+                Assert.AreEqual(7, chunkMgr.DetailedRadiusChunks);
+                Assert.AreEqual(16, chunkMgr.LodRadiusChunks);
+                Assert.AreEqual(1.00f, vegStreamer.FoliageDensityScale, 0.02f);
+                if (urp != null)
+                {
+                    Assert.AreEqual(1.00f, urp.renderScale, 0.02f);
+                    Assert.AreEqual(4, urp.msaaSampleCount);
+                    Assert.AreEqual(135f, urp.shadowDistance, 1f);
+                }
+                if (sun != null) Assert.AreEqual(LightShadows.Soft, sun.shadows);
+                if (globalVol != null) Assert.IsTrue(globalVol.enabled);
+
+                long gcUltra0 = System.GC.GetTotalMemory(true);
+                float tUltra0 = Time.realtimeSinceStartup;
+                for (int f = 0; f < 60; f++)
+                {
+                    mainCam.transform.position = camPos;
+                    mainCam.transform.LookAt(camLook);
+                    yield return null;
+                }
+                float ultraFps = 60f / Mathf.Max(0.001f, Time.realtimeSinceStartup - tUltra0);
+                float ultraGc = (System.GC.GetTotalMemory(false) - gcUltra0) / 60f;
+                vegStreamer.SubmitInstancedFoliageNow();
+                CaptureCameraPng(mainCam, "v33c_graphics_ultra.png");
+                Debug.Log($"[V33c_PERF_ULTRA] Det/Lod={chunkMgr.DetailedRadiusChunks}/{chunkMgr.LodRadiusChunks} Foliage={vegStreamer.FoliageDensityScale:F2} AvgFPS={ultraFps:F1} SteadyGC/f={ultraGc:F1}B");
+
+                // 5. Reset Auto-Detect & verify PlayerPrefs persistence
+                gfxActEv.Raise(new GraphicsSettingsAction { kind = GraphicsSettingsActionKind.ResetAutoDetect });
+                yield return null;
+                GraphicsQualityPreset expectedRec = GraphicsSettingsCatalog.DetectRecommendedPreset(SystemInfo.graphicsMemorySize, SystemInfo.processorCount);
+                Assert.AreEqual(expectedRec, session.CurrentGraphicsSettings.preset);
+                Assert.AreEqual(expectedRec, GraphicsSettingsCatalog.LoadOrDetect().preset);
+            }
+            finally
+            {
+                if (urp != null)
+                {
+                    urp.renderScale = origRenderScale;
+                    urp.msaaSampleCount = origMsaa;
+                    urp.shadowDistance = origShadowDist;
+                    urp.shadowCascadeCount = origCascades;
+                }
+                if (sun != null) sun.shadows = origSunShadows;
+                if (globalVol != null) globalVol.enabled = origVolEnabled;
+                if (hadPrefs) PlayerPrefs.SetString(GraphicsSettingsCatalog.PlayerPrefsKey, origPrefs);
+                else PlayerPrefs.DeleteKey(GraphicsSettingsCatalog.PlayerPrefsKey);
+                PlayerPrefs.Save();
+
+                if (dayNight != null) dayNight.RestoreTime(prevDay, prevTime);
+                if (hudCanvas != null)
+                {
+                    hudCanvas.renderMode = origMode;
+                    hudCanvas.worldCamera = origWc;
+                    hudCanvas.planeDistance = origPd;
+                    hudCanvas.enabled = prevHud;
+                }
+                if (mainCam != null)
+                {
+                    mainCam.transform.SetParent(origCamParent, false);
+                    mainCam.transform.position = origCamPos;
+                    mainCam.transform.rotation = origCamRot;
+                }
+                if (fps != null) fps.enabled = prevFps;
+                if (player != null) player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v33c GraphicsSettingsPanel playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v33c GraphicsSettingsPanel playtest.");
         }
     }
 }

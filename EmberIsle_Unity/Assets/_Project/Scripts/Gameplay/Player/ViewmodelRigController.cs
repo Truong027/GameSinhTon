@@ -30,6 +30,7 @@ namespace EmberIsle.Gameplay
         private float _swingTimer;
         private float _swingTotalDuration = 0.34f;
         private SurvivalActionAnim _activeAction = SurvivalActionAnim.AttackSwing;
+        private FishingVisualPhase _fishingPhase = FishingVisualPhase.None;
         private float _equipRaiseTimer;
         private float _swayTime;
 
@@ -126,6 +127,7 @@ namespace EmberIsle.Gameplay
 
             _currentItem = item;
             _offHandSocket = null;
+            _torchFlicker?.SetFirstPersonTipAnchor(null);
             _rightFingerSolver.ClearTarget();
             _leftFingerSolver.ClearTarget();
             if (_currentVisual != null)
@@ -152,6 +154,11 @@ namespace EmberIsle.Gameplay
                 {
                     _offHandSocket = _currentVisual.transform.Find("OffHandSocket");
                 }
+                if (item.repelsShadowStalkers)
+                {
+                    Transform tipAnchor = _currentVisual.transform.Find("TorchTipAnchor");
+                    _torchFlicker?.SetFirstPersonTipAnchor(tipAnchor);
+                }
                 if (usesLeft)
                 {
                     _leftFingerSolver.SetHeldTarget(_currentVisual.transform, item, grip);
@@ -170,6 +177,26 @@ namespace EmberIsle.Gameplay
 
         public void TriggerSwing() => TriggerActionSwing(SurvivalActionAnim.AttackSwing);
 
+        public void SetFishingPhase(FishingVisualPhase phase)
+        {
+            _fishingPhase = phase;
+            if (phase == FishingVisualPhase.Casting) TriggerActionSwing(SurvivalActionAnim.FishCast);
+            else if (phase == FishingVisualPhase.Reeling) TriggerActionSwing(SurvivalActionAnim.FishReel);
+        }
+
+        public Vector3 GetActiveItemTipWorldPosition(float forwardDist = 0.92f, float upDist = 0.42f)
+        {
+            if (_currentVisual != null)
+            {
+                return _currentVisual.transform.TransformPoint(new Vector3(0f, upDist, forwardDist));
+            }
+            if (_handSocket != null)
+            {
+                return _handSocket.position + _handSocket.forward * forwardDist + _handSocket.up * upDist;
+            }
+            return transform.position + transform.forward * 0.7f + Vector3.up * 1.4f;
+        }
+
         public void TriggerActionSwing(SurvivalActionAnim action)
         {
             _activeAction = action;
@@ -179,8 +206,8 @@ namespace EmberIsle.Gameplay
                 SurvivalActionAnim.ChopTree => Mathf.Max(0.42f, baseDur + 0.08f),
                 SurvivalActionAnim.MineOre => Mathf.Max(0.48f, baseDur + 0.14f),
                 SurvivalActionAnim.BowDraw => 0.38f,
-                SurvivalActionAnim.FishCast => 0.44f,
-                SurvivalActionAnim.FishReel => 0.36f,
+                SurvivalActionAnim.FishCast => 0.42f,
+                SurvivalActionAnim.FishReel => 0.60f,
                 SurvivalActionAnim.AttackMelee => Mathf.Max(0.30f, baseDur),
                 _ => baseDur
             };
@@ -244,12 +271,12 @@ namespace EmberIsle.Gameplay
                         wPos = new Vector3(-0.02f, 0.01f, -0.08f); sPos = new Vector3(0.01f, 0f, 0.04f);
                         break;
                     case SurvivalActionAnim.FishCast:
-                        wRot = new Vector3(-44f, 8f, -6f); sRot = new Vector3(46f, -8f, 6f);
-                        wPos = new Vector3(0.03f, 0.10f, -0.10f); sPos = new Vector3(-0.03f, -0.04f, 0.18f);
+                        wRot = new Vector3(-52f, 10f, -8f); sRot = new Vector3(50f, -10f, 8f);
+                        wPos = new Vector3(0.04f, 0.12f, -0.12f); sPos = new Vector3(-0.03f, -0.05f, 0.20f);
                         break;
                     case SurvivalActionAnim.FishReel:
-                        wRot = new Vector3(-20f, 0f, 0f); sRot = new Vector3(-10f, -6f, 4f);
-                        wPos = new Vector3(0f, 0.05f, -0.08f); sPos = new Vector3(-0.02f, 0.02f, 0.02f);
+                        wRot = new Vector3(-28f, -4f, 4f); sRot = new Vector3(-16f, -10f, -8f);
+                        wPos = new Vector3(0f, 0.06f, -0.09f); sPos = new Vector3(-0.03f, 0.03f, 0.02f);
                         break;
                     default:
                         wRot = new Vector3(-24f, 18f, -14f); sRot = new Vector3(64f, -38f, 26f);
@@ -285,6 +312,29 @@ namespace EmberIsle.Gameplay
                 }
             }
 
+            // Fishing stance overlay (0 B/frame GC): gentle breathing hold, tense biting tremor, rhythmic cranking reel
+            Quaternion fishRot = Quaternion.identity;
+            Vector3 fishPos = Vector3.zero;
+            if (_fishingPhase == FishingVisualPhase.Waiting)
+            {
+                float t = Time.time;
+                fishRot = Quaternion.Euler(-14f + Mathf.Sin(t * 2.1f) * 1.4f, -4f, 3f + Mathf.Cos(t * 1.5f) * 0.9f);
+                fishPos = new Vector3(0.02f, -0.02f + Mathf.Sin(t * 2.1f) * 0.006f, 0.08f);
+            }
+            else if (_fishingPhase == FishingVisualPhase.Biting)
+            {
+                float t = Time.time;
+                float tug = Mathf.Sin(t * 44f) * 3.4f + Mathf.Cos(t * 29f) * 1.8f;
+                fishRot = Quaternion.Euler(18f + tug, -3f, Mathf.Sin(t * 37f) * 2.4f);
+                fishPos = new Vector3(0.01f, -0.045f + Mathf.Sin(t * 44f) * 0.012f, 0.10f);
+            }
+            else if (_fishingPhase == FishingVisualPhase.Reeling)
+            {
+                float t = Time.time;
+                fishRot = Quaternion.Euler(-24f + Mathf.Sin(t * 26f) * 4.5f, -4f, Mathf.Sin(t * 22f) * 9.0f);
+                fishPos = new Vector3(-0.02f, 0.04f, -0.05f + Mathf.Cos(t * 22f) * 0.018f);
+            }
+
             // Viewmodel Wall/Tree Avoidance (zero-GC SphereCastNonAlloc)
             float wallF = UpdateWallAvoidance(deltaTime);
             float maxPull = _feelConfig != null ? _feelConfig.wallAvoidanceMaxPullback : 0.22f;
@@ -292,8 +342,8 @@ namespace EmberIsle.Gameplay
             Quaternion wallRotOffset = Quaternion.Euler(8f * wallF, -14f * wallF, 10f * wallF);
 
             float damp = 1f - Mathf.Exp(-20f * deltaTime);
-            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos + wallPosOffset, damp);
-            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * wallRotOffset * swingRot, damp);
+            motionPivot.localPosition = Vector3.Lerp(motionPivot.localPosition, basePos + swayOffset + equipOffset + swingPos + fishPos + wallPosOffset, damp);
+            motionPivot.localRotation = Quaternion.Slerp(motionPivot.localRotation, baseRot * wallRotOffset * fishRot * swingRot, damp);
             if (_armsAnimator != null && _armsAnimator.isActiveAndEnabled && _armsAnimator.runtimeAnimatorController != null && _armsAnimator.GetInteger(GripPoseHash) != _currentGripPose)
             {
                 _armsAnimator.SetInteger(GripPoseHash, _currentGripPose);

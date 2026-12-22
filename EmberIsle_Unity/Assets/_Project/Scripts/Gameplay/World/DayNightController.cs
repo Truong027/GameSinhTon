@@ -45,7 +45,13 @@ namespace EmberIsle.Gameplay
                 int interval = _session != null && _session.ActiveMode != null ? _session.ActiveMode.bloodMoonIntervalDays : 3;
                 float baseTemp = _model.GetAmbientTempCelsius(interval);
                 if (_weather != null) baseTemp += _weather.TemperatureOffsetCelsius;
-                if (_exploration != null) baseTemp += IslandRegionCatalog.GetRegion(_exploration.CurrentRegion).tempOffsetCelsius;
+                if (_exploration != null)
+                {
+                    if (_exploration.CurrentBiome == OpenWorldBiome.Desert && !IsNight) baseTemp += 10f;
+                    else if (_exploration.CurrentBiome == OpenWorldBiome.DarkCursedLand) baseTemp -= 5f;
+                    else if (_exploration.CurrentBiome == OpenWorldBiome.SacredHeavenLand) baseTemp = Mathf.Max(baseTemp, 22f);
+                    else baseTemp += IslandRegionCatalog.GetRegion(_exploration.CurrentRegion).tempOffsetCelsius;
+                }
                 return baseTemp;
             }
         }
@@ -177,11 +183,33 @@ namespace EmberIsle.Gameplay
             Color grdAmbNight = Color.Lerp(new Color(0.035f, 0.045f, 0.075f), new Color(0.08f, 0.025f, 0.03f), bloodMoonFactor);
             RenderSettings.ambientGroundColor = Color.Lerp(grdAmbNight, grdAmbDay, dayFactor);
 
+            OpenWorldBiome curBio = _exploration != null ? _exploration.CurrentBiome : OpenWorldBiome.BeachMeadow;
             Color dayFog = Color.Lerp(new Color(0.84f, 0.68f, 0.54f), new Color(0.68f, 0.78f, 0.86f), noonFactor);
             Color nightFog = Color.Lerp(new Color(0.035f, 0.055f, 0.095f), new Color(0.22f, 0.045f, 0.065f), bloodMoonFactor);
             Color surfaceFogColor = Color.Lerp(nightFog, dayFog, dayFactor);
             float weatherFog = _weather != null ? _weather.FogDensityBonus : 0f;
             float surfaceFogDensity = Mathf.Lerp(Mathf.Lerp(0.0082f, 0.0110f, bloodMoonFactor), Mathf.Lerp(0.0052f, 0.0032f, noonFactor), dayFactor) + weatherFog;
+
+            if (curBio == OpenWorldBiome.DarkCursedLand)
+            {
+                surfaceFogColor = Color.Lerp(surfaceFogColor, new Color(0.11f, 0.06f, 0.16f), 0.78f);
+                surfaceFogDensity += 0.0055f;
+            }
+            else if (curBio == OpenWorldBiome.Swamp)
+            {
+                surfaceFogColor = Color.Lerp(surfaceFogColor, new Color(0.32f, 0.42f, 0.34f), 0.55f);
+                surfaceFogDensity += 0.0028f;
+            }
+            else if (curBio == OpenWorldBiome.SacredHeavenLand)
+            {
+                surfaceFogColor = Color.Lerp(surfaceFogColor, new Color(0.94f, 0.90f, 0.76f), dayFactor * 0.55f);
+                surfaceFogDensity *= 0.65f;
+            }
+            else if (curBio == OpenWorldBiome.Desert && dayFactor > 0.25f)
+            {
+                surfaceFogColor = Color.Lerp(surfaceFogColor, new Color(0.88f, 0.78f, 0.56f), 0.45f);
+                surfaceFogDensity += 0.0014f;
+            }
 
             if (_fps != null && _fps.IsCameraUnderwater)
             {

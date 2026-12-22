@@ -276,9 +276,16 @@ MonoBehaviour:
   wallAvoidanceRadius: 0.14
   wallAvoidanceMaxPullback: 0.22
   wallAvoidanceSmoothTime: 0.08
+  torchDayIntensityMin: 1.8
+  torchDayIntensityMax: 2.8
+  torchDayRange: 7
   torchLightIntensityMin: 10.6
-  torchLightIntensityMax: 13.6
-  torchLightRange: 22
+  torchLightIntensityMax: 12.8
+  torchLightRange: 14
+  torchNightShadowStrength: 0.7
+  torchShadowBias: 0.05
+  torchShadowNormalBias: 0.45
+  torchShadowNearPlane: 0.3
   torchWorldLightIntensity: 6.5
   torchWorldLightRange: 11
   torchFlickerSpeed: 10.5

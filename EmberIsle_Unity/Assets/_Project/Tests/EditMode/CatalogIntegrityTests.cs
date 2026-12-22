@@ -846,5 +846,125 @@ namespace EmberIsle.Tests.EditMode
             }
             Assert.IsTrue(bedUsesFiber, "Build_RespawnBed must use PlantFiber.");
         }
+
+        [Test]
+        public void Batch1Tools26_ZeroOffsets_TorchVfxTipAlignment_AndStraightAttackLayer()
+        {
+            string[] batch1Tools =
+            {
+                "StoneAxe", "CopperAxe", "IronAxe", "SteelAxe",
+                "StonePickaxe", "CopperPickaxe", "IronPickaxe", "SteelPickaxe",
+                "FlintKnife", "CopperSword", "IronSword", "SteelMachete",
+                "WoodSpear", "IronSpear", "ObsidianSpear",
+                "HuntingBow", "CompositeBow",
+                "WoodArrow", "IronArrow", "SteelArrow", "FireArrow",
+                "Torch", "FishingRod", "CopperHoe", "IronShovel", "RepairHammer"
+            };
+            Assert.AreEqual(26, batch1Tools.Length);
+
+            for (int i = 0; i < batch1Tools.Length; i++)
+            {
+                string id = batch1Tools[i];
+                ItemDataSO item = AssetDatabase.LoadAssetAtPath<ItemDataSO>($"{ItemsFolder}/Item_{id}.asset");
+                Assert.IsNotNull(item, $"Missing Item_{id}.asset");
+                Assert.AreEqual(Vector3.zero, item.gripPositionOffset, $"Item_{id} must have zero gripPositionOffset so handle centers in 5-finger hole.");
+                Assert.AreEqual(Vector3.zero, item.gripRotationOffset, $"Item_{id} must have zero gripRotationOffset.");
+                Assert.IsNotNull(item.itemMesh, $"Missing itemMesh for {id}");
+                Assert.GreaterOrEqual(item.itemMesh.vertexCount, 40, $"itemMesh too sparse for {id}");
+                Assert.AreEqual($"Assets/_Project/Art/Meshes/Items/PROP_{id}.fbx", AssetDatabase.GetAssetPath(item.itemMesh));
+            }
+
+            // Verify Viewmodel_Torch VFX & TorchTipAnchor exact alignment
+            GameObject vmTorch = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Items_Viewmodel/Viewmodel_Torch.prefab");
+            Assert.IsNotNull(vmTorch, "Missing Viewmodel_Torch.prefab");
+            Transform tipAnchor = vmTorch.transform.Find("TorchTipAnchor");
+            Transform vmCore = vmTorch.transform.Find("TorchCoreVfx");
+            Transform vmFlame = vmTorch.transform.Find("TorchFlameVfx");
+            Transform vmSparks = vmTorch.transform.Find("TorchSparksVfx");
+            Transform vmSmoke = vmTorch.transform.Find("TorchSmokeVfx");
+            Assert.IsNotNull(tipAnchor, "Viewmodel_Torch missing TorchTipAnchor.");
+            Assert.IsNotNull(vmCore, "Viewmodel_Torch missing TorchCoreVfx.");
+            Assert.IsNotNull(vmFlame, "Viewmodel_Torch missing TorchFlameVfx.");
+            Assert.IsNotNull(vmSparks, "Viewmodel_Torch missing TorchSparksVfx.");
+            Assert.IsNotNull(vmSmoke, "Viewmodel_Torch missing TorchSmokeVfx.");
+            Assert.AreEqual(0f, tipAnchor.localPosition.x, 0.001f);
+            Assert.AreEqual(0f, tipAnchor.localPosition.z, 0.001f);
+            Assert.That(tipAnchor.localPosition.y, Is.InRange(0.36f, 0.39f));
+            Assert.AreEqual(0f, vmCore.localPosition.x, 0.001f);
+            Assert.AreEqual(0f, vmCore.localPosition.z, 0.001f);
+            Assert.That(vmCore.localPosition.y, Is.InRange(0.35f, 0.38f));
+
+            // Verify World_Torch VFX & Light exact alignment
+            GameObject wTorch = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Items_World/World_Torch.prefab");
+            Assert.IsNotNull(wTorch, "Missing World_Torch.prefab");
+            Transform wCore = wTorch.transform.Find("TorchCoreVfx");
+            Transform wLightTf = wTorch.transform.Find("WorldTorchLight");
+            Assert.IsNotNull(wCore, "World_Torch missing TorchCoreVfx.");
+            Assert.IsNotNull(wLightTf, "World_Torch missing WorldTorchLight.");
+            Assert.That(wCore.localPosition.y, Is.InRange(0.35f, 0.38f));
+            Assert.That(wLightTf.localPosition.y, Is.InRange(0.37f, 0.43f));
+            Light wl = wLightTf.GetComponent<Light>();
+            Assert.IsNotNull(wl);
+            Assert.AreEqual(LightShadows.None, wl.shadows);
+
+            // Regression: EmberGlow must preserve _EMISSION keyword & FX_FlameSoft.png must have bright center + soft transparent corners
+            Material emberMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_PBR_EmberGlow.mat");
+            Assert.IsNotNull(emberMat, "Missing Mat_PBR_EmberGlow.mat");
+            Assert.IsTrue(emberMat.IsKeywordEnabled("_EMISSION"), "Mat_PBR_EmberGlow must keep _EMISSION keyword enabled.");
+
+            string flameFullPath = System.IO.Path.GetFullPath("Assets/_Project/Art/Textures/PBR/FX_FlameSoft.png");
+            Assert.IsTrue(System.IO.File.Exists(flameFullPath), "Missing FX_FlameSoft.png.");
+            byte[] flameBytes = System.IO.File.ReadAllBytes(flameFullPath);
+            var flameTex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            try
+            {
+                Assert.IsTrue(flameTex.LoadImage(flameBytes), "Failed to decode FX_FlameSoft.png.");
+                Color32 centerPx = flameTex.GetPixel(flameTex.width / 2, flameTex.height / 2);
+                Color32 cornerPx = flameTex.GetPixel(0, 0);
+                Assert.GreaterOrEqual(centerPx.a, 200, $"FX_FlameSoft center alpha too dim ({centerPx.a}/255).");
+                Assert.LessOrEqual(cornerPx.a, 10, $"FX_FlameSoft corner alpha not soft/transparent ({cornerPx.a}/255).");
+            }
+            finally
+            {
+                Object.DestroyImmediate(flameTex);
+            }
+        }
+
+        [Test]
+        public void Wave1_V32a_Terrain7LayerArrays_AndSmartTorchConfig()
+        {
+            string[] arrayPaths =
+            {
+                "Assets/_Project/Art/Textures/PBR/Terrain_AlbedoArray.asset",
+                "Assets/_Project/Art/Textures/PBR/Terrain_NormalArray.asset",
+                "Assets/_Project/Art/Textures/PBR/Terrain_MaskArray.asset"
+            };
+            for (int i = 0; i < arrayPaths.Length; i++)
+            {
+                Texture2DArray arr = AssetDatabase.LoadAssetAtPath<Texture2DArray>(arrayPaths[i]);
+                Assert.IsNotNull(arr, $"Missing 7-layer terrain array: {arrayPaths[i]}");
+                Assert.GreaterOrEqual(arr.depth, 7, $"{arrayPaths[i]} must contain at least 7 layers.");
+                Assert.AreEqual(1024, arr.width, $"{arrayPaths[i]} must be 1024px wide.");
+                Assert.AreEqual(1024, arr.height, $"{arrayPaths[i]} must be 1024px tall.");
+            }
+
+            Material terMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/Mat_EmberIsle_Terrain.mat");
+            Assert.IsNotNull(terMat, "Missing Mat_EmberIsle_Terrain.mat");
+            Assert.AreEqual("EmberIsle/PBRTerrain", terMat.shader.name);
+            Assert.IsTrue(terMat.enableInstancing, "Mat_EmberIsle_Terrain must enable GPU Instancing.");
+            Assert.IsNotNull(terMat.GetTexture("_AlbedoArray"));
+            Assert.IsNotNull(terMat.GetTexture("_NormalArray"));
+            Assert.IsNotNull(terMat.GetTexture("_MaskArray"));
+            Assert.LessOrEqual(terMat.GetFloat("_DrySmoothnessCap"), 0.30f, "Dry terrain smoothness must stay matte <= 0.30.");
+
+            GameFeelConfigSO feel = AssetDatabase.LoadAssetAtPath<GameFeelConfigSO>("Assets/_Project/Config/GameFeelConfig.asset");
+            Assert.IsNotNull(feel, "Missing GameFeelConfig.asset");
+            Assert.That(feel.torchDayIntensityMin, Is.InRange(1.5f, 3.0f));
+            Assert.That(feel.torchDayIntensityMax, Is.InRange(1.8f, 3.2f));
+            Assert.That(feel.torchDayRange, Is.InRange(5.5f, 8.5f));
+            Assert.That(feel.torchLightIntensityMin, Is.InRange(10.5f, 13.5f));
+            Assert.That(feel.torchLightRange, Is.InRange(12.0f, 15.5f));
+            Assert.That(feel.torchNightShadowStrength, Is.InRange(0.60f, 0.80f));
+        }
     }
 }

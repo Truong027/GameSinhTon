@@ -161,6 +161,11 @@ namespace EmberIsle.Core
             Warmth = Mathf.Clamp(Warmth + delta, 0f, MaxWarmth);
         }
 
+        public void AddStamina(float delta)
+        {
+            Stamina = Mathf.Clamp(Stamina + delta, 0f, MaxStamina);
+        }
+
         public void SetExactVitals(float hp, float stamina, float thirst, float warmth)
         {
             Hp = Mathf.Clamp(hp, 1f, MaxHp);

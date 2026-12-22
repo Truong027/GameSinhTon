@@ -1,6 +1,7 @@
 using System.Text;
 using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using EmberIsle.Core;
 using EmberIsle.Gameplay;
@@ -9,6 +10,10 @@ namespace EmberIsle.UI
 {
     public sealed class CompassAndMapHud : MonoBehaviour
     {
+        private const int MapResolution = 256;
+        private const float LocalMapHalfSpan = 220f;
+        private const float AtlasMapHalfSpan = WorldTerrainConfig.WorldHalfSize;
+
         [Header("Top Compass & Discovery Banner")]
         [SerializeField] private Text _compassBearingText;
         [SerializeField] private Text _regionNameText;
@@ -18,19 +23,47 @@ namespace EmberIsle.UI
         [SerializeField] private Text _discoverySubText;
         [SerializeField] private CanvasGroup _discoveryCanvasGroup;
 
-        [Header("Interactive Island Map [M]")]
+        [Header("Interactive Island / 8km Atlas Map [M]")]
         [SerializeField] private GameObject _mapPanelRoot;
         [SerializeField] private RawImage _mapImage;
         [SerializeField] private RectTransform _playerArrowRt;
         [SerializeField] private Text _mapStatsText;
         [SerializeField] private RectTransform[] _regionPinRts;
         [SerializeField] private Text[] _regionPinTexts;
+        [SerializeField] private Button _zoomToggleButton;
+        [SerializeField] private Text _zoomToggleLabel;
+        [SerializeField] private Text _mapTitleText;
 
         private WorldExplorationManager _exploration;
+        private WorldChunkManager _chunkManager;
+        private FloatingOriginManager _floatingOrigin;
         private FirstPersonController _fps;
         private Texture2D _mapTexture;
+        private Color[] _mapPixels;
         private float _bannerTimer;
+        private bool _isAtlasMode;
+        private int _builtSeed = int.MinValue;
+        private bool _builtAtlasMode;
+        private Vector2 _builtCenterXZ;
+
         private readonly StringBuilder _compassSb = new StringBuilder(64);
+        private readonly StringBuilder _regionSb = new StringBuilder(96);
+        private readonly StringBuilder _poiSb = new StringBuilder(80);
+        private static readonly ProfilerMarker CompassMarker = new ProfilerMarker("EmberIsle.CompassHud");
+        private static readonly string[] CompassDirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+
+        private int _lastYawBucket = -1;
+        private int _lastPoiIdx = -1;
+        private int _lastPoiDistInt = -1;
+        private int _lastPoiCardIdx = -1;
+        private int _lastRegionId = -1;
+        private int _lastBiomeId = -1;
+        private int _lastCoordX = int.MinValue;
+        private int _lastCoordY = int.MinValue;
+        private int _lastCoordZ = int.MinValue;
+        private int _lastSeedShown = int.MinValue;
+
+        public bool IsAtlasMode => _isAtlasMode;
 
         public void Configure(
             Text compassBearingText,
@@ -45,7 +78,10 @@ namespace EmberIsle.UI
             RectTransform playerArrowRt,
             Text mapStatsText,
             RectTransform[] regionPinRts,
-            Text[] regionPinTexts)
+            Text[] regionPinTexts,
+            Button zoomToggleButton = null,
+            Text zoomToggleLabel = null,
+            Text mapTitleText = null)
         {
             _compassBearingText = compassBearingText;
             _regionNameText = regionNameText;
@@ -60,12 +96,18 @@ namespace EmberIsle.UI
             _mapStatsText = mapStatsText;
             _regionPinRts = regionPinRts;
             _regionPinTexts = regionPinTexts;
+            _zoomToggleButton = zoomToggleButton;
+            _zoomToggleLabel = zoomToggleLabel;
+            _mapTitleText = mapTitleText;
         }
 
         private void Awake()
         {
             _exploration = FindAnyObjectByType<WorldExplorationManager>();
+            _chunkManager = FindAnyObjectByType<WorldChunkManager>();
+            _floatingOrigin = FindAnyObjectByType<FloatingOriginManager>();
             _fps = FindAnyObjectByType<FirstPersonController>();
+            _mapPixels = new Color[MapResolution * MapResolution];
         }
 
         private void OnEnable()
@@ -74,6 +116,8 @@ namespace EmberIsle.UI
             {
                 _exploration.OnRegionDiscovered += HandleRegionDiscovered;
                 _exploration.OnRegionChanged += HandleRegionChanged;
+                _exploration.OnBiomeChanged += HandleBiomeChanged;
+                _exploration.OnSeedRefreshed += HandleSeedRefreshed;
                 _exploration.OnMapToggled += HandleMapToggled;
             }
         }
@@ -84,6 +128,8 @@ namespace EmberIsle.UI
             {
                 _exploration.OnRegionDiscovered -= HandleRegionDiscovered;
                 _exploration.OnRegionChanged -= HandleRegionChanged;
+                _exploration.OnBiomeChanged -= HandleBiomeChanged;
+                _exploration.OnSeedRefreshed -= HandleSeedRefreshed;
                 _exploration.OnMapToggled -= HandleMapToggled;
             }
         }
@@ -93,11 +139,20 @@ namespace EmberIsle.UI
             if (_discoveryBannerRoot != null) _discoveryBannerRoot.SetActive(false);
             if (_mapPanelRoot != null) _mapPanelRoot.SetActive(false);
 
-            BuildTopographicMapTexture();
-            if (_mapImage != null && _mapTexture != null)
+            if (_zoomToggleButton != null)
             {
-                _mapImage.texture = _mapTexture;
+                _zoomToggleButton.onClick.AddListener(ToggleMapZoomMode);
             }
+
+            _mapTexture = new Texture2D(MapResolution, MapResolution, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            if (_mapImage != null) _mapImage.texture = _mapTexture;
+
+            RebuildMapTextureIfNeeded(force: true);
+            SyncZoomLabels();
             if (_exploration != null)
             {
                 HandleRegionChanged(IslandRegionCatalog.GetRegion(_exploration.CurrentRegion));
@@ -109,23 +164,65 @@ namespace EmberIsle.UI
             if (_mapTexture != null) Destroy(_mapTexture);
         }
 
-        private void Update()
+        public void ToggleMapZoomMode()
         {
-            UpdateCompassStrip();
-            UpdateDiscoveryBanner(Time.unscaledDeltaTime);
+            SetMapAtlasMode(!_isAtlasMode);
+        }
+
+        public void SetMapAtlasMode(bool atlas)
+        {
+            if (_isAtlasMode == atlas && _builtAtlasMode == atlas && _builtSeed == GetActiveSeed())
+            {
+                SyncZoomLabels();
+                return;
+            }
+            _isAtlasMode = atlas;
+            SyncZoomLabels();
+            RebuildMapTextureIfNeeded(force: true);
             if (_mapPanelRoot != null && _mapPanelRoot.activeSelf)
             {
                 UpdateMapOverlay();
             }
         }
 
-        private static readonly ProfilerMarker CompassMarker = new ProfilerMarker("EmberIsle.CompassHud");
-        private static readonly string[] CompassDirs = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-        private readonly StringBuilder _poiSb = new StringBuilder(64);
-        private int _lastYawBucket = -1;
-        private int _lastPoiRegionId = -1;
-        private int _lastPoiDistInt = -1;
-        private int _lastPoiCardIdx = -1;
+        private void SyncZoomLabels()
+        {
+            if (_zoomToggleLabel != null)
+            {
+                _zoomToggleLabel.text = _isAtlasMode ? "LOCAL [Z]" : "8KM ATLAS [Z]";
+            }
+            if (_mapTitleText != null)
+            {
+                _mapTitleText.text = _isAtlasMode
+                    ? "EMBERISLE — 8KM × 8KM WORLD ATLAS"
+                    : "EMBERISLE — LOCAL TOPOGRAPHIC MAP";
+            }
+        }
+
+        private void Update()
+        {
+            UpdateCompassStrip();
+            UpdateDiscoveryBanner(Time.unscaledDeltaTime);
+            if (_mapPanelRoot != null && _mapPanelRoot.activeSelf)
+            {
+                if (Keyboard.current != null && Keyboard.current.zKey.wasPressedThisFrame)
+                {
+                    ToggleMapZoomMode();
+                }
+                UpdateMapOverlay();
+            }
+        }
+
+        private int GetActiveSeed()
+        {
+            return _chunkManager != null ? _chunkManager.WorldSeed : WorldTerrainConfig.CanonicalSeed;
+        }
+
+        private Vector3 GetPlayerWorldPos()
+        {
+            if (_fps == null) return Vector3.zero;
+            return _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(_fps.transform.position) : _fps.transform.position;
+        }
 
         private void UpdateCompassStrip()
         {
@@ -150,35 +247,100 @@ namespace EmberIsle.UI
                 _compassBearingText.text = _compassSb.ToString();
             }
 
+            Vector3 wPos = GetPlayerWorldPos();
+            int seed = GetActiveSeed();
+            int ix = Mathf.RoundToInt(wPos.x);
+            int iy = Mathf.RoundToInt(wPos.y);
+            int iz = Mathf.RoundToInt(wPos.z);
+            int regId = _exploration != null ? (int)_exploration.CurrentRegion : 0;
+            int bioId = _exploration != null ? (int)_exploration.CurrentBiome : 0;
+
+            if (_regionNameText != null && (regId != _lastRegionId || bioId != _lastBiomeId || ix != _lastCoordX || iy != _lastCoordY || iz != _lastCoordZ || seed != _lastSeedShown))
+            {
+                _lastRegionId = regId;
+                _lastBiomeId = bioId;
+                _lastCoordX = ix;
+                _lastCoordY = iy;
+                _lastCoordZ = iz;
+                _lastSeedShown = seed;
+                IslandRegionInfo rInfo = IslandRegionCatalog.GetRegion((RegionId)regId);
+                string biomeName = BiomeFieldSampler.GetDisplayName((OpenWorldBiome)bioId);
+                _regionSb.Clear();
+                _regionSb.Append(rInfo.displayName.ToUpperInvariant())
+                         .Append(" · ").Append(biomeName).Append(" [M]");
+                _regionNameText.text = _regionSb.ToString();
+            }
+
             if (_nearestPoiText != null)
             {
-                Vector3 pos = _fps.transform.position;
-                Vector2 xz = new Vector2(pos.x, pos.z);
-                IslandRegionInfo best = IslandRegionCatalog.AllRegions[0];
+                Vector2 xz = new Vector2(wPos.x, wPos.z);
+                WorldLandmarkInfo[] landmarks = _exploration != null && _exploration.ActiveLandmarks != null
+                    ? _exploration.ActiveLandmarks
+                    : null;
+
+                string bestName = "Whispering Pines";
+                Vector2 bestXZ = new Vector2(-5f, -10f);
                 float bestDist = float.MaxValue;
-                for (int i = 0; i < IslandRegionCatalog.AllRegions.Length; i++)
+                int bestIdx = 0;
+
+                if (landmarks != null && landmarks.Length > 0)
                 {
-                    IslandRegionInfo reg = IslandRegionCatalog.AllRegions[i];
-                    if (_exploration != null && reg.id == _exploration.CurrentRegion) continue;
-                    float d = Vector2.Distance(xz, reg.centerXZ);
-                    if (d < bestDist)
+                    for (int i = 0; i < landmarks.Length; i++)
                     {
-                        bestDist = d;
-                        best = reg;
+                        if (_exploration != null && landmarks[i].regionId == _exploration.CurrentRegion) continue;
+                        float d = Vector2.Distance(xz, landmarks[i].worldXZ);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            bestName = landmarks[i].displayName;
+                            bestXZ = landmarks[i].worldXZ;
+                            bestIdx = i;
+                        }
+                    }
+                    WorldLandmarkInfo[] outer = _exploration.OuterPois;
+                    if (outer != null)
+                    {
+                        for (int i = 0; i < outer.Length; i++)
+                        {
+                            float d = Vector2.Distance(xz, outer[i].worldXZ);
+                            if (d > 25f && d < bestDist)
+                            {
+                                bestDist = d;
+                                bestName = outer[i].displayName;
+                                bestXZ = outer[i].worldXZ;
+                                bestIdx = 100 + i;
+                            }
+                        }
                     }
                 }
-                Vector2 dirVec = best.centerXZ - xz;
+                else
+                {
+                    IslandRegionInfo[] fallback = IslandRegionCatalog.AllRegions;
+                    for (int i = 0; i < fallback.Length; i++)
+                    {
+                        if (_exploration != null && fallback[i].id == _exploration.CurrentRegion) continue;
+                        float d = Vector2.Distance(xz, fallback[i].centerXZ);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            bestName = fallback[i].displayName;
+                            bestXZ = fallback[i].centerXZ;
+                            bestIdx = i;
+                        }
+                    }
+                }
+
+                Vector2 dirVec = bestXZ - xz;
                 float bearing = Mathf.Repeat(Mathf.Atan2(dirVec.x, dirVec.y) * Mathf.Rad2Deg, 360f);
                 int cardIdx = Mathf.RoundToInt(bearing / 45f) % 8;
                 int distInt = Mathf.RoundToInt(bestDist);
-                int regId = (int)best.id;
-                if (regId != _lastPoiRegionId || distInt != _lastPoiDistInt || cardIdx != _lastPoiCardIdx)
+                if (bestIdx != _lastPoiIdx || distInt != _lastPoiDistInt || cardIdx != _lastPoiCardIdx)
                 {
-                    _lastPoiRegionId = regId;
+                    _lastPoiIdx = bestIdx;
                     _lastPoiDistInt = distInt;
                     _lastPoiCardIdx = cardIdx;
                     _poiSb.Clear();
-                    _poiSb.Append("Nearest: ").Append(best.displayName).Append(' ').Append(distInt).Append("m ").Append(CompassDirs[cardIdx]);
+                    _poiSb.Append("Nearest: ").Append(bestName).Append(' ').Append(distInt).Append("m ").Append(CompassDirs[cardIdx]);
                     _nearestPoiText.text = _poiSb.ToString();
                 }
             }
@@ -186,9 +348,22 @@ namespace EmberIsle.UI
 
         private void HandleRegionChanged(IslandRegionInfo info)
         {
-            if (_regionNameText != null)
+            _lastRegionId = -1;
+        }
+
+        private void HandleBiomeChanged(OpenWorldBiome biome)
+        {
+            _lastBiomeId = -1;
+        }
+
+        private void HandleSeedRefreshed(int seed)
+        {
+            _builtSeed = int.MinValue;
+            _lastSeedShown = int.MinValue;
+            if (_mapPanelRoot != null && _mapPanelRoot.activeSelf)
             {
-                _regionNameText.text = $"{info.displayName.ToUpperInvariant()} · [M] Map";
+                RebuildMapTextureIfNeeded(force: true);
+                UpdateMapOverlay();
             }
         }
 
@@ -219,7 +394,84 @@ namespace EmberIsle.UI
         private void HandleMapToggled(bool open)
         {
             if (_mapPanelRoot != null) _mapPanelRoot.SetActive(open);
-            if (open) UpdateMapOverlay();
+            if (open)
+            {
+                SyncZoomLabels();
+                RebuildMapTextureIfNeeded(force: false);
+                UpdateMapOverlay();
+            }
+        }
+
+        private Vector2 GetCurrentMapCenterXZ()
+        {
+            if (_isAtlasMode) return Vector2.zero;
+            Vector3 wPos = GetPlayerWorldPos();
+            float r = Mathf.Sqrt(wPos.x * wPos.x + wPos.z * wPos.z);
+            return r <= 185f ? Vector2.zero : new Vector2(wPos.x, wPos.z);
+        }
+
+        private void RebuildMapTextureIfNeeded(bool force)
+        {
+            if (_mapTexture == null || _mapPixels == null) return;
+            int seed = GetActiveSeed();
+            Vector2 center = GetCurrentMapCenterXZ();
+            bool movedFar = !_isAtlasMode && Vector2.Distance(center, _builtCenterXZ) > 40f;
+            if (!force && _builtSeed == seed && _builtAtlasMode == _isAtlasMode && !movedFar) return;
+
+            _builtSeed = seed;
+            _builtAtlasMode = _isAtlasMode;
+            _builtCenterXZ = center;
+
+            float half = _isAtlasMode ? AtlasMapHalfSpan : LocalMapHalfSpan;
+            float contourStep = _isAtlasMode ? 40f : 3.0f;
+
+            for (int y = 0; y < MapResolution; y++)
+            {
+                float wz = Mathf.Lerp(center.y - half, center.y + half, y / (float)(MapResolution - 1));
+                for (int x = 0; x < MapResolution; x++)
+                {
+                    float wx = Mathf.Lerp(center.x - half, center.x + half, x / (float)(MapResolution - 1));
+                    BiomeSample s = BiomeFieldSampler.Sample(wx, wz, seed);
+                    Color c = BiomeFieldSampler.GetMapColor(s.biome);
+
+                    if (s.biome == OpenWorldBiome.Ocean)
+                    {
+                        float depthT = Mathf.InverseLerp(-24f, 0f, s.elevation);
+                        c = Color.Lerp(new Color(0.03f, 0.11f, 0.22f, 1f), new Color(0.11f, 0.44f, 0.50f, 1f), depthT);
+                    }
+                    else if (s.biome == OpenWorldBiome.HighlandPeaks && s.elevation > 180f)
+                    {
+                        c = Color.Lerp(c, new Color(0.84f, 0.87f, 0.90f, 1f), Mathf.InverseLerp(180f, 300f, s.elevation));
+                    }
+
+                    // Crisp elevation contour lines
+                    if (s.elevation > 0.25f)
+                    {
+                        float mod = Mathf.Repeat(s.elevation, contourStep) / contourStep;
+                        if (Mathf.Abs(mod - 0.5f) > 0.44f)
+                        {
+                            c *= 0.82f;
+                            c.a = 1f;
+                        }
+                    }
+
+                    // Subtle coordinate grid in 8km Atlas mode (every 1000m)
+                    if (_isAtlasMode)
+                    {
+                        float gx = Mathf.Abs(Mathf.Repeat(wx + 500f, 1000f) - 500f);
+                        float gz = Mathf.Abs(Mathf.Repeat(wz + 500f, 1000f) - 500f);
+                        if (gx < 22f || gz < 22f)
+                        {
+                            c = Color.Lerp(c, new Color(0.85f, 0.92f, 0.98f, 1f), 0.18f);
+                        }
+                    }
+
+                    _mapPixels[y * MapResolution + x] = c;
+                }
+            }
+
+            _mapTexture.SetPixels(_mapPixels);
+            _mapTexture.Apply(false, false);
         }
 
         private void UpdateMapOverlay()
@@ -228,94 +480,95 @@ namespace EmberIsle.UI
             Rect mapRect = _mapImage.rectTransform.rect;
             float halfW = mapRect.width * 0.5f;
             float halfH = mapRect.height * 0.5f;
-            float worldSpan = IslandTopology.TerrainHalfSize;
+            float worldSpan = _isAtlasMode ? AtlasMapHalfSpan : LocalMapHalfSpan;
+            Vector2 center = _builtCenterXZ;
+            Vector3 wPos = GetPlayerWorldPos();
+            int seed = GetActiveSeed();
 
             if (_fps != null && _playerArrowRt != null)
             {
-                Vector3 p = _fps.transform.position;
                 _playerArrowRt.anchoredPosition = new Vector2(
-                    Mathf.Clamp(p.x / worldSpan, -1f, 1f) * halfW,
-                    Mathf.Clamp(p.z / worldSpan, -1f, 1f) * halfH);
+                    Mathf.Clamp((wPos.x - center.x) / worldSpan, -0.98f, 0.98f) * halfW,
+                    Mathf.Clamp((wPos.z - center.y) / worldSpan, -0.98f, 0.98f) * halfH);
                 _playerArrowRt.localRotation = Quaternion.Euler(0f, 0f, -_fps.YawDegrees);
             }
 
-            IslandRegionInfo[] all = IslandRegionCatalog.AllRegions;
+            WorldLandmarkInfo[] landmarks = _exploration != null && _exploration.ActiveLandmarks != null
+                ? _exploration.ActiveLandmarks
+                : WorldLandmarkRegistry.ResolveForSeed(seed);
+
             if (_regionPinRts != null)
             {
-                int count = Mathf.Min(all.Length, _regionPinRts.Length);
-                for (int i = 0; i < count; i++)
+                if (_isAtlasMode && _exploration != null && _exploration.OuterPois != null && _exploration.OuterPois.Length > 0)
                 {
-                    if (_regionPinRts[i] != null)
+                    // In 8km Atlas mode show 1 Starter Isle pin + the 4 spread-out outer POIs (no overlapping starter sub-pins!)
+                    WorldLandmarkInfo[] outer = _exploration.OuterPois;
+                    for (int i = 0; i < _regionPinRts.Length; i++)
                     {
-                        _regionPinRts[i].anchoredPosition = new Vector2(
-                            (all[i].centerXZ.x / worldSpan) * halfW,
-                            (all[i].centerXZ.y / worldSpan) * halfH);
+                        if (_regionPinRts[i] == null) continue;
+                        if (i == 0)
+                        {
+                            _regionPinRts[i].gameObject.SetActive(true);
+                            _regionPinRts[i].anchoredPosition = Vector2.zero;
+                            if (_regionPinTexts != null && i < _regionPinTexts.Length && _regionPinTexts[i] != null)
+                            {
+                                _regionPinTexts[i].text = "Starter Isle";
+                                _regionPinTexts[i].color = new Color(1.0f, 0.88f, 0.42f, 1f);
+                            }
+                        }
+                        else if (i - 1 < outer.Length)
+                        {
+                            WorldLandmarkInfo poi = outer[i - 1];
+                            Vector2 rel = (poi.worldXZ - center) / worldSpan;
+                            bool visible = Mathf.Abs(rel.x) <= 0.94f && Mathf.Abs(rel.y) <= 0.94f;
+                            _regionPinRts[i].gameObject.SetActive(visible);
+                            if (visible)
+                            {
+                                _regionPinRts[i].anchoredPosition = new Vector2(rel.x * halfW, rel.y * halfH);
+                                if (_regionPinTexts != null && i < _regionPinTexts.Length && _regionPinTexts[i] != null)
+                                {
+                                    _regionPinTexts[i].text = poi.displayName;
+                                    _regionPinTexts[i].color = poi.mapColor;
+                                }
+                            }
+                        }
+                        else
+                        {
+                            _regionPinRts[i].gameObject.SetActive(false);
+                        }
                     }
-                    if (_regionPinTexts != null && i < _regionPinTexts.Length && _regionPinTexts[i] != null)
+                }
+                else
+                {
+                    int count = Mathf.Min(landmarks.Length, _regionPinRts.Length);
+                    for (int i = 0; i < count; i++)
                     {
-                        bool known = _exploration == null || _exploration.IsRegionDiscovered(all[i].id);
-                        _regionPinTexts[i].text = known ? all[i].displayName : "??? Unexplored";
-                        _regionPinTexts[i].color = known ? all[i].mapColor : new Color(0.65f, 0.70f, 0.78f, 0.8f);
+                        Vector2 rel = (landmarks[i].worldXZ - center) / worldSpan;
+                        bool visible = Mathf.Abs(rel.x) <= 0.96f && Mathf.Abs(rel.y) <= 0.96f;
+                        if (_regionPinRts[i] != null)
+                        {
+                            _regionPinRts[i].gameObject.SetActive(visible);
+                            if (visible)
+                            {
+                                _regionPinRts[i].anchoredPosition = new Vector2(rel.x * halfW, rel.y * halfH);
+                            }
+                        }
+                        if (visible && _regionPinTexts != null && i < _regionPinTexts.Length && _regionPinTexts[i] != null)
+                        {
+                            bool known = _exploration == null || _exploration.IsRegionDiscovered(landmarks[i].regionId);
+                            _regionPinTexts[i].text = known ? landmarks[i].displayName : "??? Unexplored";
+                            _regionPinTexts[i].color = known ? landmarks[i].mapColor : new Color(0.68f, 0.72f, 0.80f, 0.85f);
+                        }
                     }
                 }
             }
 
             if (_mapStatsText != null && _exploration != null)
             {
-                _mapStatsText.text = $"Regions Explored: {_exploration.DiscoveredCount} / {all.Length}  |  Press [M] or [Esc] to close";
+                string biomeLabel = BiomeFieldSampler.GetDisplayName(_exploration.CurrentBiome);
+                string toggleHint = _isAtlasMode ? "Local" : "8km Atlas";
+                _mapStatsText.text = $"Seed: {seed}  |  {biomeLabel}  |  ({Mathf.RoundToInt(wPos.x)}, {Mathf.RoundToInt(wPos.y)}, {Mathf.RoundToInt(wPos.z)})  |  Regions: {_exploration.DiscoveredCount}/{landmarks.Length}  |  [Z] {toggleHint}  |  [M] Close";
             }
-        }
-
-        private void BuildTopographicMapTexture()
-        {
-            const int res = 256;
-            _mapTexture = new Texture2D(res, res, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
-            };
-            Color[] pixels = new Color[res * res];
-            float half = IslandTopology.TerrainHalfSize;
-
-            for (int y = 0; y < res; y++)
-            {
-                float wz = Mathf.Lerp(-half, half, y / (float)(res - 1));
-                for (int x = 0; x < res; x++)
-                {
-                    float wx = Mathf.Lerp(-half, half, x / (float)(res - 1));
-                    float h = IslandTopology.SampleHeight(wx, wz);
-
-                    Color c;
-                    if (h < -1.2f) c = new Color(0.05f, 0.16f, 0.28f, 1f);
-                    else if (h < 0.0f) c = Color.Lerp(new Color(0.08f, 0.28f, 0.40f), new Color(0.14f, 0.50f, 0.52f), Mathf.InverseLerp(-1.2f, 0f, h));
-                    else if (h < 1.55f) c = new Color(0.76f, 0.68f, 0.48f, 1f);
-                    else if (h < 6.5f) c = new Color(0.22f, 0.42f, 0.20f, 1f);
-                    else if (h < 11.5f) c = new Color(0.36f, 0.39f, 0.34f, 1f);
-                    else c = new Color(0.46f, 0.47f, 0.49f, 1f);
-
-                    float lagDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(-102f, -8f));
-                    if (lagDist < 22f && h < 0.1f) c = new Color(0.12f, 0.68f, 0.54f, 1f);
-
-                    float calDist = Vector2.Distance(new Vector2(wx, wz), new Vector2(-88f, 92f));
-                    if (calDist < 42f && h > 1.5f)
-                    {
-                        float tCal = 1f - IslandTopology.SmoothRange(14f, 42f, calDist);
-                        c = Color.Lerp(c, calDist < 14f ? new Color(0.78f, 0.28f, 0.10f) : new Color(0.24f, 0.22f, 0.24f), tCal * 0.85f);
-                    }
-
-                    // Crisp elevation contour lines every 2.5m above water
-                    if (h > 0.2f && Mathf.Abs(Mathf.Repeat(h, 2.5f) - 1.25f) > 1.13f)
-                    {
-                        c *= 0.84f;
-                        c.a = 1f;
-                    }
-
-                    pixels[y * res + x] = c;
-                }
-            }
-
-            _mapTexture.SetPixels(pixels);
-            _mapTexture.Apply(false, true);
         }
     }
 }

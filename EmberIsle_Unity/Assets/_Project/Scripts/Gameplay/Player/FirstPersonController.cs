@@ -28,6 +28,7 @@ namespace EmberIsle.Gameplay
         private PlayerInputReader _input;
         private ISfxService _sfx;
         private Camera _mainCamera;
+        private WorldChunkManager _chunkManager;
 
         private float _yawDeg;
         private float _pitch;
@@ -69,6 +70,8 @@ namespace EmberIsle.Gameplay
 
         public bool ControlsLocked { get; set; }
         public float ExternalSpeedMultiplier { get; set; } = 1f;
+        public BoatController BoardedBoat { get; private set; }
+        public bool IsOnBoat => BoardedBoat != null;
         public bool IsSprinting { get; private set; }
         public bool IsCrouching { get; private set; }
         public bool IsSitting { get; private set; }
@@ -88,6 +91,33 @@ namespace EmberIsle.Gameplay
             bool v = _justJumped;
             _justJumped = false;
             return v;
+        }
+
+        public void SetBoardedBoat(BoatController boat)
+        {
+            BoardedBoat = boat;
+            bool onBoat = boat != null;
+            if (_rb != null)
+            {
+                _rb.isKinematic = onBoat;
+                _rb.interpolation = onBoat ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate;
+                if (!onBoat)
+                {
+                    _rb.linearVelocity = Vector3.zero;
+                }
+            }
+            IsSitting = false;
+            IsCrouching = false;
+            IsSprinting = false;
+            IsInWater = false;
+            IsSwimming = false;
+            IsGrounded = onBoat || IsGrounded;
+            HorizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+            if (!onBoat)
+            {
+                _coyoteTimer = 0.12f;
+            }
         }
 
         public void SetSitting(bool sitting)
@@ -153,6 +183,7 @@ namespace EmberIsle.Gameplay
             _capsule = GetComponent<CapsuleCollider>();
             _input = GetComponent<PlayerInputReader>();
             _sfx = FindAnyObjectByType<AudioManager>();
+            _chunkManager = FindAnyObjectByType<WorldChunkManager>();
             _yawDeg = transform.eulerAngles.y;
 
             if (_rb != null)
@@ -247,12 +278,29 @@ namespace EmberIsle.Gameplay
             }
 
             bool hasInput = _cachedMoveInput.sqrMagnitude > 0.01f;
+            if (IsOnBoat)
+            {
+                IsSprinting = false;
+                IsCrouching = false;
+                IsSitting = false;
+                IsGrounded = true;
+                IsInWater = false;
+                IsSwimming = false;
+                HorizontalVelocity = Vector3.zero;
+                return;
+            }
             UpdateHeadBobAndFootsteps(deltaTime, hasInput);
         }
 
         private void FixedUpdate()
         {
             if (_rb == null || _capsule == null) return;
+            if (IsOnBoat)
+            {
+                IsGrounded = true;
+                IsSitting = false;
+                return;
+            }
             float fdt = Time.fixedDeltaTime;
 
             // Keep physics body yaw aligned with Update() look direction without fighting interpolation
@@ -260,9 +308,24 @@ namespace EmberIsle.Gameplay
 
             float waterLevel = IslandTopology.WaterLevel;
             Vector3 rbPos = _rb.position;
-            IsInWater = rbPos.y < waterLevel + 0.15f;
-            IsSwimming = rbPos.y < waterLevel - 0.58f;
-            IsCameraUnderwater = _cameraPivot != null && _cameraPivot.position.y < waterLevel - 0.04f;
+            if (rbPos.y < -145f)
+            {
+                rbPos.y = -124f;
+                _rb.position = rbPos;
+                transform.position = rbPos;
+                _verticalVelocity = 0f;
+            }
+            bool submergedBody = _chunkManager != null
+                ? _chunkManager.IsSubmergedAtLocal(rbPos + Vector3.up * 0.6f)
+                : (rbPos.y < waterLevel - 0.58f);
+            bool submergedFeet = _chunkManager != null
+                ? _chunkManager.IsSubmergedAtLocal(rbPos + Vector3.up * 0.05f)
+                : (rbPos.y < waterLevel + 0.15f);
+            IsInWater = submergedFeet;
+            IsSwimming = submergedBody;
+            IsCameraUnderwater = _cameraPivot != null && (_chunkManager != null
+                ? _chunkManager.IsSubmergedAtLocal(_cameraPivot.position)
+                : (_cameraPivot.position.y < waterLevel - 0.04f));
 
             float gravity = _feelConfig != null ? _feelConfig.gravity : -22f;
             float coyoteWindow = _feelConfig != null ? _feelConfig.coyoteTime : 0.12f;
@@ -590,9 +653,22 @@ namespace EmberIsle.Gameplay
 
         public void TeleportTo(Vector3 position)
         {
-            float approxTerrainY = IslandTopology.SampleHeight(position.x, position.z);
-            float probeTopY = Mathf.Max(position.y + 2.2f, approxTerrainY + 2.2f);
-            int hitCount = Physics.RaycastNonAlloc(new Vector3(position.x, probeTopY, position.z), Vector3.down, GroundProbeHits, 16f, ~0, QueryTriggerInteraction.Ignore);
+            if (_chunkManager == null) _chunkManager = FindAnyObjectByType<WorldChunkManager>();
+            float approxTerrainY;
+            if (_chunkManager != null)
+            {
+                _chunkManager.EnsureChunksReadyAround(ref position, detailedRadius: 2, includeUnderground: position.y < -2f);
+                approxTerrainY = _chunkManager.SampleSurfaceHeightAtLocal(position);
+            }
+            else
+            {
+                approxTerrainY = IslandTopology.SampleHeight(position.x, position.z);
+            }
+
+            bool isUndergroundTarget = position.y < approxTerrainY - 3.5f;
+            float probeTopY = isUndergroundTarget ? (position.y + 1.5f) : Mathf.Max(position.y + 2.2f, approxTerrainY + 2.2f);
+            float probeDist = isUndergroundTarget ? 4.5f : 16f;
+            int hitCount = Physics.RaycastNonAlloc(new Vector3(position.x, probeTopY, position.z), Vector3.down, GroundProbeHits, probeDist, ~0, QueryTriggerInteraction.Ignore);
             float bestGroundY = float.NegativeInfinity;
             for (int i = 0; i < hitCount; i++)
             {
@@ -619,9 +695,9 @@ namespace EmberIsle.Gameplay
             _groundedGraceTimer = _feelConfig != null ? _feelConfig.groundedGraceTime : 0.08f;
 
             float waterLevel = IslandTopology.WaterLevel;
-            IsInWater = position.y < waterLevel + 0.15f;
-            IsSwimming = position.y < waterLevel - 0.58f;
-            IsCameraUnderwater = _cameraPivot != null && _cameraPivot.position.y < waterLevel - 0.04f;
+            IsInWater = _chunkManager != null ? _chunkManager.IsSubmergedAtLocal(position + Vector3.up * 0.05f) : (position.y < waterLevel + 0.15f);
+            IsSwimming = _chunkManager != null ? _chunkManager.IsSubmergedAtLocal(position + Vector3.up * 0.6f) : (position.y < waterLevel - 0.58f);
+            IsCameraUnderwater = _cameraPivot != null && (_chunkManager != null ? _chunkManager.IsSubmergedAtLocal(_cameraPivot.position) : (_cameraPivot.position.y < waterLevel - 0.04f));
             IsGrounded = !IsSwimming;
             RawIsGrounded = !IsSwimming;
 

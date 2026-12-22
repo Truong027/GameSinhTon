@@ -65,6 +65,7 @@ namespace EmberIsle.Core
         [Header("Narrative / Deploy")]
         public string inkKnotOnRead;
         public BuildPieceType deployBuildType;
+        public BoatKind deployBoatKind;
 
         [Header("Grip & Hand Alignment")]
         public Vector3 gripPositionOffset;

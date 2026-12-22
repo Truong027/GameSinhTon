@@ -27,7 +27,7 @@ Transform:
   m_GameObject: {fileID: 2088869218285612696}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.55, z: 0}
+  m_LocalPosition: {x: 0, y: 0.495, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -49,7 +49,7 @@ ParticleSystem:
   ringBufferLoopRange: {x: 0, y: 1}
   emitterVelocityMode: 1
   looping: 1
-  prewarm: 0
+  prewarm: 1
   playOnAwake: 1
   useUnscaledTime: 0
   autoRandomSeed: 1
@@ -2334,7 +2334,7 @@ Transform:
   m_GameObject: {fileID: 3043711314177994574}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.37, z: 0}
+  m_LocalPosition: {x: 0, y: 0.365, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2356,7 +2356,7 @@ ParticleSystem:
   ringBufferLoopRange: {x: 0, y: 1}
   emitterVelocityMode: 1
   looping: 1
-  prewarm: 0
+  prewarm: 1
   playOnAwake: 1
   useUnscaledTime: 0
   autoRandomSeed: 1
@@ -4674,8 +4674,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.18, y: 0.53999996, z: 0.18}
-  m_Center: {x: 0, y: 0.11, z: 0}
+  m_Size: {x: 0.18, y: 0.545, z: 0.18}
+  m_Center: {x: 0, y: 0.10249999, z: 0}
 --- !u!54 &6473232775780501125
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -4732,11 +4732,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.TorchLightFlicker
   _light: {fileID: 3844038324170026816}
   _feelConfig: {fileID: 11400000, guid: 9b3a9d57ceedf86499dae61f28d43120, type: 2}
+  _timeChannel: {fileID: 0}
   _fpAnchor: {fileID: 0}
   _tpAnchor: {fileID: 0}
   _isWorldPickup: 1
   _isFirstPerson: 1
-  _tipOffset: {x: 0, y: 0.52, z: 0.12}
+  _tipOffset: {x: 0, y: 0.38, z: 0.015}
 --- !u!1 &5148126749991150557
 GameObject:
   m_ObjectHideFlags: 0
@@ -4763,7 +4764,7 @@ Transform:
   m_GameObject: {fileID: 5148126749991150557}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.46, z: 0}
+  m_LocalPosition: {x: 0, y: 0.4, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4861,7 +4862,7 @@ Transform:
   m_GameObject: {fileID: 7212135357976325394}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.41, z: 0}
+  m_LocalPosition: {x: 0, y: 0.395, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -4883,7 +4884,7 @@ ParticleSystem:
   ringBufferLoopRange: {x: 0, y: 1}
   emitterVelocityMode: 1
   looping: 1
-  prewarm: 0
+  prewarm: 1
   playOnAwake: 1
   useUnscaledTime: 0
   autoRandomSeed: 1
@@ -7168,7 +7169,7 @@ Transform:
   m_GameObject: {fileID: 8045652878277250320}
   serializedVersion: 2
   m_LocalRotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.385, z: 0}
+  m_LocalPosition: {x: 0, y: 0.38, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -7190,7 +7191,7 @@ ParticleSystem:
   ringBufferLoopRange: {x: 0, y: 1}
   emitterVelocityMode: 1
   looping: 1
-  prewarm: 0
+  prewarm: 1
   playOnAwake: 1
   useUnscaledTime: 0
   autoRandomSeed: 1
@@ -9514,9 +9515,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 7992547e77f7c58448de56765459958c, type: 2}
+  - {fileID: 2100000, guid: d0a5ec4f52d8f944da66101814d5af78, type: 2}
   - {fileID: 2100000, guid: 06bbb39d6d1472844bd370aab0883d17, type: 2}
   - {fileID: 2100000, guid: 2ec6e5e4facb7e94284ec1b5f724fb61, type: 2}
+  - {fileID: 2100000, guid: 73c603affab14004aad8f90fbe1ea94d, type: 2}
   - {fileID: 2100000, guid: 0314cb8e8383dbb45b3c9fe1f3fb59bb, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0

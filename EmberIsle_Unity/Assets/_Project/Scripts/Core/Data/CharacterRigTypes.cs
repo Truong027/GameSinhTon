@@ -74,6 +74,7 @@ namespace EmberIsle.Core
             }
             if (item.isFood ||
                 item.isCropSeed ||
+                item.category == ItemCategory.Deployable ||
                 item.category == ItemCategory.Farming ||
                 item.category == ItemCategory.Consumable ||
                 item.category == ItemCategory.Relic ||

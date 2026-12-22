@@ -5,7 +5,9 @@
     "EmberIsle.Core",
     "EmberIsle.Narrative",
     "Unity.InputSystem",
-    "Unity.Cinemachine"
+    "Unity.Cinemachine",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

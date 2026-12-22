@@ -92,9 +92,13 @@ namespace EmberIsle.Gameplay
                 AdvanceScheduledWeather(cozy);
             }
 
-            bool inCaldera = _exploration != null && _exploration.CurrentRegion == RegionId.AshenCaldera;
+            bool inCalderaOrCursed = _exploration != null && (_exploration.CurrentRegion == RegionId.AshenCaldera || _exploration.CurrentBiome == OpenWorldBiome.DarkCursedLand);
+            bool inSacred = _exploration != null && _exploration.CurrentBiome == OpenWorldBiome.SacredHeavenLand;
+            bool inSwamp = _exploration != null && _exploration.CurrentBiome == OpenWorldBiome.Swamp;
             bool bloodMoon = _dayNight != null && _dayNight.IsBloodMoon;
-            WeatherState desired = (inCaldera || bloodMoon) ? WeatherState.Ashfall : _scheduledWeather;
+            WeatherState desired = inSacred ? WeatherState.Clear
+                                 : ((inCalderaOrCursed || bloodMoon) ? WeatherState.Ashfall
+                                 : (inSwamp && _scheduledWeather == WeatherState.Clear ? WeatherState.CoastalMist : _scheduledWeather));
             if (cozy && desired == WeatherState.Rainstorm) desired = WeatherState.CoastalMist;
 
             if (desired != CurrentWeather)

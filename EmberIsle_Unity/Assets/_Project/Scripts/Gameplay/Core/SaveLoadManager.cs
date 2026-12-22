@@ -9,6 +9,8 @@ namespace EmberIsle.Gameplay
     {
         [SerializeField] private ItemDataSO[] _allItems;
         [SerializeField] private StringEventChannelSO _toastChannel;
+        [SerializeField] private GameObject _woodenRaftPrefab;
+        [SerializeField] private GameObject _explorerSailboatPrefab;
 
         private PlayerInputReader _input;
         private GameSessionManager _session;
@@ -18,16 +20,21 @@ namespace EmberIsle.Gameplay
         private WeatherController _weather;
         private WorldExplorationManager _exploration;
         private BaseBuildingController _building;
+        private WorldChunkManager _chunkManager;
+        private ChunkVegetationStreamer _vegStreamer;
+        private FloatingOriginManager _floatingOrigin;
         private ISfxService _sfx;
         private Dictionary<string, ItemDataSO> _itemLookup;
 
         public string SavePath => Path.Combine(Application.persistentDataPath, "emberisle_save.json");
         public bool HasSaveFile => File.Exists(SavePath);
 
-        public void Configure(ItemDataSO[] allItems, StringEventChannelSO toastChannel)
+        public void Configure(ItemDataSO[] allItems, StringEventChannelSO toastChannel, GameObject woodenRaftPrefab = null, GameObject explorerSailboatPrefab = null)
         {
             _allItems = allItems;
             _toastChannel = toastChannel;
+            _woodenRaftPrefab = woodenRaftPrefab;
+            _explorerSailboatPrefab = explorerSailboatPrefab;
             RebuildItemLookup();
         }
 
@@ -41,6 +48,9 @@ namespace EmberIsle.Gameplay
             _weather = FindAnyObjectByType<WeatherController>();
             _exploration = FindAnyObjectByType<WorldExplorationManager>();
             _building = FindAnyObjectByType<BaseBuildingController>();
+            _chunkManager = FindAnyObjectByType<WorldChunkManager>();
+            _vegStreamer = FindAnyObjectByType<ChunkVegetationStreamer>();
+            _floatingOrigin = FindAnyObjectByType<FloatingOriginManager>();
             _sfx = FindAnyObjectByType<AudioManager>();
             RebuildItemLookup();
         }
@@ -75,15 +85,18 @@ namespace EmberIsle.Gameplay
         {
             if (_player == null) return false;
 
+            Vector3 wPlayerPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(_player.transform.position) : _player.transform.position;
+            Vector3 wRespawnPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(_player.RespawnPoint) : _player.RespawnPoint;
             var data = new EmberIsleSaveData
             {
+                worldSeed = _chunkManager != null ? _chunkManager.WorldSeed : WorldTerrainConfig.CanonicalSeed,
                 modeIndex = _session != null ? _session.ActiveModeIndex : 0,
                 dayCount = _dayNight != null ? _dayNight.CurrentDay : 1,
                 normalizedTime = _dayNight != null ? _dayNight.NormalizedTime : 0.34f,
                 weatherState = _weather != null ? (int)_weather.CurrentWeather : 0,
-                playerPosition = _player.transform.position,
+                playerPosition = wPlayerPos,
                 playerYaw = _fps != null ? _fps.YawDegrees : 0f,
-                respawnPoint = _player.RespawnPoint,
+                respawnPoint = wRespawnPos,
                 hp = _player.Vitals.Hp,
                 stamina = _player.Vitals.Stamina,
                 thirst = _player.Vitals.Thirst,
@@ -122,12 +135,57 @@ namespace EmberIsle.Gameplay
             for (int i = 0; i < placed.Length; i++)
             {
                 if (placed[i] == null || string.IsNullOrEmpty(placed[i].pieceId)) continue;
+                Vector3 wBuildPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(placed[i].transform.position) : placed[i].transform.position;
                 data.placedBuildings.Add(new SavedBuildData
                 {
                     pieceId = placed[i].pieceId,
-                    position = placed[i].transform.position,
+                    position = wBuildPos,
                     rotation = placed[i].transform.rotation
                 });
+            }
+
+            if (_chunkManager != null)
+            {
+                _chunkManager.ExportVoxelEdits(data.voxelEdits);
+            }
+            if (_vegStreamer != null)
+            {
+                _vegStreamer.ExportHarvestedHashes(data.harvestedNodeHashes);
+            }
+
+            for (int i = 0; i < StorageChestStation.AllChests.Count; i++)
+            {
+                StorageChestStation ch = StorageChestStation.AllChests[i];
+                if (ch == null || ch.IsOwnedByBoat) continue;
+                Vector3 wPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(ch.transform.position) : ch.transform.position;
+                var scd = new SavedChestData
+                {
+                    chestKey = ch.GetPersistenceKey(_floatingOrigin),
+                    worldPosition = wPos,
+                    slotCount = ch.SlotCount
+                };
+                ch.Model.ExportSlots(scd.slots);
+                data.savedChests.Add(scd);
+            }
+
+            for (int i = 0; i < BoatController.AllBoats.Count; i++)
+            {
+                BoatController b = BoatController.AllBoats[i];
+                if (b == null) continue;
+                Vector3 wPos = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(b.transform.position) : b.transform.position;
+                var sbd = new SavedBoatData
+                {
+                    boatKind = (int)b.Kind,
+                    boatId = b.BoatId,
+                    worldPosition = wPos,
+                    rotation = b.transform.rotation,
+                    bowTorchLit = b.IsBowTorchLit
+                };
+                if (b.BoatChest != null)
+                {
+                    b.BoatChest.Model.ExportSlots(sbd.chestSlots);
+                }
+                data.placedBoats.Add(sbd);
             }
 
             string json = JsonUtility.ToJson(data, true);
@@ -158,18 +216,28 @@ namespace EmberIsle.Gameplay
                 _weather.SetWeatherImmediate((WeatherState)data.weatherState);
             }
 
+            if (_chunkManager != null)
+            {
+                int seed = data.worldSeed != 0 ? data.worldSeed : WorldTerrainConfig.CanonicalSeed;
+                _chunkManager.RestoreWorld(seed, data.voxelEdits);
+                _vegStreamer?.ResetForSeed(seed, data.harvestedNodeHashes);
+                _exploration?.RefreshForSeed(seed);
+            }
+
+            Vector3 targetLocalPlayer = _floatingOrigin != null ? _floatingOrigin.ToLocalPosition(data.playerPosition) : data.playerPosition;
             if (_fps != null)
             {
-                _fps.TeleportTo(data.playerPosition);
+                _fps.TeleportTo(targetLocalPlayer);
                 _fps.SetYaw(data.playerYaw);
             }
             else
             {
-                _player.transform.position = data.playerPosition;
+                _player.transform.position = targetLocalPlayer;
             }
 
+            Vector3 targetLocalRespawn = _floatingOrigin != null ? _floatingOrigin.ToLocalPosition(data.respawnPoint) : data.respawnPoint;
             _player.RestoreLoadedState(
-                data.respawnPoint,
+                targetLocalRespawn,
                 data.hp,
                 data.stamina,
                 data.thirst,
@@ -180,6 +248,63 @@ namespace EmberIsle.Gameplay
 
             _exploration?.SetDiscoveredRegions(data.discoveredRegions);
             _building?.ClearAndRestorePlacedPieces(data.placedBuildings);
+
+            // Restore non-boat Storage Chest contents
+            if (data.savedChests != null && data.savedChests.Count > 0)
+            {
+                for (int i = 0; i < StorageChestStation.AllChests.Count; i++)
+                {
+                    StorageChestStation ch = StorageChestStation.AllChests[i];
+                    if (ch == null || ch.IsOwnedByBoat) continue;
+                    string key = ch.GetPersistenceKey(_floatingOrigin);
+                    for (int k = 0; k < data.savedChests.Count; k++)
+                    {
+                        SavedChestData scd = data.savedChests[k];
+                        if (scd == null) continue;
+                        bool matchKey = !string.IsNullOrEmpty(scd.chestKey) && scd.chestKey == key;
+                        Vector3 chW = _floatingOrigin != null ? _floatingOrigin.ToWorldPosition(ch.transform.position) : ch.transform.position;
+                        if (matchKey || (chW - scd.worldPosition).sqrMagnitude < 4.0f)
+                        {
+                            ch.Model.RestoreSlots(scd.slots, _itemLookup);
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // Restore deployed Boats & Boat Chest contents
+            if (data.placedBoats != null && (_woodenRaftPrefab != null || _explorerSailboatPrefab != null))
+            {
+                for (int i = BoatController.AllBoats.Count - 1; i >= 0; i--)
+                {
+                    BoatController existing = BoatController.AllBoats[i];
+                    if (existing != null)
+                    {
+                        if (existing.IsPiloted) existing.Disembark();
+                        Destroy(existing.gameObject);
+                    }
+                }
+                for (int i = 0; i < data.placedBoats.Count; i++)
+                {
+                    SavedBoatData sbd = data.placedBoats[i];
+                    if (sbd == null) continue;
+                    BoatKind kind = (BoatKind)sbd.boatKind;
+                    GameObject prefab = kind == BoatKind.ExplorerSailboat ? _explorerSailboatPrefab : _woodenRaftPrefab;
+                    if (prefab == null) continue;
+                    Vector3 lPos = _floatingOrigin != null ? _floatingOrigin.ToLocalPosition(sbd.worldPosition) : sbd.worldPosition;
+                    GameObject go = Instantiate(prefab, lPos, sbd.rotation);
+                    BoatController bc = go.GetComponent<BoatController>();
+                    if (bc != null)
+                    {
+                        bc.InitializeId(sbd.boatId);
+                        bc.SetBowTorchLit(sbd.bowTorchLit, isManual: true);
+                        if (bc.BoatChest != null)
+                        {
+                            bc.BoatChest.Model.RestoreSlots(sbd.chestSlots, _itemLookup);
+                        }
+                    }
+                }
+            }
             if (_session != null)
             {
                 CharacterAppearanceData restored = data.hasCreatedCharacter

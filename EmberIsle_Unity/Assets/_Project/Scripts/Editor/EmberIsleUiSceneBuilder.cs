@@ -73,7 +73,11 @@ namespace EmberIsle.Editor
             CookingPotActionEventChannelSO cookingPotActEv = null,
             RadialMenuConfigSO radialConfig = null,
             RadialWheelSnapshotEventChannelSO radialSnapEv = null,
-            RadialWheelSelectionEventChannelSO radialSelEv = null)
+            RadialWheelSelectionEventChannelSO radialSelEv = null,
+            StorageChestSnapshotEventChannelSO chestSnapEv = null,
+            StorageChestActionEventChannelSO chestActEv = null,
+            GraphicsSettingsSnapshotEventChannelSO gfxSnapEv = null,
+            GraphicsSettingsActionEventChannelSO gfxActEv = null)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
@@ -118,7 +122,7 @@ namespace EmberIsle.Editor
             crosshair.raycastTarget = false;
 
             // Top-Center Compass Strip + Pointer + Time/Weather/Shelter Pill
-            Image compassCard = CreateGlassPanel(canvasGo.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(720f, 36f), glassDark, sprites);
+            Image compassCard = CreateGlassPanel(canvasGo.transform, "CompassBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(860f, 36f), glassDark, sprites);
             CanvasGroup compassCg = compassCard.gameObject.AddComponent<CanvasGroup>();
             Image compassPtr = CreatePanel(compassCard.transform, "Pointer", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -3f), new Vector2(12f, 8f), new Color(1f, 0.78f, 0.28f, 0.95f), sprites.compassPointer);
             compassPtr.raycastTarget = false;
@@ -127,9 +131,11 @@ namespace EmberIsle.Editor
             compassIcon.raycastTarget = false;
 
             Text compassBearing = CreateText(compassCard.transform, "Bearing", "W · · NW · · [N] · · NE · · E", 15, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.48f), font);
-            Text regionBadge = CreateText(compassCard.transform, "RegionName", "CASTAWAY COVE · [M] Map", 12, TextAnchor.MiddleLeft, new Color(0.45f, 0.92f, 0.78f), font);
+            Text regionBadge = CreateText(compassCard.transform, "RegionName", "CASTAWAY COVE · [M]", 11, TextAnchor.MiddleLeft, new Color(0.45f, 0.92f, 0.78f), font);
             regionBadge.rectTransform.offsetMin = new Vector2(34f, 0f);
-            Text nearestPoi = CreateText(compassCard.transform, "NearestPoi", "Whispering Pines 85m N", 12, TextAnchor.MiddleRight, new Color(0.74f, 0.84f, 0.94f), font);
+            regionBadge.rectTransform.offsetMax = new Vector2(-565f, 0f);
+            Text nearestPoi = CreateText(compassCard.transform, "NearestPoi", "Whispering Pines 85m N", 11, TextAnchor.MiddleRight, new Color(0.74f, 0.84f, 0.94f), font);
+            nearestPoi.rectTransform.offsetMin = new Vector2(565f, 0f);
             nearestPoi.rectTransform.offsetMax = new Vector2(-14f, 0f);
 
             Image timeCard = CreateGlassPanel(canvasGo.transform, "TimeAndStatusCard", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(620f, 30f), glassDark, sprites);
@@ -580,46 +586,143 @@ namespace EmberIsle.Editor
             NarrativeDialoguePanel narPanel = canvasGo.AddComponent<NarrativeDialoguePanel>();
             narPanel.Configure(narrativeEv, narRoot.gameObject, narSpeaker, narBody, chBtns, chTxts);
 
-            // 7. Game Mode & Pause Modal (Esc / Start)
-            Image modeRoot = CreateGlassPanel(canvasGo.transform, "GameModeMenuPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(940f, 580f), modalBg, sprites);
-            Text title = CreateText(modeRoot.transform, "GameTitle", "EMBERISLE — 3D SURVIVAL", 28, TextAnchor.UpperCenter, new Color(0.96f, 0.68f, 0.24f), font);
-            title.rectTransform.offsetMin = new Vector2(20f, 0f);
-            title.rectTransform.offsetMax = new Vector2(-20f, -24f);
+            // 7. AAA Cinematic Survival Title Screen & Pause Left-Rail Overlay
+            // Create a dedicated GameplayHudGroup container for clean Title Screen HUD hiding
+            var hudGroupGo = new GameObject("GameplayHudGroup");
+            hudGroupGo.transform.SetParent(canvasGo.transform, false);
+            RectTransform hudGroupRt = hudGroupGo.AddComponent<RectTransform>();
+            hudGroupRt.anchorMin = Vector2.zero;
+            hudGroupRt.anchorMax = Vector2.one;
+            hudGroupRt.offsetMin = Vector2.zero;
+            hudGroupRt.offsetMax = Vector2.zero;
+            string[] hudChildren = { "Crosshair", "CompassBar", "TimeAndStatusCard", "VitalsPanel", "HeldItemBadge", "Hotbar", "ControlsLegend" };
+            for (int hc = 0; hc < hudChildren.Length; hc++)
+            {
+                Transform found = canvasGo.transform.Find(hudChildren[hc]);
+                if (found != null) found.SetParent(hudGroupGo.transform, worldPositionStays: true);
+            }
 
-            Text activeModeText = CreateText(modeRoot.transform, "ActiveMode", "Current Mode: Survival", 17, TextAnchor.UpperCenter, new Color(0.45f, 0.92f, 0.78f), font);
-            activeModeText.rectTransform.offsetMin = new Vector2(20f, 0f);
-            activeModeText.rectTransform.offsetMax = new Vector2(-20f, -68f);
+            // Full-screen transparent root hosting the asymmetric left smoked-glass sidebar
+            var modeRootGo = new GameObject("GameModeMenuPanel");
+            modeRootGo.transform.SetParent(canvasGo.transform, false);
+            RectTransform modeRootRt = modeRootGo.AddComponent<RectTransform>();
+            modeRootRt.anchorMin = Vector2.zero;
+            modeRootRt.anchorMax = Vector2.one;
+            modeRootRt.offsetMin = Vector2.zero;
+            modeRootRt.offsetMax = Vector2.zero;
 
+            // Subtle dark vignette edge on the right so foreground campfire/ocean breathes brightly
+            Image lobbyRightTint = CreatePanel(modeRootGo.transform, "LobbyEdgeTint", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.02f, 0.03f, 0.05f, 0.14f), sprites.whiteFill);
+            lobbyRightTint.raycastTarget = false;
+
+            // Asymmetric Left Smoked-Glass Rail (490px wide, full height — right ~74% completely open!)
+            Image leftRail = CreatePanel(modeRootGo.transform, "TitleLeftRail", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.045f, 0.07f, 0.88f), sprites.whiteFill);
+            leftRail.rectTransform.pivot = new Vector2(0f, 0.5f);
+            leftRail.rectTransform.sizeDelta = new Vector2(490f, 0f);
+            leftRail.rectTransform.anchoredPosition = Vector2.zero;
+
+            // Thin glowing Warm Ember border line separating rail from live 3D island vista
+            Image railGlowEdge = CreatePanel(leftRail.transform, "EmberAccentEdge", new Vector2(1f, 0f), new Vector2(1f, 1f), Vector2.zero, new Vector2(2f, 0f), new Color(0.96f, 0.58f, 0.18f, 0.85f), sprites.whiteFill);
+            railGlowEdge.raycastTarget = false;
+
+            // Hero Title Block
+            Text title = CreateText(leftRail.transform, "GameTitle", "EMBERISLE", 46, TextAnchor.UpperLeft, new Color(0.98f, 0.72f, 0.28f), font);
+            title.fontStyle = FontStyle.Bold;
+            title.rectTransform.offsetMin = new Vector2(36f, 0f);
+            title.rectTransform.offsetMax = new Vector2(-24f, -44f);
+            Outline titleOl = title.gameObject.AddComponent<Outline>();
+            titleOl.effectColor = new Color(0.0f, 0.0f, 0.0f, 0.85f);
+            titleOl.effectDistance = new Vector2(2f, -2f);
+
+            Image titleRule = CreatePanel(leftRail.transform, "TitleAccentRule", new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(146f, -108f), new Vector2(220f, 3f), new Color(0.96f, 0.54f, 0.14f, 0.95f), sprites.whiteFill);
+            titleRule.raycastTarget = false;
+
+            Text subtitle = CreateText(leftRail.transform, "GameSubtitle", "8KM PROCEDURAL SURVIVAL  ·  9 BIOMES", 13, TextAnchor.UpperLeft, new Color(0.84f, 0.90f, 0.96f), font);
+            subtitle.rectTransform.offsetMin = new Vector2(38f, 0f);
+            subtitle.rectTransform.offsetMax = new Vector2(-24f, -120f);
+
+            Text hardwareBadge = CreateText(leftRail.transform, "HardwareBadge", "v33a  ·  AUTO: MEDIUM  ·  8KM × 8KM (-128..+392)", 11, TextAnchor.UpperLeft, new Color(0.45f, 0.92f, 0.78f), font);
+            hardwareBadge.rectTransform.offsetMin = new Vector2(38f, 0f);
+            hardwareBadge.rectTransform.offsetMax = new Vector2(-24f, -142f);
+
+            Text activeModeText = CreateText(leftRail.transform, "ActiveMode", "ACTIVE: SURVIVAL", 12, TextAnchor.UpperLeft, new Color(0.96f, 0.82f, 0.42f), font);
+            activeModeText.fontStyle = FontStyle.Bold;
+            activeModeText.rectTransform.offsetMin = new Vector2(38f, 0f);
+            activeModeText.rectTransform.offsetMax = new Vector2(-24f, -172f);
+
+            // Vertical Stack of 3 Survival Mode Cards
             Button[] modeBtns = new Button[3];
             Text[] modeTxts = new Text[3];
             for (int i = 0; i < 3; i++)
             {
-                float mx = -286f + i * 286f;
-                modeBtns[i] = CreateButton(modeRoot.transform, $"ModeBtn_{i}", new Vector2(mx, 60f), new Vector2(266f, 180f), glassSub, font, "Mode", 14, sprites, out modeTxts[i]);
+                float my = 152f - i * 82f;
+                modeBtns[i] = CreateButton(leftRail.transform, $"ModeBtn_{i}", new Vector2(0f, my), new Vector2(418f, 70f), glassSub, font, "Mode", 13, sprites, out modeTxts[i]);
+                modeTxts[i].color = new Color(0.92f, 0.96f, 0.99f, 1f);
+                modeTxts[i].alignment = TextAnchor.MiddleLeft;
+                modeTxts[i].rectTransform.offsetMin = new Vector2(16f, 6f);
+                modeTxts[i].rectTransform.offsetMax = new Vector2(-14f, -6f);
             }
 
-            Text controlsHelp = CreateText(
-                modeRoot.transform,
-                "ControlsGuide",
-                "WASD Move/Swim | Shift Sprint | Space Jump | LMB Action | E Interact | F5 Camera (1P/3P)\nF Quick-Eat | Q Drop | 1-8 Hotbar | Tab Craft & Drag-Drop | B Build | R Rotate | M Map | F6/F9 Save/Load | Esc Menu",
-                12,
-                TextAnchor.MiddleCenter,
-                new Color(0.84f, 0.88f, 0.94f),
-                font);
-            controlsHelp.rectTransform.offsetMin = new Vector2(24f, 95f);
-            controlsHelp.rectTransform.offsetMax = new Vector2(-24f, -380f);
+            // World Seed Bar
+            Image seedBar = CreateGlassPanel(leftRail.transform, "WorldSeedBar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -104f), new Vector2(418f, 44f), glassSub, sprites);
+            Text seedLbl = CreateText(seedBar.transform, "SeedLabel", "SEED", 12, TextAnchor.MiddleLeft, new Color(0.96f, 0.80f, 0.42f), font);
+            seedLbl.rectTransform.offsetMin = new Vector2(14f, 0f);
+            seedLbl.rectTransform.offsetMax = new Vector2(-340f, 0f);
 
-            Button resumeBtn = CreateButton(modeRoot.transform, "ResumeBtn", new Vector2(0f, -225f), new Vector2(280f, 52f), new Color(0.86f, 0.50f, 0.12f, 0.96f), font, "START / CREATE SURVIVOR", 16, sprites, out _);
-            Button saveBtn = CreateButton(modeRoot.transform, "SaveBtn", new Vector2(-300f, -225f), new Vector2(210f, 46f), glassSub, font, "SAVE GAME (F6)", 14, sprites, out _);
-            Button loadBtn = CreateButton(modeRoot.transform, "LoadBtn", new Vector2( 300f, -225f), new Vector2(210f, 46f), glassSub, font, "LOAD GAME (F9)", 14, sprites, out _);
+            var seedInputBgGo = new GameObject("SeedInput");
+            seedInputBgGo.transform.SetParent(seedBar.transform, false);
+            RectTransform seedInputRt = seedInputBgGo.AddComponent<RectTransform>();
+            seedInputRt.anchoredPosition = new Vector2(-58f, 0f);
+            seedInputRt.sizeDelta = new Vector2(148f, 30f);
+            Image seedInputBg = seedInputBgGo.AddComponent<Image>();
+            seedInputBg.color = new Color(0.025f, 0.04f, 0.07f, 0.96f);
+            InputField seedInput = seedInputBgGo.AddComponent<InputField>();
+            Text seedText = CreateText(seedInputBgGo.transform, "Text", string.Empty, 13, TextAnchor.MiddleCenter, Color.white, font);
+            seedText.supportRichText = false;
+            Text seedPlaceholder = CreateText(seedInputBgGo.transform, "Placeholder", "Blank = Random...", 11, TextAnchor.MiddleCenter, new Color(0.55f, 0.62f, 0.72f), font);
+            seedInput.textComponent = seedText;
+            seedInput.placeholder = seedPlaceholder;
+            seedInput.text = string.Empty;
+            seedInput.characterLimit = 18;
+
+            Button randomSeedBtn = CreateButton(seedBar.transform, "RandomSeedBtn", new Vector2(72f, 0f), new Vector2(92f, 28f), new Color(0.20f, 0.50f, 0.62f, 0.96f), font, "RANDOM", 11, sprites, out _);
+            Text seedHint = CreateText(seedBar.transform, "SeedHint", "Blank = Random Seed", 10, TextAnchor.MiddleRight, new Color(0.68f, 0.88f, 0.82f), font);
+            seedHint.rectTransform.offsetMin = new Vector2(315f, 0f);
+            seedHint.rectTransform.offsetMax = new Vector2(-10f, 0f);
+
+            // Lobby Graphics Settings button (opens full Wave 3 GraphicsSettingsPanel!)
+            Button gfxPresetBtn = CreateButton(leftRail.transform, "GraphicsPresetBtn", new Vector2(0f, -158f), new Vector2(418f, 40f), new Color(0.09f, 0.14f, 0.21f, 0.96f), font, "GRAPHICS SETTINGS  ·  MEDIUM (4/10)", 12, sprites, out Text gfxPresetLbl);
+
+            // Prominent Primary CTA & Save/Load Row
+            Button resumeBtn = CreateButton(leftRail.transform, "ResumeBtn", new Vector2(0f, -222f), new Vector2(418f, 54f), new Color(0.90f, 0.50f, 0.12f, 0.98f), font, "START NEW SURVIVAL", 17, sprites, out Text resumeLbl);
+            resumeLbl.fontStyle = FontStyle.Bold;
+            Button saveBtn = CreateButton(leftRail.transform, "SaveBtn", new Vector2(-107f, -284f), new Vector2(204f, 42f), glassSub, font, "SAVE GAME (F6)", 13, sprites, out _);
+            Button loadBtn = CreateButton(leftRail.transform, "LoadBtn", new Vector2( 107f, -284f), new Vector2(204f, 42f), glassSub, font, "LOAD GAME (F9)", 13, sprites, out _);
+
+            // Subtle Bottom-Right Translucent Controls Pill (keeps right 75% scenic vista wide open!)
+            Image footerPill = CreateGlassPanel(modeRootGo.transform, "LobbyControlsFooter", new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 22f), new Vector2(740f, 34f), new Color(0.03f, 0.05f, 0.08f, 0.72f), sprites);
+            Text controlsHelp = CreateText(
+                footerPill.transform,
+                "ControlsGuide",
+                "WASD Move/Swim  ·  Shift Sprint  ·  LMB Action/Dig  ·  E Interact  ·  F5 1P/3P  ·  Tab Craft  ·  B Build  ·  M Map (Z Atlas)  ·  Esc Menu",
+                11,
+                TextAnchor.MiddleCenter,
+                new Color(0.84f, 0.89f, 0.94f),
+                font);
+            controlsHelp.rectTransform.offsetMin = new Vector2(12f, 0f);
+            controlsHelp.rectTransform.offsetMax = new Vector2(-12f, 0f);
 
             GameModeMenuPanel modePanel = canvasGo.AddComponent<GameModeMenuPanel>();
-            modePanel.Configure(modeRoot.gameObject, modeBtns, modeTxts, resumeBtn, activeModeText, saveBtn, loadBtn);
+            modePanel.Configure(
+                modeRootGo, modeBtns, modeTxts, resumeBtn, activeModeText, saveBtn, loadBtn,
+                seedInput, randomSeedBtn, seedHint, gfxPresetBtn, gfxPresetLbl, hardwareBadge, hudGroupGo);
 
-            // 8. Interactive Island Cartography Map Overlay (M)
-            Image mapRoot = CreateGlassPanel(canvasGo.transform, "IslandMapPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(860f, 710f), modalBg, sprites);
-            Text mapTitle = CreateText(mapRoot.transform, "MapTitle", "EMBERISLE — CARTOGRAPHY MAP (6 REGIONS)", 22, TextAnchor.UpperCenter, new Color(0.96f, 0.72f, 0.28f), font);
-            mapTitle.rectTransform.offsetMax = new Vector2(-16f, -18f);
+            // 8. Interactive Island / 8km Atlas Cartography Map Overlay (M)
+            Image mapRoot = CreateGlassPanel(canvasGo.transform, "IslandMapPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(880f, 720f), modalBg, sprites);
+            Text mapTitle = CreateText(mapRoot.transform, "MapTitle", "EMBERISLE — LOCAL TOPOGRAPHIC MAP", 21, TextAnchor.UpperCenter, new Color(0.96f, 0.72f, 0.28f), font);
+            mapTitle.rectTransform.offsetMax = new Vector2(-140f, -18f);
+
+            Button mapZoomBtn = CreateButton(mapRoot.transform, "MapZoomToggleBtn", new Vector2(335f, 326f), new Vector2(150f, 34f), new Color(0.18f, 0.44f, 0.56f, 0.96f), font, "8KM ATLAS [Z]", 12, sprites, out Text mapZoomLbl);
 
             var mapImgGo = new GameObject("MapTextureImage");
             mapImgGo.transform.SetParent(mapRoot.transform, false);
@@ -649,7 +752,8 @@ namespace EmberIsle.Editor
             compassHud.Configure(
                 compassBearing, regionBadge, nearestPoi,
                 discBanner.gameObject, discTitle, discSub, discCg,
-                mapRoot.gameObject, mapRawImg, playerArrow.rectTransform, mapStats, pinRts, pinTexts);
+                mapRoot.gameObject, mapRawImg, playerArrow.rectTransform, mapStats, pinRts, pinTexts,
+                mapZoomBtn, mapZoomLbl, mapTitle);
 
             // 9. Rich 3D PBR Character Creation & Customization Panel
             Image charRoot = CreateGlassPanel(canvasGo.transform, "CharacterCreationPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 736f), modalBg, sprites);
@@ -1101,6 +1205,152 @@ namespace EmberIsle.Editor
                 potBagBtns, potBagIcons, potBagCounts,
                 potRecBtns, potRecIcons, potRecLabels);
 
+            // 13B-2. Interactive Storage Chest Modal (Obsidian Slate & Warm Ember — 4 / 8 / 12 / 16 dynamic slots)
+            Image chestRoot = CreateGlassPanel(canvasGo.transform, "StorageChestPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 560f), modalBg, sprites);
+            Text chestTitle = CreateText(chestRoot.transform, "ChestTitle", "WOODEN STORAGE CHEST", 20, TextAnchor.MiddleLeft, new Color(1.0f, 0.78f, 0.36f), font);
+            chestTitle.fontStyle = FontStyle.Bold;
+            chestTitle.rectTransform.offsetMin = new Vector2(28f, 496f);
+            chestTitle.rectTransform.offsetMax = new Vector2(-260f, -16f);
+
+            Text chestCapTxt = CreateText(chestRoot.transform, "ChestCapacity", "0 / 16 SLOTS", 13, TextAnchor.MiddleRight, new Color(0.76f, 0.86f, 0.94f), font);
+            chestCapTxt.rectTransform.offsetMin = new Vector2(720f, 496f);
+            chestCapTxt.rectTransform.offsetMax = new Vector2(-84f, -16f);
+
+            Button chestCloseBtn = CreateButton(chestRoot.transform, "ChestCloseBtn", new Vector2(502f, 246f), new Vector2(44f, 36f), new Color(0.45f, 0.16f, 0.14f, 0.96f), font, "X", 15, sprites, out _);
+
+            Image chestLeftCol = CreateGlassPanel(chestRoot.transform, "ChestLeftCol", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-258f, -10f), new Vector2(500f, 430f), glassDark, sprites);
+            Text chestSecLbl = CreateText(chestLeftCol.transform, "SecLbl", "CHEST CONTENTS  (Click slot to withdraw)", 12, TextAnchor.MiddleLeft, new Color(0.92f, 0.74f, 0.42f), font);
+            chestSecLbl.rectTransform.offsetMin = new Vector2(16f, 390f);
+            chestSecLbl.rectTransform.offsetMax = new Vector2(-16f, -8f);
+
+            var chestBtns = new Button[16];
+            var chestIcons = new Image[16];
+            var chestCounts = new Text[16];
+            for (int i = 0; i < 16; i++)
+            {
+                int col = i % 4;
+                int row = i / 4;
+                Vector2 pos = new Vector2(-141f + col * 94f, 128f - row * 82f);
+                Image sl = CreateSlotPanel(chestLeftCol.transform, $"ChestSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(82f, 72f), glassSub, sprites);
+                chestBtns[i] = sl.gameObject.AddComponent<Button>();
+                chestIcons[i] = CreatePanel(sl.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(48f, 48f), Color.white, sprites.whiteFill);
+                chestIcons[i].preserveAspect = true;
+                chestIcons[i].raycastTarget = false;
+                chestIcons[i].enabled = false;
+                chestCounts[i] = CreateText(sl.transform, "Count", string.Empty, 12, TextAnchor.LowerRight, Color.white, font);
+                chestCounts[i].rectTransform.offsetMin = new Vector2(4f, 3f);
+                chestCounts[i].rectTransform.offsetMax = new Vector2(-6f, -4f);
+            }
+
+            Button chestQuickStackBtn = CreateButton(chestLeftCol.transform, "QuickStackBtn", new Vector2(-106f, -182f), new Vector2(190f, 38f), new Color(0.18f, 0.44f, 0.58f, 0.96f), font, "QUICK STACK", 13, sprites, out _);
+            Button chestTakeAllBtn = CreateButton(chestLeftCol.transform, "TakeAllBtn", new Vector2(106f, -182f), new Vector2(190f, 38f), new Color(0.84f, 0.48f, 0.14f, 0.96f), font, "TAKE ALL", 13, sprites, out _);
+
+            Image chestRightCol = CreateGlassPanel(chestRoot.transform, "ChestRightCol", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(262f, -10f), new Vector2(500f, 430f), glassDark, sprites);
+            Text bagSecLbl = CreateText(chestRightCol.transform, "BagLbl", "BACKPACK  (Click item to deposit)", 12, TextAnchor.MiddleLeft, new Color(0.72f, 0.88f, 0.96f), font);
+            bagSecLbl.rectTransform.offsetMin = new Vector2(16f, 390f);
+            bagSecLbl.rectTransform.offsetMax = new Vector2(-16f, -8f);
+
+            var chestBagBtns = new Button[24];
+            var chestBagIcons = new Image[24];
+            var chestBagCounts = new Text[24];
+            for (int i = 0; i < 24; i++)
+            {
+                int col = i % 6;
+                int row = i / 6;
+                Vector2 pos = new Vector2(-187.5f + col * 75f, 128f - row * 78f);
+                Image sl = CreateSlotPanel(chestRightCol.transform, $"BagSlot_{i}", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(68f, 68f), glassSub, sprites);
+                chestBagBtns[i] = sl.gameObject.AddComponent<Button>();
+                chestBagIcons[i] = CreatePanel(sl.transform, "Icon", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 4f), new Vector2(44f, 44f), Color.white, sprites.whiteFill);
+                chestBagIcons[i].preserveAspect = true;
+                chestBagIcons[i].raycastTarget = false;
+                chestBagIcons[i].enabled = false;
+                chestBagCounts[i] = CreateText(sl.transform, "Count", string.Empty, 11, TextAnchor.LowerRight, Color.white, font);
+                chestBagCounts[i].rectTransform.offsetMin = new Vector2(3f, 2f);
+                chestBagCounts[i].rectTransform.offsetMax = new Vector2(-5f, -3f);
+            }
+
+            Text chestStatusTxt = CreateText(chestRoot.transform, "ChestStatus", "Click items to store or withdraw.", 12, TextAnchor.MiddleCenter, new Color(0.84f, 0.89f, 0.94f), font);
+            chestStatusTxt.rectTransform.offsetMin = new Vector2(28f, 10f);
+            chestStatusTxt.rectTransform.offsetMax = new Vector2(-28f, -520f);
+
+            StorageChestPanel chestPanel = canvasGo.AddComponent<StorageChestPanel>();
+            chestPanel.Configure(
+                chestSnapEv, chestActEv, invSnapEv,
+                chestRoot.gameObject, chestTitle, chestStatusTxt, chestCapTxt,
+                chestCloseBtn, chestQuickStackBtn, chestTakeAllBtn,
+                chestBtns, chestIcons, chestCounts,
+                chestBagBtns, chestBagIcons, chestBagCounts);
+            chestRoot.gameObject.SetActive(false);
+
+            // 13B-3. Live Graphics Settings Panel (Obsidian Slate & Warm Ember — opens over Lobby or Pause Menu)
+            Image gfxRoot = CreateGlassPanel(canvasGo.transform, "GraphicsSettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 650f), modalBg, sprites);
+            Text gfxTitle = CreateText(gfxRoot.transform, "GfxTitle", "GRAPHICS SETTINGS", 22, TextAnchor.MiddleLeft, new Color(1.0f, 0.78f, 0.36f), font);
+            gfxTitle.fontStyle = FontStyle.Bold;
+            gfxTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
+            gfxTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
+            gfxTitle.rectTransform.offsetMin = new Vector2(28f, -54f);
+            gfxTitle.rectTransform.offsetMax = new Vector2(-90f, -12f);
+
+            Button gfxCloseBtn = CreateButton(gfxRoot.transform, "GfxCloseBtn", new Vector2(422f, 290f), new Vector2(44f, 36f), new Color(0.45f, 0.16f, 0.14f, 0.96f), font, "X", 15, sprites, out _);
+
+            Image gfxHwBar = CreateGlassPanel(gfxRoot.transform, "HardwareBadgeBar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 240f), new Vector2(864f, 34f), glassDark, sprites);
+            Text gfxHwTxt = CreateText(gfxHwBar.transform, "HardwareBadge", "GPU Auto-Detection Ready", 12, TextAnchor.MiddleCenter, new Color(0.72f, 0.88f, 0.96f), font);
+
+            // Quality Preset Buttons Row (Low / Medium / High / Ultra)
+            string[] presetNames = { "LOW", "MEDIUM", "HIGH", "ULTRA" };
+            var presetBtns = new Button[4];
+            var presetBgs = new Image[4];
+            for (int p = 0; p < 4; p++)
+            {
+                float px = -321f + p * 214f;
+                presetBtns[p] = CreateButton(gfxRoot.transform, $"Preset_{presetNames[p]}", new Vector2(px, 188f), new Vector2(198f, 40f), new Color(0.11f, 0.16f, 0.24f, 0.96f), font, presetNames[p], 13, sprites, out Text pLbl);
+                pLbl.fontStyle = FontStyle.Bold;
+                presetBgs[p] = presetBtns[p].GetComponent<Image>();
+            }
+
+            Image gfxBody = CreateGlassPanel(gfxRoot.transform, "GfxControlsCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(864f, 360f), glassDark, sprites);
+
+            // Left Column: 4 Continuous Sliders
+            Slider rdSlider = CreateGfxSliderRow(gfxBody.transform, "RenderDistance", -216f, 122f, "RENDER DISTANCE", 3, 7, 4, font, sprites, out Text rdVal);
+            Slider rsSlider = CreateGfxSliderRow(gfxBody.transform, "RenderScale", -216f, 40f, "RENDER SCALE", 50, 100, 90, font, sprites, out Text rsVal);
+            Slider sdSlider = CreateGfxSliderRow(gfxBody.transform, "ShadowDistance", -216f, -42f, "SHADOW DISTANCE", 35, 140, 65, font, sprites, out Text sdVal);
+            Slider fdSlider = CreateGfxSliderRow(gfxBody.transform, "FoliageDensity", -216f, -124f, "FOLIAGE DENSITY", 25, 100, 75, font, sprites, out Text fdVal);
+
+            // Right Column: 5 Cycle/Toggle Buttons
+            Button msaaBtn = CreateGfxToggleRow(gfxBody.transform, "MSAA", 216f, 134f, "ANTI-ALIASING (MSAA)", font, sprites, out Text msaaVal);
+            Button sqBtn = CreateGfxToggleRow(gfxBody.transform, "ShadowQuality", 216f, 68f, "SHADOW QUALITY", font, sprites, out Text sqVal);
+            Button pfxBtn = CreateGfxToggleRow(gfxBody.transform, "PostFX", 216f, 2f, "POST-PROCESSING (ACES)", font, sprites, out Text pfxVal);
+            Button vsBtn = CreateGfxToggleRow(gfxBody.transform, "VSync", 216f, -64f, "V-SYNC", font, sprites, out Text vsVal);
+            Button fpsBtn = CreateGfxToggleRow(gfxBody.transform, "TargetFPS", 216f, -130f, "TARGET FPS", font, sprites, out Text fpsVal);
+
+            // Footer: Reset Auto, Status & Apply
+            Text gfxStatusTxt = CreateText(gfxRoot.transform, "GfxStatus", "Adjust settings and click APPLY", 12, TextAnchor.MiddleCenter, new Color(0.78f, 0.88f, 0.84f), font);
+            gfxStatusTxt.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            gfxStatusTxt.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            gfxStatusTxt.rectTransform.anchoredPosition = new Vector2(0f, 82f);
+            gfxStatusTxt.rectTransform.sizeDelta = new Vector2(820f, 26f);
+
+            Button gfxResetBtn = CreateButton(gfxRoot.transform, "GfxResetAutoBtn", new Vector2(-216f, -274f), new Vector2(280f, 44f), new Color(0.16f, 0.34f, 0.46f, 0.96f), font, "RESET (AUTO-DETECT)", 13, sprites, out _);
+            Button gfxApplyBtn = CreateButton(gfxRoot.transform, "GfxApplyBtn", new Vector2(216f, -274f), new Vector2(280f, 44f), new Color(0.88f, 0.48f, 0.14f, 0.98f), font, "APPLY & SAVE", 14, sprites, out Text applyLbl);
+            applyLbl.fontStyle = FontStyle.Bold;
+
+            GraphicsSettingsPanel gfxPanel = canvasGo.AddComponent<GraphicsSettingsPanel>();
+            gfxPanel.Configure(
+                gfxSnapEv, gfxActEv,
+                gfxRoot.gameObject, gfxHwTxt, gfxStatusTxt,
+                presetBtns, presetBgs,
+                rdSlider, rdVal,
+                rsSlider, rsVal,
+                sdSlider, sdVal,
+                fdSlider, fdVal,
+                msaaBtn, msaaVal,
+                sqBtn, sqVal,
+                pfxBtn, pfxVal,
+                vsBtn, vsVal,
+                fpsBtn, fpsVal,
+                gfxResetBtn, gfxApplyBtn, gfxCloseBtn);
+            gfxRoot.gameObject.SetActive(false);
+
             // 13C. Radial Quick-Wheel Menu (Hold V / MMB / Gamepad LB)
             var radialRootGo = new GameObject("RadialQuickWheelRoot");
             radialRootGo.transform.SetParent(canvasGo.transform, false);
@@ -1183,7 +1433,7 @@ namespace EmberIsle.Editor
             wbCtrl.Configure(
                 worldBadgeEv, wbPlate.transform, wbCg, wbAccent, wbFill, wbTrack.gameObject, wbTitle, wbSub,
                 wbPlate.rectTransform, canvasGo.GetComponent<RectTransform>(), canvas,
-                new[] { invPanelImg.gameObject, potRoot.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRoot.gameObject, radialRootGo },
+                new[] { invPanelImg.gameObject, potRoot.gameObject, charRoot.gameObject, mapRoot.gameObject, narRoot.gameObject, modeRootGo, radialRootGo },
                 cookRowGo, cookIcons, cookBars, cookLabels, wbFuelTrack.gameObject, wbFuelFill, wbFuelText);
 
             // 14. Clean Edit-Mode State: Hide all modal overlays until opened at runtime
@@ -1196,7 +1446,7 @@ namespace EmberIsle.Editor
             toastCard.gameObject.SetActive(false);
             discBanner.gameObject.SetActive(false);
             charRoot.gameObject.SetActive(false);
-            modeRoot.gameObject.SetActive(false);
+            modeRootGo.SetActive(false);
             dragGhostRoot.transform.SetAsLastSibling();
         }
 
@@ -1258,7 +1508,11 @@ namespace EmberIsle.Editor
             CookingPotActionEventChannelSO cookingPotActEv = null,
             RadialMenuConfigSO radialConfig = null,
             RadialWheelSnapshotEventChannelSO radialSnapEv = null,
-            RadialWheelSelectionEventChannelSO radialSelEv = null)
+            RadialWheelSelectionEventChannelSO radialSelEv = null,
+            StorageChestSnapshotEventChannelSO chestSnapEv = null,
+            StorageChestActionEventChannelSO chestActEv = null,
+            GraphicsSettingsSnapshotEventChannelSO gfxSnapEv = null,
+            GraphicsSettingsActionEventChannelSO gfxActEv = null)
         {
             var studioGo = new GameObject("CharacterPreviewStudio");
             studioGo.transform.position = new Vector3(400f, -300f, 0f);
@@ -1524,6 +1778,94 @@ namespace EmberIsle.Editor
             fill.fillAmount = 1f;
             fill.raycastTarget = false;
             return fill;
+        }
+
+        private static Slider CreateGfxSliderRow(
+            Transform parent, string name, float x, float y, string label,
+            int minVal, int maxVal, int defaultVal, Font font, UiSpriteSet sprites, out Text valueText)
+        {
+            var rowGo = new GameObject($"Row_{name}");
+            rowGo.transform.SetParent(parent, false);
+            RectTransform rowRt = rowGo.AddComponent<RectTransform>();
+            rowRt.anchoredPosition = new Vector2(x, y);
+            rowRt.sizeDelta = new Vector2(390f, 64f);
+
+            Text lbl = CreateText(rowGo.transform, "Label", label, 12, TextAnchor.MiddleLeft, new Color(0.90f, 0.93f, 0.97f), font);
+            lbl.rectTransform.anchorMin = new Vector2(0f, 0.55f);
+            lbl.rectTransform.anchorMax = new Vector2(0.55f, 1f);
+            lbl.rectTransform.offsetMin = Vector2.zero;
+            lbl.rectTransform.offsetMax = Vector2.zero;
+
+            valueText = CreateText(rowGo.transform, "Value", defaultVal.ToString(), 12, TextAnchor.MiddleRight, new Color(1.0f, 0.78f, 0.36f), font);
+            valueText.fontStyle = FontStyle.Bold;
+            valueText.rectTransform.anchorMin = new Vector2(0.45f, 0.55f);
+            valueText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            valueText.rectTransform.offsetMin = Vector2.zero;
+            valueText.rectTransform.offsetMax = Vector2.zero;
+
+            var sliderGo = new GameObject($"Slider_{name}");
+            sliderGo.transform.SetParent(rowGo.transform, false);
+            RectTransform sRt = sliderGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 0.1f);
+            sRt.anchorMax = new Vector2(1f, 0.45f);
+            sRt.offsetMin = Vector2.zero;
+            sRt.offsetMax = Vector2.zero;
+
+            Image bg = CreatePanel(sliderGo.transform, "Background", new Vector2(0f, 0.25f), new Vector2(1f, 0.75f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.09f, 0.96f), sprites.barTrack ?? sprites.whiteFill);
+
+            var fillAreaGo = new GameObject("Fill Area");
+            fillAreaGo.transform.SetParent(sliderGo.transform, false);
+            RectTransform faRt = fillAreaGo.AddComponent<RectTransform>();
+            faRt.anchorMin = new Vector2(0f, 0.25f);
+            faRt.anchorMax = new Vector2(1f, 0.75f);
+            faRt.offsetMin = new Vector2(4f, 0f);
+            faRt.offsetMax = new Vector2(-4f, 0f);
+
+            Image fill = CreatePanel(fillAreaGo.transform, "Fill", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.90f, 0.52f, 0.16f, 0.98f), sprites.barFill ?? sprites.whiteFill);
+
+            var handleAreaGo = new GameObject("Handle Slide Area");
+            handleAreaGo.transform.SetParent(sliderGo.transform, false);
+            RectTransform haRt = handleAreaGo.AddComponent<RectTransform>();
+            haRt.anchorMin = Vector2.zero;
+            haRt.anchorMax = Vector2.one;
+            haRt.offsetMin = new Vector2(8f, 0f);
+            haRt.offsetMax = new Vector2(-8f, 0f);
+
+            Image handle = CreatePanel(handleAreaGo.transform, "Handle", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(18f, 22f), new Color(1.0f, 0.92f, 0.76f, 1f), sprites.roundedCard ?? sprites.whiteFill);
+
+            Slider slider = sliderGo.AddComponent<Slider>();
+            slider.minValue = minVal;
+            slider.maxValue = maxVal;
+            slider.wholeNumbers = true;
+            slider.value = defaultVal;
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = handle.rectTransform;
+            slider.targetGraphic = handle;
+            slider.direction = Slider.Direction.LeftToRight;
+            _ = bg;
+            return slider;
+        }
+
+        private static Button CreateGfxToggleRow(
+            Transform parent, string name, float x, float y, string label,
+            Font font, UiSpriteSet sprites, out Text valueText)
+        {
+            var rowGo = new GameObject($"Row_{name}");
+            rowGo.transform.SetParent(parent, false);
+            RectTransform rowRt = rowGo.AddComponent<RectTransform>();
+            rowRt.anchoredPosition = new Vector2(x, y);
+            rowRt.sizeDelta = new Vector2(390f, 48f);
+
+            Image bg = CreateSlotPanel(rowGo.transform, "Bg", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.06f, 0.09f, 0.14f, 0.94f), sprites);
+            bg.raycastTarget = false;
+
+            Text lbl = CreateText(rowGo.transform, "Label", label, 12, TextAnchor.MiddleLeft, new Color(0.88f, 0.92f, 0.96f), font);
+            lbl.rectTransform.offsetMin = new Vector2(14f, 0f);
+            lbl.rectTransform.offsetMax = new Vector2(-148f, 0f);
+
+            Button btn = CreateButton(rowGo.transform, $"Btn_{name}", new Vector2(118f, 0f), new Vector2(132f, 34f), new Color(0.16f, 0.34f, 0.48f, 0.96f), font, "VALUE", 12, sprites, out valueText);
+            valueText.fontStyle = FontStyle.Bold;
+            return btn;
         }
     }
 }

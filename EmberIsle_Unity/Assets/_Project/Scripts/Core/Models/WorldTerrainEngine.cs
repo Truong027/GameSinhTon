@@ -1,0 +1,547 @@
+using System;
+using UnityEngine;
+
+namespace EmberIsle.Core
+{
+    public static class WorldTerrainConfig
+    {
+        public const float WorldHalfSize = 4000f;   // 8km x 8km (-4000..+4000)
+        public const float MinY = -128f;
+        public const float MaxY = 392f;
+        public const float BedrockY = -127f;
+        public const float WaterLevel = 0f;
+
+        public const int ChunkSizeXZ = 32;
+        public const int SubChunkSizeY = 32;
+        public const int MinSubChunkY = -4;         // -128m
+        public const int MaxSubChunkY = 12;         // +416m (covers +392m)
+
+        public const float VoxelStep = 2.0f;        // 16 cells across 32m
+        public const int CellsPerAxis = 16;
+        public const int SamplesPerAxis = 17;       // CellsPerAxis + 1
+
+        public const int CanonicalSeed = 133742;
+        public const float StarterExactRadius = 175f;
+        public const float StarterBlendOuterRadius = 255f;
+
+        /// <summary>
+        /// When true, the entire 8km x 8km world (-128..+392) is generated purely from WorldSeed
+        /// with NO fixed starter island at (0,0). Left false only inside legacy canonical regression tests.
+        /// </summary>
+        public static bool FreeProceduralWorld = false;
+
+        public static bool IsFreeProcedural(int seed)
+        {
+            return FreeProceduralWorld || seed != CanonicalSeed;
+        }
+    }
+
+    /// <summary>
+    /// Minecraft Java-style seed resolution: blank generates a fresh unique random seed every run,
+    /// integers parse verbatim, and any text string hashes deterministically.
+    /// </summary>
+    public static class WorldSeedUtility
+    {
+        public static int GenerateFreshRandomSeed()
+        {
+            byte[] guidBytes = Guid.NewGuid().ToByteArray();
+            long ticks = DateTime.UtcNow.Ticks;
+            int mixed = BitConverter.ToInt32(guidBytes, 0)
+                      ^ BitConverter.ToInt32(guidBytes, 4)
+                      ^ BitConverter.ToInt32(guidBytes, 8)
+                      ^ BitConverter.ToInt32(guidBytes, 12)
+                      ^ (int)(ticks ^ (ticks >> 32))
+                      ^ Environment.TickCount;
+            int positive = Mathf.Abs(mixed == int.MinValue ? 71938421 : mixed);
+            int seed = (positive % 998000000) + 1000000;
+            if (seed == WorldTerrainConfig.CanonicalSeed) seed += 17;
+            return seed;
+        }
+
+        public static int HashSeedString(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return GenerateFreshRandomSeed();
+            int hash = 17;
+            for (int i = 0; i < text.Length; i++)
+            {
+                hash = unchecked(hash * 31 + text[i]);
+            }
+            int positive = Mathf.Abs(hash == int.MinValue ? 19283746 : hash);
+            return (positive % 999800000) + 100000;
+        }
+
+        public static int ResolveSeed(string rawInput, out bool wasRandomlyGenerated)
+        {
+            if (string.IsNullOrWhiteSpace(rawInput))
+            {
+                wasRandomlyGenerated = true;
+                return GenerateFreshRandomSeed();
+            }
+
+            string trimmed = rawInput.Trim();
+            wasRandomlyGenerated = false;
+            if (int.TryParse(trimmed, out int numeric) && numeric != 0)
+            {
+                return numeric;
+            }
+            return HashSeedString(trimmed);
+        }
+    }
+
+    /// <summary>
+    /// Deterministic, zero-allocation seeded 2D/3D continuous noise and open-world terrain SDF sampler.
+    /// Exact match to IslandTopology inside r &lt;= 155m, blending smoothly out into an 8km x 8km (-128..+392)
+    /// open world with oceans, tropical islands, swamps, rolling timberlands, alpine peaks (+280..+388m),
+    /// irregular underground pockets, sparse deep aquifers, and unbreakable Bedrock at Y &lt;= -127m.
+    /// </summary>
+    public static class WorldDensitySampler
+    {
+        private static float Smooth(float t) => t * t * (3f - 2f * t);
+
+        private static uint Hash2(int x, int z, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + z * 668265263 + seed * 1442695041);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return h ^ (h >> 16);
+            }
+        }
+
+        private static uint Hash3(int x, int y, int z, int seed)
+        {
+            unchecked
+            {
+                uint h = (uint)(x * 374761393 + y * 2147483647 + z * 668265263 + seed * 1442695041);
+                h = (h ^ (h >> 13)) * 1274126177u;
+                return h ^ (h >> 16);
+            }
+        }
+
+        public static float Hash01(int x, int y, int z, int seed)
+        {
+            return (Hash3(x, y, z, seed) & 0x00FFFFFFu) / 16777216f;
+        }
+
+        public static float Noise2D(float x, float z, int seed)
+        {
+            int ix = Mathf.FloorToInt(x);
+            int iz = Mathf.FloorToInt(z);
+            float fx = Smooth(x - ix);
+            float fz = Smooth(z - iz);
+
+            float v00 = (Hash2(ix, iz, seed) & 0x00FFFFFFu) / 16777216f;
+            float v10 = (Hash2(ix + 1, iz, seed) & 0x00FFFFFFu) / 16777216f;
+            float v01 = (Hash2(ix, iz + 1, seed) & 0x00FFFFFFu) / 16777216f;
+            float v11 = (Hash2(ix + 1, iz + 1, seed) & 0x00FFFFFFu) / 16777216f;
+
+            float a = v00 + (v10 - v00) * fx;
+            float b = v01 + (v11 - v01) * fx;
+            return a + (b - a) * fz;
+        }
+
+        public static float Noise3D(float x, float y, float z, int seed)
+        {
+            int ix = Mathf.FloorToInt(x);
+            int iy = Mathf.FloorToInt(y);
+            int iz = Mathf.FloorToInt(z);
+            float fx = Smooth(x - ix);
+            float fy = Smooth(y - iy);
+            float fz = Smooth(z - iz);
+
+            float c000 = Hash01(ix, iy, iz, seed);
+            float c100 = Hash01(ix + 1, iy, iz, seed);
+            float c010 = Hash01(ix, iy + 1, iz, seed);
+            float c110 = Hash01(ix + 1, iy + 1, iz, seed);
+            float c001 = Hash01(ix, iy, iz + 1, seed);
+            float c101 = Hash01(ix + 1, iy, iz + 1, seed);
+            float c011 = Hash01(ix, iy + 1, iz + 1, seed);
+            float c111 = Hash01(ix + 1, iy + 1, iz + 1, seed);
+
+            float x00 = c000 + (c100 - c000) * fx;
+            float x10 = c010 + (c110 - c010) * fx;
+            float x01 = c001 + (c101 - c001) * fx;
+            float x11 = c011 + (c111 - c011) * fx;
+
+            float y0 = x00 + (x10 - x00) * fy;
+            float y1 = x01 + (x11 - x01) * fy;
+            return y0 + (y1 - y0) * fz;
+        }
+
+        public static float Fbm2D(float x, float z, int seed, int octaves = 4)
+        {
+            float sum = 0f;
+            float norm = 0f;
+            float amp = 1f;
+            float freq = 1f;
+            for (int i = 0; i < octaves; i++)
+            {
+                sum += Noise2D(x * freq, z * freq, seed + i * 7919) * amp;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2.03f;
+            }
+            return sum / norm;
+        }
+
+        public static float Ridged2D(float x, float z, int seed, int octaves = 4)
+        {
+            float sum = 0f;
+            float norm = 0f;
+            float amp = 1f;
+            float freq = 1f;
+            for (int i = 0; i < octaves; i++)
+            {
+                float n = Noise2D(x * freq, z * freq, seed + 313 + i * 6271);
+                float r = 1f - Mathf.Abs(n * 2f - 1f);
+                sum += (r * r) * amp;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2.07f;
+            }
+            return sum / norm;
+        }
+
+        public static float Fbm3D(float x, float y, float z, int seed, int octaves = 3)
+        {
+            float sum = 0f;
+            float norm = 0f;
+            float amp = 1f;
+            float freq = 1f;
+            for (int i = 0; i < octaves; i++)
+            {
+                sum += Noise3D(x * freq, y * freq, z * freq, seed + 1709 + i * 4099) * amp;
+                norm += amp;
+                amp *= 0.5f;
+                freq *= 2.01f;
+            }
+            return sum / norm;
+        }
+
+        public static float SampleOuterOpenWorldHeight(float wx, float wz, int seed)
+        {
+            float sx = Mathf.Clamp(wx, -WorldTerrainConfig.WorldHalfSize, WorldTerrainConfig.WorldHalfSize);
+            float sz = Mathf.Clamp(wz, -WorldTerrainConfig.WorldHalfSize, WorldTerrainConfig.WorldHalfSize);
+
+            // Domain warp prevents straight grid ridges across 8km
+            float warpX = (Fbm2D(sx * 0.00095f, sz * 0.00095f, seed + 11, 2) - 0.5f) * 260f;
+            float warpZ = (Fbm2D(sx * 0.00095f + 17.3f, sz * 0.00095f - 9.1f, seed + 29, 2) - 0.5f) * 260f;
+            float px = sx + warpX;
+            float pz = sz + warpZ;
+
+            float continent = Fbm2D(px * 0.00085f, pz * 0.00085f, seed + 101, 4);
+            float mountainMask = IslandTopology.SmoothRange(0.56f, 0.80f, continent);
+            float landMask = IslandTopology.SmoothRange(0.36f, 0.54f, continent);
+
+            float oceanDepth = (1f - landMask) * -22f;
+            float lowlands = landMask * (1.2f + Fbm2D(px * 0.0042f, pz * 0.0042f, seed + 211, 3) * 18f);
+            float hills = landMask * IslandTopology.SmoothRange(0.45f, 0.72f, continent)
+                        * Fbm2D(px * 0.0028f, pz * 0.0028f, seed + 307, 3) * 48f;
+
+            // Sweeping desert dunes & stepped highland plateaus (+120..+240m) mixed with alpine spires (+390m)
+            float alpineRidge = Ridged2D(px * 0.00175f, pz * 0.00175f, seed + 419, 4);
+            float alpineSpike = Mathf.Pow(Mathf.Clamp01(alpineRidge), 1.35f);
+            float rawAlpine = mountainMask * (115f + alpineSpike * 310f);
+            float plateauStep = Mathf.Floor(rawAlpine / 55f) * 55f + IslandTopology.SmoothRange(0.35f, 0.65f, Mathf.Repeat(rawAlpine, 55f) / 55f) * 55f;
+            float plateauBlend = IslandTopology.SmoothRange(0.42f, 0.74f, Fbm2D(px * 0.0011f - 11.7f, pz * 0.0011f + 5.2f, seed + 613, 2));
+            float alpine = Mathf.Lerp(rawAlpine, plateauStep, plateauBlend * 0.55f);
+
+            float detail = (Fbm2D(sx * 0.022f, sz * 0.022f, seed + 509, 2) - 0.5f) * (2.2f + mountainMask * 8.0f);
+            float h = oceanDepth + lowlands + hills + alpine + detail;
+
+            // Outer world edge coastal shelf fade beyond 3700m
+            float edgeDist = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
+            if (edgeDist > 3700f)
+            {
+                float t = IslandTopology.SmoothRange(3700f, 4000f, edgeDist);
+                h = Mathf.Lerp(h, -18f, t);
+            }
+
+            return Mathf.Clamp(h, -28f, WorldTerrainConfig.MaxY - 1f);
+        }
+
+        public static float SampleSurfaceHeight(float wx, float wz, int seed)
+        {
+            if (WorldTerrainConfig.IsFreeProcedural(seed))
+            {
+                return SampleOuterOpenWorldHeight(wx, wz, seed);
+            }
+
+            float r = Mathf.Sqrt(wx * wx + wz * wz);
+            if (r <= WorldTerrainConfig.StarterExactRadius)
+            {
+                return IslandTopology.SampleHeight(wx, wz);
+            }
+
+            float outerH = SampleOuterOpenWorldHeight(wx, wz, seed);
+            if (r >= WorldTerrainConfig.StarterBlendOuterRadius)
+            {
+                return outerH;
+            }
+
+            float starterH = IslandTopology.SampleHeight(wx, wz);
+            float t = IslandTopology.SmoothRange(WorldTerrainConfig.StarterExactRadius, WorldTerrainConfig.StarterBlendOuterRadius, r);
+            return Mathf.Lerp(starterH, outerH, t);
+        }
+
+        /// <summary>
+        /// Finds a deterministic, dry, flat coastal beach/meadow spawn point for Free Procedural worlds,
+        /// ideally close to navigable water (&lt; 80m) so players can gather &amp; launch boats easily.
+        /// </summary>
+        public static Vector3 FindSafeProceduralSpawnPoint(int seed)
+        {
+            float phase = (Mathf.Abs(seed) % 360) * Mathf.Deg2Rad;
+            Vector3 fallbackLand = Vector3.zero;
+            bool hasFallback = false;
+
+            for (float r = 0f; r <= 1800f; r += 32f)
+            {
+                int steps = r < 1f ? 1 : Mathf.Max(16, Mathf.RoundToInt((2f * Mathf.PI * r) / 48f));
+                for (int i = 0; i < steps; i++)
+                {
+                    float ang = phase + (i / (float)steps) * Mathf.PI * 2f;
+                    float wx = Mathf.Cos(ang) * r;
+                    float wz = Mathf.Sin(ang) * r;
+                    float h = SampleOuterOpenWorldHeight(wx, wz, seed);
+                    if (h < 1.35f || h > 7.5f) continue;
+
+                    float hx = SampleOuterOpenWorldHeight(wx + 4f, wz, seed) - SampleOuterOpenWorldHeight(wx - 4f, wz, seed);
+                    float hz = SampleOuterOpenWorldHeight(wx, wz + 4f, seed) - SampleOuterOpenWorldHeight(wx, wz - 4f, seed);
+                    if (Mathf.Abs(hx) > 2.2f || Mathf.Abs(hz) > 2.2f) continue;
+
+                    if (!hasFallback)
+                    {
+                        fallbackLand = new Vector3(wx, h, wz);
+                        hasFallback = true;
+                    }
+
+                    // Prefer scenic coastal landing near ocean
+                    for (int d = 0; d < 8; d++)
+                    {
+                        float wa = (d / 8f) * Mathf.PI * 2f;
+                        if (SampleOuterOpenWorldHeight(wx + Mathf.Cos(wa) * 56f, wz + Mathf.Sin(wa) * 56f, seed) < -0.5f)
+                        {
+                            return new Vector3(wx, h, wz);
+                        }
+                    }
+                }
+            }
+            return hasFallback ? fallbackLand : new Vector3(0f, Mathf.Max(2f, SampleOuterOpenWorldHeight(0f, 0f, seed)), 0f);
+        }
+
+        /// <summary>
+        /// Deterministic search for a soaring mountain peak (&gt;= minHeight, &lt;= 391m) outside the starter island.
+        /// </summary>
+        public static Vector3 FindHighMountainPeak(int seed, float minHeight = 280f)
+        {
+            Vector3 best = new Vector3(900f, 0f, 900f);
+            float bestH = float.NegativeInfinity;
+
+            for (float r = 380f; r <= 2200f; r += 64f)
+            {
+                int steps = Mathf.Max(16, Mathf.RoundToInt((2f * Mathf.PI * r) / 96f));
+                for (int i = 0; i < steps; i++)
+                {
+                    float ang = (i / (float)steps) * Mathf.PI * 2f;
+                    float x = Mathf.Cos(ang) * r;
+                    float z = Mathf.Sin(ang) * r;
+                    float h = SampleSurfaceHeight(x, z, seed);
+                    if (h > bestH)
+                    {
+                        bestH = h;
+                        best = new Vector3(x, h, z);
+                    }
+                    if (h >= minHeight && h <= WorldTerrainConfig.MaxY - 1f)
+                    {
+                        // Local hillclimb refinement (2m steps)
+                        float bx = x, bz = z, bh = h;
+                        for (int pass = 0; pass < 3; pass++)
+                        {
+                            float step = pass == 0 ? 18f : (pass == 1 ? 8f : 3f);
+                            for (int dz = -1; dz <= 1; dz++)
+                            {
+                                for (int dx = -1; dx <= 1; dx++)
+                                {
+                                    float tx = bx + dx * step;
+                                    float tz = bz + dz * step;
+                                    float th = SampleSurfaceHeight(tx, tz, seed);
+                                    if (th > bh) { bh = th; bx = tx; bz = tz; }
+                                }
+                            }
+                        }
+                        return new Vector3(bx, bh, bz);
+                    }
+                }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Continuous 3D terrain density SDF (&gt; 0 solid, &lt;= 0 air).
+        /// Preserves unbreakable Bedrock at Y &lt;= -127m and organic natural pockets underground (no artificial halls).
+        /// </summary>
+        public static float SampleBaseDensity(float wx, float wy, float wz, int seed)
+        {
+            if (wy <= WorldTerrainConfig.BedrockY)
+            {
+                return 100f;
+            }
+
+            float surfY = SampleSurfaceHeight(wx, wz, seed);
+            // Truncated SDF (TSDF) keeps interior solid rock density bounded around +6.5 so pickaxe
+            // excavation carves uniform, crisp spherical tunnels equally well at surface and -120m depth.
+            float baseSdf = Mathf.Clamp(surfY - wy, -32f, 4.5f);
+
+            // Keep deep air fast-exit
+            if (wy > surfY + 14f) return baseSdf;
+
+            // Irregular natural subterranean pockets & mineral fissures below surface cover
+            float depth = surfY - wy;
+            float r = Mathf.Sqrt(wx * wx + wz * wz);
+            float minCover = (!WorldTerrainConfig.IsFreeProcedural(seed) && r < 170f) ? 9.5f : 6.0f;
+            if (depth > minCover && wy > WorldTerrainConfig.BedrockY + 3.0f && wy < -4f)
+            {
+                float pocket = Fbm3D(wx * 0.038f, wy * 0.052f, wz * 0.038f, seed + 887, 3);
+                float fissure = 1f - Mathf.Abs(Fbm3D(wx * 0.025f + 9.2f, wy * 0.032f, wz * 0.025f - 4.7f, seed + 997, 2) * 2f - 1f);
+                if (pocket > 0.72f)
+                {
+                    baseSdf -= (pocket - 0.72f) * 34f;
+                }
+                else if (fissure > 0.90f && depth > 14f)
+                {
+                    baseSdf -= (fissure - 0.90f) * 26f;
+                }
+            }
+
+            // Smooth bedrock ramp in [-127 .. -123]
+            if (wy < WorldTerrainConfig.BedrockY + 4f)
+            {
+                float bT = IslandTopology.SmoothRange(WorldTerrainConfig.BedrockY + 4f, WorldTerrainConfig.BedrockY, wy);
+                baseSdf = Mathf.Lerp(baseSdf, 40f, bT);
+            }
+
+            return baseSdf;
+        }
+
+        /// <summary>
+        /// Distinguishes surface ocean/lagoon water from dry underground caves/tunnels.
+        /// </summary>
+        public static bool IsSubmergedInWater(Vector3 worldPos, int seed)
+        {
+            if (worldPos.y >= WorldTerrainConfig.WaterLevel) return false;
+
+            float surfY = SampleSurfaceHeight(worldPos.x, worldPos.z, seed);
+            // Open sea, reef, lagoon, swamp water above submerged ground bed
+            if (surfY < WorldTerrainConfig.WaterLevel + 0.1f && worldPos.y > surfY - 0.5f)
+            {
+                return true;
+            }
+
+            // Sparse localized deep aquifers only (dry player-dug tunnels stay 100% dry)
+            if (worldPos.y <= -48f && worldPos.y >= -96f && SampleBaseDensity(worldPos.x, worldPos.y, worldPos.z, seed) <= 0f)
+            {
+                float aq = Fbm3D(worldPos.x * 0.018f, worldPos.y * 0.028f, worldPos.z * 0.018f, seed + 1453, 2);
+                return aq > 0.80f;
+            }
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Depth-stratified ore &amp; gem table: deeper strata yield rarer spawns with higher-value resources.
+    /// </summary>
+    public static class OreStratificationTable
+    {
+        public static int GetTierIndexForDepth(float worldY)
+        {
+            if (worldY >= -24f) return 0;   // Shallow (-0..-24)
+            if (worldY >= -64f) return 1;   // Mid (-24..-64)
+            if (worldY >= -104f) return 2;  // Deep (-64..-104)
+            return 3;                       // Abyssal (-104..-126)
+        }
+
+        public static float GetRarityChanceForDepth(float worldY)
+        {
+            switch (GetTierIndexForDepth(worldY))
+            {
+                case 0: return 0.28f;
+                case 1: return 0.16f;
+                case 2: return 0.09f;
+                default: return 0.045f;
+            }
+        }
+
+        public static void ResolveExcavationDrop(
+            Vector3 worldPos,
+            int seed,
+            int editOrdinal,
+            int toolTier,
+            out string primaryRockItemId,
+            out string bonusOreItemId,
+            out int bonusCount)
+        {
+            float y = worldPos.y;
+            if (y >= -3f)
+            {
+                primaryRockItemId = y >= 0.8f ? "Cobblestone" : "Clay";
+            }
+            else if (y >= -30f)
+            {
+                primaryRockItemId = (Mathf.Abs(Mathf.FloorToInt(worldPos.x + worldPos.z)) % 2 == 0) ? "Cobblestone" : "Limestone";
+            }
+            else if (y >= -80f)
+            {
+                primaryRockItemId = "Granite";
+            }
+            else
+            {
+                primaryRockItemId = "Basalt";
+            }
+
+            bonusOreItemId = null;
+            bonusCount = 0;
+
+            int hx = Mathf.FloorToInt(worldPos.x * 2f);
+            int hy = Mathf.FloorToInt(worldPos.y * 2f);
+            int hz = Mathf.FloorToInt(worldPos.z * 2f);
+            float roll = WorldDensitySampler.Hash01(hx, hy, hz, seed + editOrdinal * 97 + 3001);
+            float pick = WorldDensitySampler.Hash01(hx + 13, hy - 7, hz + 5, seed + editOrdinal * 53 + 5003);
+
+            int tier = GetTierIndexForDepth(y);
+            if (roll > GetRarityChanceForDepth(y)) return;
+
+            switch (tier)
+            {
+                case 0:
+                    if (pick < 0.35f) bonusOreItemId = "FlintStone";
+                    else if (pick < 0.62f) bonusOreItemId = "Clay";
+                    else if (pick < 0.85f) bonusOreItemId = "Coal";
+                    else bonusOreItemId = "CopperOre";
+                    bonusCount = 1;
+                    break;
+                case 1:
+                    if (pick < 0.32f) bonusOreItemId = "CopperOre";
+                    else if (pick < 0.62f) bonusOreItemId = toolTier >= 1 ? "IronOre" : "CopperOre";
+                    else if (pick < 0.82f) bonusOreItemId = "Sulfur";
+                    else bonusOreItemId = toolTier >= 1 ? "Quartz" : "Coal";
+                    bonusCount = 1;
+                    break;
+                case 2:
+                    if (pick < 0.30f) bonusOreItemId = "IronOre";
+                    else if (pick < 0.54f) bonusOreItemId = toolTier >= 1 ? "SilverOre" : "IronOre";
+                    else if (pick < 0.74f) bonusOreItemId = toolTier >= 2 ? "GoldOre" : "SilverOre";
+                    else if (pick < 0.90f) bonusOreItemId = toolTier >= 2 ? "Obsidian" : "Granite";
+                    else bonusOreItemId = "GlowMushroom";
+                    bonusCount = 1;
+                    break;
+                default:
+                    if (pick < 0.36f) bonusOreItemId = toolTier >= 2 ? "GoldOre" : "SilverOre";
+                    else if (pick < 0.62f) bonusOreItemId = toolTier >= 2 ? "EmeraldGem" : "Quartz";
+                    else if (pick < 0.86f) bonusOreItemId = toolTier >= 2 ? "RubyGem" : "Quartz";
+                    else bonusOreItemId = toolTier >= 2 ? "AncientShard" : "Obsidian";
+                    bonusCount = 1;
+                    break;
+            }
+        }
+    }
+}

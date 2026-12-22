@@ -259,8 +259,37 @@ namespace EmberIsle.Core
     }
 
     [Serializable]
+    public struct SavedVoxelEditOp
+    {
+        public Vector3 worldCenter;
+        public float radius;
+        public float strength;
+    }
+
+    [Serializable]
+    public sealed class SavedChestData
+    {
+        public string chestKey;
+        public Vector3 worldPosition;
+        public int slotCount = 16;
+        public List<SavedSlotData> slots = new List<SavedSlotData>();
+    }
+
+    [Serializable]
+    public sealed class SavedBoatData
+    {
+        public int boatKind;
+        public string boatId;
+        public Vector3 worldPosition;
+        public Quaternion rotation = Quaternion.identity;
+        public bool bowTorchLit;
+        public List<SavedSlotData> chestSlots = new List<SavedSlotData>();
+    }
+
+    [Serializable]
     public sealed class EmberIsleSaveData
     {
+        public int worldSeed = 133742;
         public int modeIndex;
         public int dayCount;
         public float normalizedTime;
@@ -287,5 +316,9 @@ namespace EmberIsle.Core
         public List<SavedSlotData> inventorySlots = new List<SavedSlotData>();
         public List<int> discoveredRegions = new List<int>();
         public List<SavedBuildData> placedBuildings = new List<SavedBuildData>();
+        public List<SavedVoxelEditOp> voxelEdits = new List<SavedVoxelEditOp>();
+        public List<long> harvestedNodeHashes = new List<long>();
+        public List<SavedChestData> savedChests = new List<SavedChestData>();
+        public List<SavedBoatData> placedBoats = new List<SavedBoatData>();
     }
 }

@@ -14,7 +14,7 @@
 3. **Night / Blood Moon:** Hold `Torch` or defend perimeter with `SpikeTrap` against `ShadowStalker` waves.
 4. **Progression:** Smelt `IronIngot`, farm `BerrySeed` in `CropPlot`, decode `CastawayJournal` & `CoastalRadioLog`, and choose an ending at the `AncientConduit` with `AncientShard` or `RadioBattery`.
 
-## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 263 Active Assets)
+## 3. Item 3D Catalog (`ItemMeshShape` 1:1 — 265 Active Assets)
 ### A. Core & Stage 3 Set (`#1–#33`)
 | # | ID | Category | Key Stats / Use | 3D Silhouette |
 |---|---|---|---|---|
@@ -51,6 +51,12 @@
 | 31 | `LagoonPerch` | Fish/Cookable | Caught near Emerald Lagoon reefs | Deep-emerald coastal perch |
 | 32 | `GrilledFish` | Food | +38 MaxHP, +30 MaxStam (210s) | Skewered golden-seared fish fillet |
 | 33 | `HeartyStew` | Food | +60 MaxHP, +50 MaxStam, +30 Thirst (300s) | Rich carved bowl stew w/ root & herb |
+
+### D. Wave 2 Ocean Exploration Boats (`#264–#265`, `+2` Deployables & `+2` Recipes)
+| # | ID | Category | Key Stats / Use | 3D Silhouette |
+|---|---|---|---|---|
+| 264 | `WoodenRaft` | Deployable | `WoodLog x8, PlantFiber x6, StickBundle x4` (Hand); 4-slot crate, bow torch `IWarmthSource` | Lashed pine log raft w/ deck planks, oar & stern crate |
+| 265 | `ExplorerSailboat` | Deployable | `WoodPlank x14, PlantFiber x10, IronNails x8, WoodLog x4` (Workbench); 12-slot hold, unfurlable `SailMesh` `[Shift]`, bow brazier `IWarmthSource` | Curved planked hull, rudder, mast, double-sided canvas sail & bow brazier |
 
 ### B. Gói 2 — Đợt 1 Expansion (`#34–#83`, `+50` Items & `+32` Recipes)
 - **Woods & Millwork (`#34–#41`):** `OakLog`, `BirchLog`, `CedarLog`, `Driftwood`, `Charcoal`, `TreeResin`, `WoodPlank`, `HardwoodPlank`.
@@ -89,4 +95,20 @@
 - `LMB` Use/Chop/Attack/Fish/Water/Place Build | `RMB` Alt Action / Cancel Build
 - `E` Interact / Pickup / Cook / Harvest / Rearm Trap / Feed Blueprint | `F` Quick-Eat / Drink
 - `1-8` or `Scroll` Hotbar | `Q` Drop Held 3D Item
-- `Tab` Inventory, Drag-Drop & 3-Col Crafting (`SearchInput`) | `B` Build Mode | `R` Rotate Build 90° | `F5` Camera View (1P/3P-Back/3P-Front) | `F6` Quick Save | `F9` Quick Load | `M` Map | `Esc` Menu
+- `Tab` Inventory, Drag-Drop & 3-Col Crafting (`SearchInput`) | `B` Build Mode | `R` Rotate Build 90° | `F5` Camera View (1P/3P-Back/3P-Front) | `F6` Quick Save | `F9` Quick Load | `M` Map (`Z` toggle 8km Atlas) | `Esc` Menu
+
+## 7. 8km × 8km Open World, 7 Biomes, Voxel Excavation & Smart Torch (`v32`)
+- **World Scale & Verticality:** Seeded `8000m × 8000m` (`[-4000..+4000]`) open world powered by `WorldChunkManager` + `FloatingOriginManager` (`-128m..+392m`).
+
+## 8. Free Procedural 8km World, 9+ Biomes, Anti-Lag Job Engine & AAA Title Screen (`v33a`)
+- **AAA Cinematic Survival Title Screen (`TitleScreenCameraDirector` + `GameModeMenuPanel`):** Launches into an asymmetric obsidian smoked-glass left rail (`490px`, glowing Warm Ember edge) leaving ~74% of the viewport open for a live 3D golden-hour campfire/pine/ocean orbit with player arms/HUD hidden (`GameplayHudGroup`). Includes stacked survival mode cards, **World Seed** input + `RANDOM`, hardware auto-detected **Graphics Preset** cycler (`Low/Medium/High/Ultra`), and prominent Warm Ember CTA.
+- **100% Free Procedural World (Zero Fixed Starter Island):** New games default to `FreeProceduralWorld = true` (`WorldDensitySampler.FindSafeProceduralSpawnPoint(seed)` chooses a dry coastal meadow spawn; `EmberIsle_StoryLandmarks` relocates the 3 Ink landmarks & starter camp dynamically while hiding `EmberIsle_StarterWorld`).
+- **Job-System Anti-Lag Chunk Engine (`MarchingCubesJobs.cs` + `WorldChunkManager.cs`):** Off-thread `SampleSubChunkDensityJob` + `BakeMeshColliderJob` (`EntityId` / `Physics.BakeMesh`), camera-frustum priority queue, `<= 2.2 ms/frame` Main Thread budget, hardware-aware default Render Distance (`Low 3/7`, `Medium 4/10`, `High 5/12`, `Ultra 7/16`), yielding **`S1 = 533 FPS (1.88 ms)`** and **`MaxFrameMs = 4.9 ms`** on GTX 1650!
+- **9+ Distinct Biomes on 10-Layer `Texture2DArray` + `_BiomeMapTex`:** Adds `Desert` (golden dunes, `+10°C` day heat, extra thirst drain), `AncientTemple` (carved sandstone pavers, relics/ores), `DarkCursedLand` (`r >= 600m`, obsidian violet, dark fog, dusk/night `ShadowStalker` spawns, rare `Obsidian`/`AncientShard`), and `SacredHeavenLand` (`r >= 600m`, luminous ivory-gold marble, warm calm light, **0 night monsters**, `+Stamina`/`+Warmth` sanctuary comfort). Exact pixel-for-pixel match with the **8km World Atlas** via global 128×128 `_BiomeMapTex`.
+- **Procedural Structure Scattering (`ChunkStructureStreamer.cs`):** Pools and scatters 7 biome-themed structures (`Watchtower`, `HunterCamp`, `Shipwreck`, `TempleRuins`, `MineOutpost`, `DarkAltar`, `SacredShrine`) at max 1 structure/frame.
+- **World Scale & Verticality:** Seeded `8000m × 8000m` (`[-4000..+4000]`) open world powered by `WorldChunkManager` (3D Marching Cubes `32×32×32m` sub-chunks + skirted outer LOD ring) and `FloatingOriginManager` (`±512m` snapped to `32m` + global `_WorldOriginOffset`, `EmberIsle_StarterWorld` O(1) root). Elevations span from unbreakable Bedrock (`Y <= -127m`) through subterranean caves and `Y = 0` oceans up to alpine peaks (`+320m..+391m`).
+- **7 Open-World Biomes (`BiomeFieldSampler`):** `Ocean`, `TropicalCoast`, `BeachMeadow`, `Swamp`, `DenseForest`, `HighlandPeaks` (granite + patchy snow dusting above `+225m`), and `AshenCaldera` (basalt ashlands). Rendered via 7-layer `Texture2DArray` `EmberIsle_PBRTerrain.shader` (height-based splatting + dual-octave 37°/71° anti-tiling + `_WorldSeedOffset`).
+- **Chunk Vegetation & Zero-GC GPU Instancing:** `ChunkVegetationStreamer` streams biome-weighted pooled `ResourceNode`s outside the starter island (`r > 170m`, harvested node hashes persisted in `EmberIsleSaveData.harvestedNodeHashes`) and draws thousands of wind-swaying `Grass`, `Fern`, and `DryGrass` tufts via `Graphics.RenderMeshInstanced` (`EmberIsle_FoliageWind.shader`, **`SteadyGC/f = 0.0B`**).
+- **Minecraft-Style 3D Excavation & Ore Stratification:** Pickaxes and `IronShovel` carve smooth TSDF tunnels/chambers down to `-127m` (`VoxelExcavationController`, saved as `SavedVoxelEditOp` deltas). Deep excavation spawns grounded underground ore/mushroom veins (`Force`/`TrySpawnUndergroundAccent`) with rarer higher-tier drops deeper underground (`OreStratificationTable`: `28% → 16% → 9% → 4.5%`).
+- **Seeded Landmarks, World Seed UI & 8km Atlas Map:** `GameModeMenuPanel` offers a **World Seed** `InputField` + `RANDOM` button. `CanonicalSeed (133742)` preserves exact starter coordinates; custom seeds scatter `RadioTower`, `AncientConduit`, `ShipwreckHull`, and `EmeraldLagoon` deterministically across valid biomes while keeping all 3 `emberisle_story.ink` endings intact. `CompassAndMapHud` adds `[Z]` toggling between the local topographic map and the full **8km × 8km World Atlas** with clean `Starter Isle` + 4 outer exploration POIs (`Alpine Spire`, `Misty Bayou`, `Timber Frontier`, `Basalt Caldera`).
+- **Smart Day/Night/Cave Torch (`TorchLightFlicker`):** Outdoor daytime forces `LightShadows.None` (`1.8–2.8`, `7m`) so torches never cast giant midday shadows; night or underground/sheltered caves (`y < -2.5m` or 3-ray non-alloc roof sensor) smoothly enable `LightShadows.Soft` (`10.6–12.8`, `14m`, `shadowStrength 0.70`, `bias 0.05`, `normalBias 0.45`, `nearPlane 0.30`).

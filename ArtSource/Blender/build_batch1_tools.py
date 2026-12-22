@@ -182,26 +182,36 @@ def add_lofted_sections(bm: bmesh.types.BMesh, sections: list[list[Vector]], mat
 
 def add_ergo_haft(bm: bmesh.types.BMesh, z_bot: float, z_top: float, wood_idx: int, leather_idx: int,
                   base_r: float = 0.0155, sway_y: float = 0.018, has_grip: bool = True) -> Vector:
-    """Build realistic S-curved hardwood haft centered at origin grip zone (0,0,0)."""
+    """Build realistic S-curved hardwood haft centered strictly at origin grip zone (0,0,0)."""
     pts = [
-        Vector((0.0, 0.016, z_bot)),
+        Vector((0.0, 0.014, z_bot)),
         Vector((0.0, 0.004, z_bot + 0.05)),
         Vector((0.0, 0.0, 0.0)),
-        Vector((0.0, -sway_y * 0.5, z_top * 0.50)),
-        Vector((0.0, sway_y * 0.35, z_top - 0.04)),
-        Vector((0.0, sway_y * 0.20, z_top)),
+        Vector((0.0, -sway_y * 0.45, z_top * 0.50)),
+        Vector((0.0, sway_y * 0.30, z_top - 0.04)),
+        Vector((0.0, sway_y * 0.16, z_top)),
     ]
-    rxs = [base_r * 1.25, base_r * 0.96, base_r, base_r * 0.94, base_r * 1.12, base_r * 1.18]
-    rys = [r * 1.22 for r in rxs]
+    rxs = [base_r * 1.24, base_r * 0.96, base_r, base_r * 0.95, base_r * 1.12, base_r * 1.18]
+    rys = [r * 1.12 for r in rxs]
     add_swept_profile(bm, pts, rxs, rys, wood_idx, segs=14)
     if has_grip:
-        add_helical_wrap(bm, -0.075, 0.065, base_r * 1.07, 5.5, leather_idx)
+        add_helical_wrap(bm, -0.070, 0.065, base_r * 1.07, 5.5, leather_idx)
     return pts[-1]
 
 
 def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: str) -> None:
+    # Measure handle grip cross-section diameter around Z=0 before export
+    grip_radii = [
+        math.hypot(v.co.x, v.co.y)
+        for v in bm.verts
+        if -0.045 <= v.co.z <= 0.045 and math.hypot(v.co.x, v.co.y) < 0.045
+    ]
+    grip_diam = (2.0 * (sum(grip_radii) / len(grip_radii))) if grip_radii else 0.0
+
     # Rotate 180 deg around Z so Blender -Y blades/bow-belly export to Unity +Z forward (with bakeAxisConversion=True)
     bmesh.ops.rotate(bm, verts=bm.verts, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(math.pi, 3, "Z"))
+    # Enforce 100% outward-facing normals across all lofted blades, wedges, spades & ferrules
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bm.normal_update()
     bm.to_mesh(obj.data)
     bm.free()
@@ -218,6 +228,9 @@ def finalize_and_export(obj: bpy.types.Object, bm: bmesh.types.BMesh, item_id: s
     bpy.ops.object.mode_set(mode="OBJECT")
 
     obj.data.calc_loop_triangles()
+    z_min = min((v.co.z for v in obj.data.vertices), default=0.0)
+    z_max = max((v.co.z for v in obj.data.vertices), default=0.0)
+    print(f"[PropsBuild] {item_id:14s}: tris={len(obj.data.loop_triangles):4d}  gripD={grip_diam:.3f}m  Z=[{z_min:+.3f},{z_max:+.3f}]")
     os.makedirs(ART_OUT, exist_ok=True)
     bpy.ops.export_scene.fbx(
         filepath=os.path.join(ART_OUT, f"PROP_{item_id}.fbx"),
@@ -312,49 +325,52 @@ def build_blade(obj: bpy.types.Object, bm: bmesh.types.BMesh, kind: str) -> None
         "machete": "Mat_PBR_MetalSteel",
     }[kind])
 
-    # Ergonomic handle centered at (0,0,0) with pommel at -Z
+    # Ergonomic handle centered at (0,0,0) with pommel at -Z (grip Ø ~0.032m)
     add_swept_profile(
         bm,
         [Vector((0, 0, -0.095)), Vector((0, 0, -0.06)), Vector((0, 0, 0.0)), Vector((0, 0, 0.065))],
-        [0.018, 0.014, 0.015, 0.014],
-        [0.021, 0.017, 0.018, 0.017],
+        [0.017, 0.0145, 0.0155, 0.015],
+        [0.019, 0.0165, 0.0172, 0.0165],
         leather if kind != "machete" else wood,
         segs=12,
     )
-    add_helical_wrap(bm, -0.06, 0.055, 0.0165, 4.5, leather)
-    add_beveled_box(bm, Vector((0, 0, -0.105)), Vector((0.036, 0.040, 0.026)), Euler((0, 0, 0)), 0.006, guard_mat)
+    add_helical_wrap(bm, -0.06, 0.055, 0.0168, 4.5, leather)
+    add_beveled_box(bm, Vector((0, 0, -0.108)), Vector((0.038, 0.044, 0.030)), Euler((0, 0, 0)), 0.008, guard_mat)
 
     if kind in ("copper", "iron"):
         # Double-edged beveled sword crossguard & vertical diamond-section blade along +Z (Unity +Y)
-        guard_w = 0.145 if kind == "iron" else 0.125
-        add_beveled_box(bm, Vector((0, 0, 0.075)), Vector((0.028, guard_w, 0.020)), Euler((0, 0, 0)), 0.004, guard_mat)
-        blen = 0.56 if kind == "iron" else 0.44
-        hw = 0.026 if kind == "iron" else 0.024
-        ht = 0.0075
+        guard_w = 0.155 if kind == "iron" else 0.135
+        add_beveled_box(bm, Vector((0, 0, 0.072)), Vector((0.030, guard_w, 0.022)), Euler((0, 0, 0)), 0.005, guard_mat)
+        # Solid ricasso transition collar into blade base (eliminates hairline seam)
+        add_beveled_box(bm, Vector((0, 0, 0.090)), Vector((0.020, 0.058, 0.028)), Euler((0, 0, 0)), 0.004, blade_mat)
+        blen = 0.58 if kind == "iron" else 0.46
+        hw = 0.030 if kind == "iron" else 0.027
+        ht = 0.0085
         secs = [
-            [Vector((0, -hw, 0.082)), Vector((ht, 0, 0.082)), Vector((0, hw, 0.082)), Vector((-ht, 0, 0.082))],
-            [Vector((0, -hw * 0.85, 0.082 + blen * 0.65)), Vector((ht * 0.85, 0, 0.082 + blen * 0.65)), Vector((0, hw * 0.85, 0.082 + blen * 0.65)), Vector((-ht * 0.85, 0, 0.082 + blen * 0.65))],
-            [Vector((0, -hw * 0.45, 0.082 + blen * 0.90)), Vector((ht * 0.45, 0, 0.082 + blen * 0.90)), Vector((0, hw * 0.45, 0.082 + blen * 0.90)), Vector((-ht * 0.45, 0, 0.082 + blen * 0.90))],
-            [Vector((0, -0.001, 0.082 + blen)), Vector((0.001, 0, 0.082 + blen)), Vector((0, 0.001, 0.082 + blen)), Vector((-0.001, 0, 0.082 + blen))],
+            [Vector((0, -hw, 0.080)), Vector((ht, 0, 0.080)), Vector((0, hw, 0.080)), Vector((-ht, 0, 0.080))],
+            [Vector((0, -hw * 0.88, 0.080 + blen * 0.62)), Vector((ht * 0.86, 0, 0.080 + blen * 0.62)), Vector((0, hw * 0.88, 0.080 + blen * 0.62)), Vector((-ht * 0.86, 0, 0.080 + blen * 0.62))],
+            [Vector((0, -hw * 0.48, 0.080 + blen * 0.88)), Vector((ht * 0.48, 0, 0.080 + blen * 0.88)), Vector((0, hw * 0.48, 0.080 + blen * 0.88)), Vector((-ht * 0.48, 0, 0.080 + blen * 0.88))],
+            [Vector((0, -0.001, 0.080 + blen)), Vector((0.001, 0, 0.080 + blen)), Vector((0, 0.001, 0.080 + blen)), Vector((-0.001, 0, 0.080 + blen))],
         ]
         add_lofted_sections(bm, secs, blade_mat)
     elif kind == "machete":
-        # Swept single-edge heavy bush machete (cutting edge forward -Y, thick spine +Y)
-        add_beveled_box(bm, Vector((0, -0.012, 0.072)), Vector((0.024, 0.068, 0.016)), Euler((0, 0, 0)), 0.003, guard_mat)
+        # Swept single-edge heavy bush machete (curved cutting belly forward -Y, thick forged spine +Y)
+        add_beveled_box(bm, Vector((0, -0.010, 0.072)), Vector((0.026, 0.072, 0.020)), Euler((0, 0, 0)), 0.004, guard_mat)
         secs = [
-            [Vector((0, -0.020, 0.078)), Vector((0.005, 0.014, 0.078)), Vector((-0.005, 0.014, 0.078))],
-            [Vector((0, -0.032, 0.26)), Vector((0.006, 0.018, 0.26)), Vector((-0.006, 0.018, 0.26))],
-            [Vector((0, -0.042, 0.44)), Vector((0.005, 0.020, 0.44)), Vector((-0.005, 0.020, 0.44))],
-            [Vector((0, -0.010, 0.52)), Vector((0.0015, 0.012, 0.50)), Vector((-0.0015, 0.012, 0.50))],
+            [Vector((0, -0.022, 0.076)), Vector((0.006, 0.018, 0.076)), Vector((-0.006, 0.018, 0.076))],
+            [Vector((0, -0.036, 0.24)), Vector((0.007, 0.020, 0.24)), Vector((-0.007, 0.020, 0.24))],
+            [Vector((0, -0.052, 0.40)), Vector((0.006, 0.022, 0.40)), Vector((-0.006, 0.022, 0.40))],
+            [Vector((0, -0.046, 0.47)), Vector((0.0045, 0.020, 0.46)), Vector((-0.0045, 0.020, 0.46))],
+            [Vector((0, -0.006, 0.54)), Vector((0.0015, 0.012, 0.51)), Vector((-0.0015, 0.012, 0.51))],
         ]
         add_lofted_sections(bm, secs, blade_mat)
     else:
         # Flint Knife
-        add_beveled_box(bm, Vector((0, 0, 0.070)), Vector((0.030, 0.042, 0.024)), Euler((0, 0, 0)), 0.005, leather)
+        add_beveled_box(bm, Vector((0, 0, 0.070)), Vector((0.032, 0.044, 0.026)), Euler((0, 0, 0)), 0.005, leather)
         secs = [
-            [Vector((0, -0.018, 0.078)), Vector((0.007, 0.014, 0.078)), Vector((-0.007, 0.014, 0.078))],
-            [Vector((0, -0.022, 0.17)), Vector((0.005, 0.012, 0.17)), Vector((-0.005, 0.012, 0.17))],
-            [Vector((0, -0.002, 0.25)), Vector((0.0015, 0.004, 0.25)), Vector((-0.0015, 0.004, 0.25))],
+            [Vector((0, -0.020, 0.076)), Vector((0.008, 0.016, 0.076)), Vector((-0.008, 0.016, 0.076))],
+            [Vector((0, -0.026, 0.17)), Vector((0.006, 0.013, 0.17)), Vector((-0.006, 0.013, 0.17))],
+            [Vector((0, -0.002, 0.26)), Vector((0.0015, 0.004, 0.26)), Vector((-0.0015, 0.004, 0.26))],
         ]
         add_lofted_sections(bm, secs, blade_mat)
 
@@ -362,31 +378,44 @@ def build_blade(obj: bpy.types.Object, bm: bmesh.types.BMesh, kind: str) -> None
 def build_spear(obj: bpy.types.Object, bm: bmesh.types.BMesh, tier: str) -> None:
     wood = mat_slot(obj, "Mat_PBR_WoodTimber")
     leather = mat_slot(obj, "Mat_PBR_LeatherFabric")
+    ferrule_mat = mat_slot(obj, "Mat_PBR_IronForged" if tier != "wood" else "Mat_PBR_LeatherFabric")
     tip_mat = mat_slot(obj, {
         "wood": "Mat_PBR_WoodTimber",
         "iron": "Mat_PBR_IronForged",
         "obsidian": "Mat_PBR_ObsidianGlass",
     }[tier])
 
+    # Solid continuous hardwood shaft (no thin neck gap!) centered at Origin (Ø 0.032m)
     add_swept_profile(
         bm,
-        [Vector((0, 0, -0.52)), Vector((0, 0, -0.15)), Vector((0, 0, 0.0)), Vector((0, 0, 0.35)), Vector((0, 0, 0.62))],
-        [0.013, 0.015, 0.0155, 0.0145, 0.013],
-        [0.013, 0.015, 0.0155, 0.0145, 0.013],
+        [Vector((0, 0, -0.54)), Vector((0, 0, -0.15)), Vector((0, 0, 0.0)), Vector((0, 0, 0.35)), Vector((0, 0, 0.62))],
+        [0.0135, 0.0155, 0.0160, 0.0155, 0.0165],
+        [0.0135, 0.0155, 0.0160, 0.0155, 0.0165],
         wood, segs=12,
     )
-    add_helical_wrap(bm, -0.07, 0.07, 0.0160, 5.0, leather)
-    add_beveled_box(bm, Vector((0, 0, 0.60)), Vector((0.036, 0.036, 0.065)), Euler((0, 0, 0)), 0.005, leather)
+    add_helical_wrap(bm, -0.075, 0.075, 0.0166, 5.5, leather)
 
+    # Tapered forged socket ferrule + lashing collar smoothly joining shaft -> spearhead
+    add_swept_profile(
+        bm,
+        [Vector((0, 0, 0.55)), Vector((0, 0, 0.60)), Vector((0, 0, 0.65))],
+        [0.0175, 0.0205, 0.0160],
+        [0.0175, 0.0215, 0.0200],
+        ferrule_mat, segs=12,
+    )
+    add_helical_wrap(bm, 0.56, 0.615, 0.0212, 3.5, leather)
+
+    # Full leaf-shaped diamond-section spearhead
     secs = [
-        [Vector((0, -0.016, 0.62)), Vector((0.009, 0, 0.62)), Vector((0, 0.016, 0.62)), Vector((-0.009, 0, 0.62))],
-        [Vector((0, -0.028, 0.70)), Vector((0.010, 0, 0.70)), Vector((0, 0.028, 0.70)), Vector((-0.010, 0, 0.70))],
-        [Vector((0, -0.001, 0.88)), Vector((0.001, 0, 0.88)), Vector((0, 0.001, 0.88)), Vector((-0.001, 0, 0.88))],
+        [Vector((0, -0.019, 0.63)), Vector((0.010, 0, 0.63)), Vector((0, 0.019, 0.63)), Vector((-0.010, 0, 0.63))],
+        [Vector((0, -0.034, 0.71)), Vector((0.011, 0, 0.71)), Vector((0, 0.034, 0.71)), Vector((-0.011, 0, 0.71))],
+        [Vector((0, -0.024, 0.80)), Vector((0.007, 0, 0.80)), Vector((0, 0.024, 0.80)), Vector((-0.007, 0, 0.80))],
+        [Vector((0, -0.001, 0.91)), Vector((0.001, 0, 0.91)), Vector((0, 0.001, 0.91)), Vector((-0.001, 0, 0.91))],
     ]
     add_lofted_sections(bm, secs, tip_mat)
     if tier == "obsidian":
         conduit = mat_slot(obj, "Mat_PBR_CrystalConduit")
-        add_beveled_box(bm, Vector((0, 0, 0.65)), Vector((0.014, 0.038, 0.045)), Euler((0, 0, 0)), 0.003, conduit)
+        add_beveled_box(bm, Vector((0, 0, 0.66)), Vector((0.016, 0.044, 0.048)), Euler((0, 0, 0)), 0.004, conduit)
 
 
 def build_bow(obj: bpy.types.Object, bm: bmesh.types.BMesh, composite: bool) -> None:
@@ -444,24 +473,63 @@ def build_arrow(obj: bpy.types.Object, bm: bmesh.types.BMesh, kind: str) -> None
 
 
 def build_torch(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
-    bark = mat_slot(obj, "Mat_PBR_BarkPine")
+    """Realistic survival torch: wood shaft (Ø 0.031m grip), iron fire-cup, layered oil-rag wrap & ember crown peaking at Z=0.375m (tip center Z=0.365m)."""
+    wood = mat_slot(obj, "Mat_PBR_WoodTimber")
     leather = mat_slot(obj, "Mat_PBR_LeatherFabric")
     iron = mat_slot(obj, "Mat_PBR_IronForged")
+    charcoal = mat_slot(obj, "Mat_PBR_StoneFlint")
     ember = mat_slot(obj, "Mat_PBR_EmberGlow")
 
+    # Tapered hardwood handle with rawhide grip centered at (0,0,0)
     add_swept_profile(
         bm,
-        [Vector((0, 0, -0.16)), Vector((0, 0, 0.0)), Vector((0, 0, 0.18)), Vector((0, 0, 0.28))],
-        [0.014, 0.016, 0.022, 0.028],
-        [0.014, 0.016, 0.022, 0.028],
-        bark, segs=12,
+        [Vector((0, 0, -0.17)), Vector((0, 0, -0.08)), Vector((0, 0, 0.0)), Vector((0, 0, 0.14)), Vector((0, 0, 0.215))],
+        [0.0145, 0.0155, 0.0155, 0.0195, 0.0255],
+        [0.0145, 0.0155, 0.0155, 0.0195, 0.0255],
+        wood, segs=14,
     )
-    add_helical_wrap(bm, -0.07, 0.06, 0.0162, 4.5, leather)
-    # Iron collar & oil-soaked cloth bundle at head
-    add_beveled_box(bm, Vector((0, 0, 0.21)), Vector((0.056, 0.056, 0.022)), Euler((0, 0, 0)), 0.004, iron)
-    add_swept_profile(bm, [Vector((0, 0, 0.22)), Vector((0, 0, 0.27)), Vector((0, 0, 0.31))], [0.030, 0.038, 0.032], [0.030, 0.038, 0.032], leather, segs=14)
-    # Glowing charred ember crown centered ~0.33m (matches TorchFlameVfx)
-    add_swept_profile(bm, [Vector((0, 0, 0.30)), Vector((0, 0, 0.34)), Vector((0, 0, 0.38))], [0.034, 0.036, 0.014], [0.034, 0.036, 0.014], ember, segs=12)
+    add_helical_wrap(bm, -0.072, 0.065, 0.0164, 5.0, leather)
+
+    # Flanged forged iron fire-cup / ember collar
+    add_swept_profile(
+        bm,
+        [Vector((0, 0, 0.200)), Vector((0, 0, 0.220)), Vector((0, 0, 0.242)), Vector((0, 0, 0.252))],
+        [0.024, 0.031, 0.035, 0.032],
+        [0.024, 0.031, 0.035, 0.032],
+        iron, segs=14,
+    )
+
+    # Multi-layered cinched oil-soaked cloth rag wrapping (natural organic bulges + binding cords)
+    add_swept_profile(
+        bm,
+        [Vector((0, 0, 0.238)), Vector((0, 0, 0.268)), Vector((0, 0, 0.298)), Vector((0, 0, 0.328))],
+        [0.030, 0.039, 0.037, 0.031],
+        [0.030, 0.038, 0.039, 0.030],
+        leather, segs=16,
+    )
+    add_helical_wrap(bm, 0.242, 0.312, 0.0385, 3.0, leather)
+
+    # Jagged charred outer crown petals framing the glowing ember core
+    for k in range(6):
+        ang = k * (math.tau / 6.0)
+        cx, cy = math.cos(ang) * 0.026, math.sin(ang) * 0.026
+        h_tip = 0.352 + (0.010 if k % 2 == 0 else -0.004)
+        add_swept_profile(
+            bm,
+            [Vector((cx * 0.9, cy * 0.9, 0.312)), Vector((cx * 1.05, cy * 1.05, 0.336)), Vector((cx * 0.65, cy * 0.65, h_tip))],
+            [0.011, 0.009, 0.004],
+            [0.008, 0.007, 0.003],
+            charcoal, segs=6,
+        )
+
+    # Faceted incandescent glowing ember core (exact tip center (0, 0, 0.365), peak 0.375m -> matches Unity VFX & TorchTipAnchor!)
+    add_swept_profile(
+        bm,
+        [Vector((0, 0, 0.315)), Vector((0, 0, 0.340)), Vector((0, 0, 0.362)), Vector((0, 0, 0.375))],
+        [0.027, 0.031, 0.022, 0.008],
+        [0.027, 0.031, 0.022, 0.008],
+        ember, segs=10,
+    )
 
 
 def build_fishing_rod(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
@@ -495,25 +563,67 @@ def build_hoe(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
     wood = mat_slot(obj, "Mat_PBR_WoodTimber")
     leather = mat_slot(obj, "Mat_PBR_LeatherFabric")
     copper = mat_slot(obj, "Mat_PBR_MetalCopper")
-    top = add_ergo_haft(bm, -0.20, 0.44, wood, leather, base_r=0.015, sway_y=0.010)
-    add_beveled_box(bm, top + Vector((0, 0, -0.025)), Vector((0.038, 0.042, 0.045)), Euler((0, 0, 0)), 0.004, copper)
-    add_beveled_box(bm, top + Vector((0, -0.075, -0.045)), Vector((0.095, 0.145, 0.012)), Euler((math.radians(-26), 0, 0)), 0.003, copper)
+    iron = mat_slot(obj, "Mat_PBR_IronForged")
+    top = add_ergo_haft(bm, -0.20, 0.44, wood, leather, base_r=0.0155, sway_y=0.010)
+    # Tapered ferrule collar + curved swan-neck forged tang
+    add_swept_profile(
+        bm,
+        [top + Vector((0, 0, -0.055)), top + Vector((0, 0, -0.015)), top + Vector((0, 0, 0.012))],
+        [0.019, 0.022, 0.019], [0.019, 0.022, 0.019], iron, segs=12,
+    )
+    add_swept_profile(
+        bm,
+        [top + Vector((0, -0.012, -0.018)), top + Vector((0, -0.052, -0.008)), top + Vector((0, -0.088, -0.038))],
+        [0.011, 0.009, 0.011], [0.011, 0.010, 0.008], copper, segs=8,
+    )
+    # Beveled trapezoidal curved digging blade angled down-forward (-Y)
+    secs = [
+        [top + Vector((-0.038, -0.080, -0.028)), top + Vector((0.038, -0.080, -0.028)),
+         top + Vector((0.038, -0.092, -0.038)), top + Vector((-0.038, -0.092, -0.038))],
+        [top + Vector((-0.054, -0.105, -0.082)), top + Vector((0.054, -0.105, -0.082)),
+         top + Vector((0.054, -0.116, -0.090)), top + Vector((-0.054, -0.116, -0.090))],
+        [top + Vector((-0.062, -0.120, -0.152)), top + Vector((0.062, -0.120, -0.152)),
+         top + Vector((0.062, -0.125, -0.156)), top + Vector((-0.062, -0.125, -0.156))],
+    ]
+    add_lofted_sections(bm, secs, copper)
 
 
 def build_shovel(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
     wood = mat_slot(obj, "Mat_PBR_WoodTimber")
     leather = mat_slot(obj, "Mat_PBR_LeatherFabric")
     iron = mat_slot(obj, "Mat_PBR_IronForged")
-    # Held upright with spade blade extending upward (+Z) or downward (-Z) — upright (+Z) keeps spade clearly framed above hand!
-    add_ergo_haft(bm, -0.18, 0.36, wood, leather, base_r=0.015, sway_y=0.008)
-    add_beveled_box(bm, Vector((0, 0, -0.20)), Vector((0.105, 0.028, 0.026)), Euler((0, 0, 0)), 0.005, leather)
-    add_beveled_box(bm, Vector((0, 0, 0.38)), Vector((0.042, 0.042, 0.055)), Euler((0, 0, 0)), 0.004, iron)
+    # Held upright with concave spade scoop along +Z and ergonomic D-handle at pommel
+    add_ergo_haft(bm, -0.17, 0.34, wood, leather, base_r=0.0155, sway_y=0.006)
+    # D-handle yoke at pommel
+    add_swept_profile(
+        bm,
+        [Vector((-0.048, 0, -0.235)), Vector((-0.048, 0, -0.185)), Vector((0.0, 0, -0.160)), Vector((0.048, 0, -0.185)), Vector((0.048, 0, -0.235))],
+        [0.011, 0.011, 0.014, 0.011, 0.011], [0.011, 0.011, 0.014, 0.011, 0.011], iron, segs=8,
+    )
+    add_swept_profile(bm, [Vector((-0.052, 0, -0.235)), Vector((0.052, 0, -0.235))], [0.0135, 0.0135], [0.0135, 0.0135], wood, segs=10)
+    # Riveted tapered socket ferrule
+    add_swept_profile(
+        bm,
+        [Vector((0, 0, 0.32)), Vector((0, 0, 0.37)), Vector((0, 0, 0.43))],
+        [0.0185, 0.022, 0.016], [0.0185, 0.022, 0.011], iron, segs=12,
+    )
+    # Concave scooped spade pan with folded top treads & pointed tip (recalc_face_normals fixes winding!)
+    def scoop_ring(z: float, half_w: float, depth: float, thick: float, y_off: float) -> list[Vector]:
+        pts_x = (-half_w, -half_w * 0.5, 0.0, half_w * 0.5, half_w)
+        front = [Vector((px, y_off + depth * (1.0 - (px / max(0.001, half_w)) ** 2), z)) for px in pts_x]
+        back = [Vector((px, y_off + depth * (1.0 - (px / max(0.001, half_w)) ** 2) - thick, z)) for px in reversed(pts_x)]
+        return front + back
+
     secs = [
-        [Vector((-0.078, -0.006, 0.40)), Vector((0.078, -0.006, 0.40)), Vector((0.078, 0.010, 0.40)), Vector((-0.078, 0.010, 0.40))],
-        [Vector((-0.074, -0.014, 0.52)), Vector((0.074, -0.014, 0.52)), Vector((0.074, 0.002, 0.52)), Vector((-0.074, 0.002, 0.52))],
-        [Vector((-0.012, -0.018, 0.62)), Vector((0.012, -0.018, 0.62)), Vector((0.012, -0.008, 0.62)), Vector((-0.012, -0.008, 0.62))],
+        scoop_ring(0.40, 0.088, 0.018, 0.007, -0.004),
+        scoop_ring(0.50, 0.084, 0.024, 0.006, -0.012),
+        scoop_ring(0.58, 0.062, 0.018, 0.005, -0.018),
+        scoop_ring(0.65, 0.014, 0.004, 0.003, -0.020),
     ]
     add_lofted_sections(bm, secs, iron)
+    # Top foot-step flanges
+    add_beveled_box(bm, Vector((-0.056, 0.006, 0.402)), Vector((0.064, 0.024, 0.010)), Euler((0, 0, 0)), 0.002, iron)
+    add_beveled_box(bm, Vector((0.056, 0.006, 0.402)), Vector((0.064, 0.024, 0.010)), Euler((0, 0, 0)), 0.002, iron)
 
 
 def build_hammer(obj: bpy.types.Object, bm: bmesh.types.BMesh) -> None:
@@ -568,11 +678,12 @@ def main() -> int:
         finalize_and_export(obj, bm, item_id)
         objs.append(obj)
 
-    # Save master .blend with neatly arranged showcase grid for inspection
+    # Save master .blend with generous spacing & side-profile view (ONLY after FBX export!)
     for idx, obj in enumerate(objs):
         r = idx // cols
         c = idx % cols
-        obj.location = ((c - 2.5) * 0.65, 0.0, (2.0 - r) * 0.95)
+        obj.location = ((c - 2.5) * 0.78, 0.0, (2.0 - r) * 1.48)
+        obj.rotation_euler = Euler((0.0, 0.0, math.radians(90.0)))
 
     os.makedirs(BLEND_OUT, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(BLEND_OUT, "PROPS_Batch1_Tools.blend"))
@@ -581,8 +692,8 @@ def main() -> int:
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 960
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 1280
     scene.render.image_settings.file_format = "PNG"
 
     world = bpy.data.worlds.new("PropWorld")
@@ -594,22 +705,22 @@ def main() -> int:
         bg.inputs["Strength"].default_value = 0.9
 
     ldata = bpy.data.lights.new("PropKey", type="AREA")
-    ldata.energy = 850.0
-    ldata.size = 4.0
+    ldata.energy = 1150.0
+    ldata.size = 5.0
     lobj = bpy.data.objects.new("PropKey", ldata)
     bpy.context.collection.objects.link(lobj)
-    lobj.location = (-2.0, -4.5, 3.0)
+    lobj.location = (-2.0, -5.5, 3.5)
     lobj.rotation_euler = (Vector((0, 0, 0)) - lobj.location).to_track_quat("-Z", "Y").to_euler()
 
     cam_data = bpy.data.cameras.new("PropCam")
-    cam_data.lens = 38.0
+    cam_data.lens = 35.0
     cam = bpy.data.objects.new("PropCam", cam_data)
     bpy.context.collection.objects.link(cam)
-    cam.location = (-1.1, -5.6, 0.3)
-    cam.rotation_euler = (Vector((0.0, 0.0, 0.15)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = (0.0, -9.8, 0.15)
+    cam.rotation_euler = (Vector((0.0, 0.0, 0.05)) - cam.location).to_track_quat("-Z", "Y").to_euler()
     scene.camera = cam
 
-    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_props_sheet.png")
+    scene.render.filepath = os.path.join(PREVIEW_DIR, "blender_v31_tools_sheet.png")
     bpy.ops.render.render(write_still=True)
 
     print(f"[PropsBuild] Exported {len(objs)} Batch 1 tool/weapon FBX files to {ART_OUT}.")

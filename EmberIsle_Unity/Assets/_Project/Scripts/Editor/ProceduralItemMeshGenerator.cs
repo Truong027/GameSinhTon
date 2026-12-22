@@ -608,6 +608,27 @@ namespace EmberIsle.Editor
             return h00 + u * (h10 - h00) + v * (h11 - h10);
         }
 
+        public static Mesh BuildSingleGrassTuftMesh(out PbrMatId[] mats)
+        {
+            var mb = new PbrMeshBuilder();
+            mb.AddGrassClump(Vector3.zero, 1.05f, 0.72f, 0f, PbrMatId.GrassField);
+            return mb.Build("Mesh_Instanced_GrassTuft", out mats);
+        }
+
+        public static Mesh BuildSingleFernTuftMesh(out PbrMatId[] mats)
+        {
+            var mb = new PbrMeshBuilder();
+            mb.AddFernClump(Vector3.zero, 0.92f, 0.62f, 0f, PbrMatId.FernCard);
+            return mb.Build("Mesh_Instanced_FernTuft", out mats);
+        }
+
+        public static Mesh BuildSingleDryGrassTuftMesh(out PbrMatId[] mats)
+        {
+            var mb = new PbrMeshBuilder();
+            mb.AddGrassClump(Vector3.zero, 1.15f, 0.88f, 0f, PbrMatId.DryGrassCard);
+            return mb.Build("Mesh_Instanced_DryGrassTuft", out mats);
+        }
+
         public static Mesh BuildIslandGrassFieldMesh(out PbrMatId[] mats)
         {
             var mb = new PbrMeshBuilder();

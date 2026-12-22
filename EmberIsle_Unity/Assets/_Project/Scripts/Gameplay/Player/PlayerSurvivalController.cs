@@ -48,6 +48,7 @@ namespace EmberIsle.Gameplay
         private WeatherState _lastPublishedWeather = WeatherState.Clear;
         private bool _lastPublishedSwimming;
         private float _snapshotSyncTimer;
+        private VoxelExcavationController _excavator;
 
         public InventoryModel Inventory { get; } = new InventoryModel(24, 8);
         public SurvivalVitalsModel Vitals { get; } = new SurvivalVitalsModel(100f, 100f);
@@ -93,6 +94,7 @@ namespace EmberIsle.Gameplay
             _dayNight = FindAnyObjectByType<DayNightController>();
             _narrative = FindAnyObjectByType<NarrativeManager>();
             _session = FindAnyObjectByType<GameSessionManager>();
+            _excavator = GetComponent<VoxelExcavationController>();
             _building = GetComponent<BaseBuildingController>();
             _sfx = FindAnyObjectByType<AudioManager>();
             _weather = FindAnyObjectByType<WeatherController>();
@@ -302,6 +304,11 @@ namespace EmberIsle.Gameplay
                 return;
             }
 
+            if (item != null && item.deployBoatKind != BoatKind.None)
+            {
+                return;
+            }
+
             if (item != null && item.isRangedWeapon)
             {
                 TryFireBow(item);
@@ -355,6 +362,16 @@ namespace EmberIsle.Gameplay
                     if (item != null && item.hasDurability)
                     {
                         bool broke = Inventory.ConsumeDurability(SelectedHotbarIndex, 2.5f);
+                        if (broke) ShowToast($"{item.displayName} broke!");
+                    }
+                }
+                else if (_excavator != null && _excavator.TryExcavateTerrain(hit, item, this, out _))
+                {
+                    float imp = _feelConfig != null ? _feelConfig.chopImpulseStrength : 0.18f;
+                    _fps.TriggerImpulse(imp);
+                    if (item != null && item.hasDurability)
+                    {
+                        bool broke = Inventory.ConsumeDurability(SelectedHotbarIndex, 1.8f);
                         if (broke) ShowToast($"{item.displayName} broke!");
                     }
                 }
@@ -538,6 +555,20 @@ namespace EmberIsle.Gameplay
             if (_fps != null && _fps.IsSwimming) ambientTemp -= 4f;
             if (_weather != null && _weather.IsRaining && !sheltered) ambientTemp -= 3f;
             bool isNightNow = _dayNight != null && _dayNight.IsNight;
+            bool cozyMode = _session != null && _session.ActiveMode != null && _session.ActiveMode.modeType == GameModeType.CozySandbox;
+            if (_exploration != null)
+            {
+                OpenWorldBiome curBio = _exploration.CurrentBiome;
+                if (curBio == OpenWorldBiome.Desert && !isNightNow && !cozyMode)
+                {
+                    Vitals.AddThirst(-dt * 0.45f);
+                }
+                else if (curBio == OpenWorldBiome.SacredHeavenLand)
+                {
+                    warmthBonus += 8f;
+                    Vitals.AddStamina(dt * 4.0f);
+                }
+            }
             Vitals.Tick(dt, ambientTemp, warmthBonus, sheltered, fireNearby, _fps.IsSprinting, isNightNow);
 
             if (Vitals.IsDead && !_hasDeathPending)
@@ -729,6 +760,8 @@ namespace EmberIsle.Gameplay
         {
             _vitalsEvent?.Raise(Vitals.ToSnapshot());
         }
+
+        public void PublishInventorySnapshotPublic() => PublishInventorySnapshot();
 
         public void PublishInventorySnapshot()
         {

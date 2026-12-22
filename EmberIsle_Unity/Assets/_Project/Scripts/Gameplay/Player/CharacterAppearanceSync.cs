@@ -64,6 +64,7 @@ namespace EmberIsle.Gameplay
         private ItemDataSO _equippedItem;
         private GameObject _thirdPersonHeldVisual;
         private Transform _thirdPersonOffHandSocket;
+        private Transform _thirdPersonTorchTipAnchor;
         private readonly SurfaceAwareFingerSolver _tpRightFingerSolver = new SurfaceAwareFingerSolver();
         private readonly SurfaceAwareFingerSolver _tpLeftFingerSolver = new SurfaceAwareFingerSolver();
         private Transform _tpLeftUpperArm;
@@ -88,6 +89,7 @@ namespace EmberIsle.Gameplay
         private float _attackLayerVel;
         private float _attackLayerTimer;
         private bool _isFishingWait;
+        private FishingVisualPhase _fishingPhase = FishingVisualPhase.None;
         private bool _isSitting;
         private float _sitVisualDropY;
         private float _sitVisualDropVel;
@@ -298,6 +300,8 @@ namespace EmberIsle.Gameplay
 
             _equippedItem = item;
             _thirdPersonOffHandSocket = null;
+            _thirdPersonTorchTipAnchor = null;
+            _torchFlicker?.SetThirdPersonTipAnchor(null);
             _tpRightFingerSolver.ClearTarget();
             _tpLeftFingerSolver.ClearTarget();
             if (_thirdPersonHeldVisual != null)
@@ -323,6 +327,11 @@ namespace EmberIsle.Gameplay
                 if (item.useOffHandIkTarget)
                 {
                     _thirdPersonOffHandSocket = _thirdPersonHeldVisual.transform.Find("OffHandSocket");
+                }
+                if (item.repelsShadowStalkers)
+                {
+                    _thirdPersonTorchTipAnchor = _thirdPersonHeldVisual.transform.Find("TorchTipAnchor");
+                    _torchFlicker?.SetThirdPersonTipAnchor(_thirdPersonTorchTipAnchor);
                 }
                 if (usesLeft)
                 {
@@ -437,10 +446,40 @@ namespace EmberIsle.Gameplay
         public void SetThirdPersonFishingWait(bool waiting)
         {
             _isFishingWait = waiting;
+            if (!waiting && (_fishingPhase == FishingVisualPhase.Waiting || _fishingPhase == FishingVisualPhase.Biting))
+            {
+                _fishingPhase = FishingVisualPhase.None;
+            }
             if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
             {
                 _thirdPersonAnimator.SetBool(IsFishingWaitHash, waiting);
             }
+        }
+
+        public void SetThirdPersonFishingPhase(FishingVisualPhase phase)
+        {
+            _fishingPhase = phase;
+            bool waitPose = phase == FishingVisualPhase.Waiting || phase == FishingVisualPhase.Biting;
+            _isFishingWait = waitPose;
+            if (_thirdPersonAnimator != null && _thirdPersonAnimator.runtimeAnimatorController != null)
+            {
+                _thirdPersonAnimator.SetBool(IsFishingWaitHash, waitPose);
+            }
+            if (phase == FishingVisualPhase.Casting) TriggerThirdPersonAction(SurvivalActionAnim.FishCast);
+            else if (phase == FishingVisualPhase.Reeling) TriggerThirdPersonAction(SurvivalActionAnim.FishReel);
+        }
+
+        public Vector3 GetThirdPersonItemTipWorldPosition(float forwardDist = 0.95f, float upDist = 0.42f)
+        {
+            if (_thirdPersonHeldVisual != null)
+            {
+                return _thirdPersonHeldVisual.transform.TransformPoint(new Vector3(0f, upDist, forwardDist));
+            }
+            if (_thirdPersonPalmSocket != null)
+            {
+                return _thirdPersonPalmSocket.position + _thirdPersonPalmSocket.forward * forwardDist + _thirdPersonPalmSocket.up * upDist;
+            }
+            return _thirdPersonAvatarRoot != null ? _thirdPersonAvatarRoot.transform.position + Vector3.up * 1.45f : transform.position + Vector3.up * 1.45f;
         }
 
         public void TickThirdPersonMotion(float dt, float moveSpeedRatio, bool isSprinting, bool isGrounded = true, Vector3 worldVelocity = default, Vector3 worldWind = default, bool isCrouching = false, float verticalVelocity = 0f, bool justJumped = false, bool isSitting = false)
@@ -557,7 +596,11 @@ namespace EmberIsle.Gameplay
                 if (_currentMode != CameraViewMode.FirstPerson && _spineBone != null)
                 {
                     float pitch = _torsoPitchLean;
-                    float roll = Mathf.Clamp(_torsoRollLean + _turnBankRoll, -3.5f, 3.5f);
+                    // Damp procedural lateral roll & turn bank to zero during Layer 3 chops/attacks/fishing so back stays dead straight
+                    float attackRollDamp = (_attackLayerWeight > 0.05f || _fishingPhase != FishingVisualPhase.None)
+                        ? 1f - Mathf.Clamp01((Mathf.Max(_attackLayerWeight, _fishingPhase != FishingVisualPhase.None ? 1f : 0f) - 0.05f) / 0.15f)
+                        : 1f;
+                    float roll = Mathf.Clamp(_torsoRollLean + _turnBankRoll, -3.5f, 3.5f) * attackRollDamp;
                     if (Mathf.Abs(pitch) > 0.01f || Mathf.Abs(roll) > 0.01f)
                     {
                         Transform refParent = _thirdPersonAvatarRoot.transform.parent != null
@@ -570,6 +613,20 @@ namespace EmberIsle.Gameplay
                         ApplySpineLean(_chestBone, axisRight, axisFwd, pitch * 0.40f, roll * 0.40f);
                         ApplySpineLean(_upperChestBone, axisRight, axisFwd, pitch * 0.25f, roll * 0.25f);
                         ApplySpineLean(_neckBone, axisRight, axisFwd, -pitch * 0.35f, -roll * 0.25f);
+                    }
+                }
+
+                // 3P fishing rod bend/vibration overlay (zero-GC)
+                if (_currentMode != CameraViewMode.FirstPerson && _thirdPersonHeldVisual != null && (_fishingPhase == FishingVisualPhase.Biting || _fishingPhase == FishingVisualPhase.Reeling))
+                {
+                    float t = Time.time;
+                    if (_fishingPhase == FishingVisualPhase.Biting)
+                    {
+                        _thirdPersonHeldVisual.transform.localRotation *= Quaternion.Euler(14f + Mathf.Sin(t * 42f) * 3.8f, 0f, Mathf.Cos(t * 35f) * 2.4f);
+                    }
+                    else
+                    {
+                        _thirdPersonHeldVisual.transform.localRotation *= Quaternion.Euler(-18f + Mathf.Sin(t * 24f) * 5.0f, 0f, 0f);
                     }
                 }
 

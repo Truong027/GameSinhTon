@@ -590,6 +590,10 @@ namespace EmberIsle.Editor
                 case ItemMeshShape.CastawayJournal:
                     return Quaternion.Euler(-46f, -30f, -10f);
 
+                case ItemMeshShape.WoodenRaft:
+                case ItemMeshShape.ExplorerSailboat:
+                    return Quaternion.Euler(-22f, -38f, 0f);
+
                 case ItemMeshShape.RawMeat:
                 case ItemMeshShape.CookedMeat:
                 case ItemMeshShape.BurntMeat:

@@ -78,10 +78,17 @@ namespace EmberIsle.Core
         public float wallAvoidanceMaxPullback = 0.22f;
         public float wallAvoidanceSmoothTime = 0.08f;
 
-        [Header("Torch Lighting (ACES Filmic Night)")]
-        public float torchLightIntensityMin = 11.0f;
-        public float torchLightIntensityMax = 14.5f;
-        public float torchLightRange = 22.0f;
+        [Header("Torch Lighting (Smart Day/Night/Cave)")]
+        public float torchDayIntensityMin = 1.8f;
+        public float torchDayIntensityMax = 2.8f;
+        public float torchDayRange = 7.0f;
+        public float torchLightIntensityMin = 10.6f;
+        public float torchLightIntensityMax = 12.8f;
+        public float torchLightRange = 14.0f;
+        public float torchNightShadowStrength = 0.70f;
+        public float torchShadowBias = 0.05f;
+        public float torchShadowNormalBias = 0.45f;
+        public float torchShadowNearPlane = 0.30f;
         public float torchWorldLightIntensity = 6.5f;
         public float torchWorldLightRange = 11.0f;
         public float torchFlickerSpeed = 10.5f;

@@ -296,7 +296,27 @@ namespace EmberIsle.Core
         CoastalSmokedPlatter = 259,
         ReefKingSurfAndTurf = 260,
         RoyalTidepoolRamen = 261,
-        SovereignOceanFeast = 262
+        SovereignOceanFeast = 262,
+
+        // D. Boats & Ocean Exploration (2) — #264..#265
+        WoodenRaft = 263,
+        ExplorerSailboat = 264
+    }
+
+    public enum BoatKind
+    {
+        None = 0,
+        WoodenRaft = 1,
+        ExplorerSailboat = 2
+    }
+
+    public enum FishingVisualPhase
+    {
+        None = 0,
+        Casting = 1,
+        Waiting = 2,
+        Biting = 3,
+        Reeling = 4
     }
 
     public enum FoodBuffType

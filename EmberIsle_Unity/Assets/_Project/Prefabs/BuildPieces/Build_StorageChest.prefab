@@ -128,3 +128,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: daed2066480c5b74f8f2b3f34cbedea0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: EmberIsle.Gameplay::EmberIsle.Gameplay.StorageChestStation
+  _chestId: 
+  _chestTitle: Wooden Storage Chest
+  _slotCount: 16
+  _isWildernessLootChest: 0
+  _ownedByBoat: 0
+  _lootPool: []
+  _starterItems: []
+  _starterCounts: 
+  _snapshotEvent: {fileID: 11400000, guid: 7a483e665bdfd1d4f86df862378d4824, type: 2}
+  _actionEvent: {fileID: 11400000, guid: 41283bb8397550b4b82b96c0bbae560b, type: 2}

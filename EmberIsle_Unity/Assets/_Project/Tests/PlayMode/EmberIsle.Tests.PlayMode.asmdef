@@ -6,7 +6,9 @@
     "EmberIsle.Core",
     "EmberIsle.Gameplay",
     "EmberIsle.Narrative",
-    "EmberIsle.UI"
+    "EmberIsle.UI",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

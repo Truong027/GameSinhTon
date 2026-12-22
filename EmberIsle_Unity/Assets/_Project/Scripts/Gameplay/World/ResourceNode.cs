@@ -34,6 +34,9 @@ namespace EmberIsle.Gameplay
 
         public bool IsAlive => _hp > 0f && !_isFalling;
         public ResourceNodeKind NodeKind => _nodeKind;
+        public long ProceduralNodeHash { get; set; }
+        public int PoolPrefabIndex { get; set; } = -1;
+        public event System.Action<ResourceNode> OnNodeDepleted;
 
         public void Configure(
             ResourceNodeKind kind,
@@ -174,6 +177,28 @@ namespace EmberIsle.Gameplay
             for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = false;
             for (int i = 0; i < _renderers.Length; i++) _renderers[i].enabled = false;
             _respawnTimer = _respawnSeconds;
+            OnNodeDepleted?.Invoke(this);
+        }
+
+        public void ResetForPool(Vector3 position, Quaternion rotation, Vector3 scale, long nodeHash)
+        {
+            if (_colliders == null || _colliders.Length == 0) _colliders = GetComponentsInChildren<Collider>(true);
+            if (_renderers == null || _renderers.Length == 0) _renderers = GetComponentsInChildren<Renderer>(true);
+
+            transform.position = position;
+            transform.rotation = rotation;
+            transform.localScale = scale;
+            _baseRotation = rotation;
+            _baseScale = scale;
+            _hp = _maxHp;
+            _isFalling = false;
+            _fallTimer = 0f;
+            _hitShakeTimer = 0f;
+            _respawnTimer = 0f;
+            ProceduralNodeHash = nodeHash;
+            _sway?.SetPaused(false);
+            for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = true;
+            for (int i = 0; i < _renderers.Length; i++) _renderers[i].enabled = true;
         }
 
         private void RespawnNode()
@@ -232,6 +257,7 @@ namespace EmberIsle.Gameplay
             for (int i = 0; i < _colliders.Length; i++) _colliders[i].enabled = false;
             for (int i = 0; i < _renderers.Length; i++) _renderers[i].enabled = false;
             _respawnTimer = _respawnSeconds;
+            OnNodeDepleted?.Invoke(this);
         }
     }
 }

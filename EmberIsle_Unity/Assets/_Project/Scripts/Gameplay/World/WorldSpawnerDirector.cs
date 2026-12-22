@@ -15,6 +15,7 @@ namespace EmberIsle.Gameplay
         private GameSessionManager _session;
         private PlayerSurvivalController _player;
         private WorldExplorationManager _exploration;
+        private WorldChunkManager _chunkManager;
         private float _timer;
 
         public void Configure(GameObject stalkerPrefab, GameObject boarPrefab)
@@ -29,13 +30,20 @@ namespace EmberIsle.Gameplay
             _session = FindAnyObjectByType<GameSessionManager>();
             _player = FindAnyObjectByType<PlayerSurvivalController>();
             _exploration = FindAnyObjectByType<WorldExplorationManager>();
+            _chunkManager = FindAnyObjectByType<WorldChunkManager>();
         }
 
         private void Update()
         {
             if (_session != null && _session.IsPaused) return;
             if (_session != null && _session.ActiveMode != null && !_session.ActiveMode.spawnNightStalkers) return;
-            if (_dayNight == null || !_dayNight.IsNight || _stalkerPrefab == null || _player == null) return;
+            if (_dayNight == null || _stalkerPrefab == null || _player == null) return;
+            OpenWorldBiome curBio = _exploration != null ? _exploration.CurrentBiome : OpenWorldBiome.BeachMeadow;
+            if (curBio == OpenWorldBiome.SacredHeavenLand) return; // Sacred Heaven is monster-free
+
+            bool cursedTwilight = curBio == OpenWorldBiome.DarkCursedLand &&
+                (_dayNight.NormalizedTime >= 0.68f || _dayNight.NormalizedTime <= 0.26f);
+            if (!_dayNight.IsNight && !cursedTwilight) return;
 
             for (int i = _activeStalkers.Count - 1; i >= 0; i--)
             {
@@ -43,7 +51,7 @@ namespace EmberIsle.Gameplay
             }
 
             int cap = _dayNight.IsBloodMoon ? 6 : 3;
-            if (_exploration != null && _exploration.CurrentRegion == RegionId.AshenCaldera) cap += 2;
+            if (_exploration != null && (_exploration.CurrentRegion == RegionId.AshenCaldera || curBio == OpenWorldBiome.AshenCaldera || curBio == OpenWorldBiome.DarkCursedLand)) cap += 2;
             if (_activeStalkers.Count >= cap) return;
 
             _timer += Time.deltaTime;
@@ -56,13 +64,19 @@ namespace EmberIsle.Gameplay
 
         private void SpawnStalkerNearPlayer()
         {
-            float angle = Random.Range(0f, Mathf.PI * 2f);
-            float radius = Random.Range(15f, 22f);
-            Vector3 candidate = _player.transform.position + new Vector3(Mathf.Cos(angle) * radius, 12f, Mathf.Sin(angle) * radius);
-            if (Physics.Raycast(candidate, Vector3.down, out RaycastHit hit, 30f))
+            for (int attempt = 0; attempt < 4; attempt++)
             {
-                GameObject go = Instantiate(_stalkerPrefab, hit.point + Vector3.up * 0.2f, Quaternion.identity);
-                _activeStalkers.Add(go);
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                float radius = Random.Range(15f, 22f);
+                Vector3 candidate = _player.transform.position + new Vector3(Mathf.Cos(angle) * radius, 12f, Mathf.Sin(angle) * radius);
+                if (Physics.Raycast(candidate, Vector3.down, out RaycastHit hit, 36f))
+                {
+                    if (hit.point.y <= 0.35f) continue;
+                    if (_chunkManager != null && _chunkManager.IsSubmergedAtLocal(hit.point)) continue;
+                    GameObject go = Instantiate(_stalkerPrefab, hit.point + Vector3.up * 0.2f, Quaternion.identity);
+                    _activeStalkers.Add(go);
+                    return;
+                }
             }
         }
     }

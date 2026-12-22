@@ -44,6 +44,8 @@ Shader "EmberIsle/FoliageWind"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            float3 _WorldOriginOffset;
+
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
 
@@ -79,11 +81,12 @@ Shader "EmberIsle/FoliageWind"
 
             float3 ApplyWindWS(float3 worldPos, float2 uv)
             {
+                float3 phasePos = worldPos + _WorldOriginOffset;
                 float sway = uv.y * uv.y;
                 float t = _Time.y * _WindSpeed;
-                float gust = sin(t * 0.52 + worldPos.x * 0.14 + worldPos.z * 0.11) * 0.5 + 0.5;
-                float w1 = sin(t + worldPos.x * 0.72 + worldPos.z * 0.54);
-                float w2 = cos(t * 1.48 - worldPos.x * 0.42 + worldPos.z * 0.85);
+                float gust = sin(t * 0.52 + phasePos.x * 0.14 + phasePos.z * 0.11) * 0.5 + 0.5;
+                float w1 = sin(t + phasePos.x * 0.72 + phasePos.z * 0.54);
+                float w2 = cos(t * 1.48 - phasePos.x * 0.42 + phasePos.z * 0.85);
                 float amp = _WindStrength * (0.65 + gust * 0.75) * sway;
                 worldPos.x += (w1 * 0.72 + w2 * 0.28) * amp;
                 worldPos.z += (w2 * 0.65 - w1 * 0.35) * amp;
@@ -114,8 +117,9 @@ Shader "EmberIsle/FoliageWind"
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
                 clip(tex.a - _Cutoff);
 
-                // Subtle world-space botanical variation + root-to-tip warmth & AO
-                half patchNoise = (half)(sin(input.positionWS.x * 0.23 + input.positionWS.z * 0.17) * cos(input.positionWS.z * 0.29 - input.positionWS.x * 0.13) * 0.5 + 0.5);
+                // Subtle world-space botanical variation + root-to-tip warmth & AO (origin-invariant!)
+                float3 varPos = input.positionWS + _WorldOriginOffset;
+                half patchNoise = (half)(sin(varPos.x * 0.23 + varPos.z * 0.17) * cos(varPos.z * 0.29 - varPos.x * 0.13) * 0.5 + 0.5);
                 half3 varTint = lerp(half3(0.86h, 0.94h, 0.82h), _TipColor.rgb, patchNoise * _VariationStrength * 4.0h);
                 half rootAO = lerp(0.45h, 1.0h, saturate((half)input.uv.y * 1.45h));
                 half3 albedo = tex.rgb * lerp(half3(1, 1, 1), varTint, saturate((half)input.uv.y)) * rootAO;
@@ -183,6 +187,7 @@ Shader "EmberIsle/FoliageWind"
 
             float3 _LightDirection;
             float3 _LightPosition;
+            float3 _WorldOriginOffset;
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
@@ -212,11 +217,12 @@ Shader "EmberIsle/FoliageWind"
 
             float3 ApplyWindShadowWS(float3 worldPos, float2 uv)
             {
+                float3 phasePos = worldPos + _WorldOriginOffset;
                 float sway = uv.y * uv.y;
                 float t = _Time.y * _WindSpeed;
-                float gust = sin(t * 0.52 + worldPos.x * 0.14 + worldPos.z * 0.11) * 0.5 + 0.5;
-                float w1 = sin(t + worldPos.x * 0.72 + worldPos.z * 0.54);
-                float w2 = cos(t * 1.48 - worldPos.x * 0.42 + worldPos.z * 0.85);
+                float gust = sin(t * 0.52 + phasePos.x * 0.14 + phasePos.z * 0.11) * 0.5 + 0.5;
+                float w1 = sin(t + phasePos.x * 0.72 + phasePos.z * 0.54);
+                float w2 = cos(t * 1.48 - phasePos.x * 0.42 + phasePos.z * 0.85);
                 float amp = _WindStrength * (0.65 + gust * 0.75) * sway;
                 worldPos.x += (w1 * 0.72 + w2 * 0.28) * amp;
                 worldPos.z += (w2 * 0.65 - w1 * 0.35) * amp;
@@ -265,6 +271,7 @@ Shader "EmberIsle/FoliageWind"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            float3 _WorldOriginOffset;
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
             CBUFFER_START(UnityPerMaterial)
@@ -295,11 +302,12 @@ Shader "EmberIsle/FoliageWind"
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = TransformObjectToWorld(input.positionOS.xyz);
+                float3 phasePos = worldPos + _WorldOriginOffset;
                 float sway = input.uv.y * input.uv.y;
                 float t = _Time.y * _WindSpeed;
-                float gust = sin(t * 0.52 + worldPos.x * 0.14 + worldPos.z * 0.11) * 0.5 + 0.5;
-                float w1 = sin(t + worldPos.x * 0.72 + worldPos.z * 0.54);
-                float w2 = cos(t * 1.48 - worldPos.x * 0.42 + worldPos.z * 0.85);
+                float gust = sin(t * 0.52 + phasePos.x * 0.14 + phasePos.z * 0.11) * 0.5 + 0.5;
+                float w1 = sin(t + phasePos.x * 0.72 + phasePos.z * 0.54);
+                float w2 = cos(t * 1.48 - phasePos.x * 0.42 + phasePos.z * 0.85);
                 float amp = _WindStrength * (0.65 + gust * 0.75) * sway;
                 worldPos.x += (w1 * 0.72 + w2 * 0.28) * amp;
                 worldPos.z += (w2 * 0.65 - w1 * 0.35) * amp;
@@ -332,6 +340,7 @@ Shader "EmberIsle/FoliageWind"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            float3 _WorldOriginOffset;
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
 
             CBUFFER_START(UnityPerMaterial)
@@ -364,11 +373,12 @@ Shader "EmberIsle/FoliageWind"
                 Varyings output;
                 UNITY_SETUP_INSTANCE_ID(input);
                 float3 worldPos = TransformObjectToWorld(input.positionOS.xyz);
+                float3 phasePos = worldPos + _WorldOriginOffset;
                 float sway = input.uv.y * input.uv.y;
                 float t = _Time.y * _WindSpeed;
-                float gust = sin(t * 0.52 + worldPos.x * 0.14 + worldPos.z * 0.11) * 0.5 + 0.5;
-                float w1 = sin(t + worldPos.x * 0.72 + worldPos.z * 0.54);
-                float w2 = cos(t * 1.48 - worldPos.x * 0.42 + worldPos.z * 0.85);
+                float gust = sin(t * 0.52 + phasePos.x * 0.14 + phasePos.z * 0.11) * 0.5 + 0.5;
+                float w1 = sin(t + phasePos.x * 0.72 + phasePos.z * 0.54);
+                float w2 = cos(t * 1.48 - phasePos.x * 0.42 + phasePos.z * 0.85);
                 float amp = _WindStrength * (0.65 + gust * 0.75) * sway;
                 worldPos.x += (w1 * 0.72 + w2 * 0.28) * amp;
                 worldPos.z += (w2 * 0.65 - w1 * 0.35) * amp;

@@ -19,6 +19,7 @@ namespace EmberIsle.Editor
         public const string PropsFolder = "Assets/_Project/Art/Meshes/Items";
         public const string BuildPiecesFolder = "Assets/_Project/Art/Meshes/BuildPieces";
         public const string NodesFolder = "Assets/_Project/Art/Meshes/Nodes";
+        public const string BoatsFolder = "Assets/_Project/Art/Meshes/Boats";
         public const string Survivor3PControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_Survivor3P.controller";
         public const string FpArmsControllerPath = "Assets/_Project/Art/Meshes/Character/EmberIsle_FPArms.controller";
         public const string RightHandMaskPath = "Assets/_Project/Art/Meshes/Character/Mask_Survivor_RightHand.mask";
@@ -1107,6 +1108,29 @@ namespace EmberIsle.Editor
             }
 
             return true;
+        }
+
+        public static bool TryLoadBoatFbx(string boatName, Dictionary<PbrMatId, Material> pbrMats, out GameObject fbxPrefab)
+        {
+            fbxPrefab = null;
+            string fbxPath = $"{BoatsFolder}/{boatName}.fbx";
+            var importer = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
+            if (importer == null) return false;
+
+            bool changed = false;
+            if (importer.animationType != ModelImporterAnimationType.None) { importer.animationType = ModelImporterAnimationType.None; changed = true; }
+            if (importer.importCameras) { importer.importCameras = false; changed = true; }
+            if (importer.importLights) { importer.importLights = false; changed = true; }
+            if (importer.importNormals != ModelImporterNormals.Import) { importer.importNormals = ModelImporterNormals.Import; changed = true; }
+            if (importer.importTangents != ModelImporterTangents.CalculateMikk) { importer.importTangents = ModelImporterTangents.CalculateMikk; changed = true; }
+            if (!importer.isReadable) { importer.isReadable = true; changed = true; }
+            if (importer.materialImportMode != ModelImporterMaterialImportMode.ImportViaMaterialDescription) { importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription; changed = true; }
+            if (importer.materialLocation != ModelImporterMaterialLocation.InPrefab) { importer.materialLocation = ModelImporterMaterialLocation.InPrefab; changed = true; }
+            if (RemapPbrMaterials(importer, pbrMats)) changed = true;
+            if (changed) importer.SaveAndReimport();
+
+            fbxPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
+            return fbxPrefab != null;
         }
 
         private static bool TryResolveMappedMaterial(string matName, Dictionary<PbrMatId, Material> pbrMats, out Material mat)

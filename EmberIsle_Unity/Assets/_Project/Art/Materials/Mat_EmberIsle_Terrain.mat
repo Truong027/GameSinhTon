@@ -14,7 +14,7 @@ Material:
   m_ValidKeywords: []
   m_InvalidKeywords: []
   m_LightmapFlags: 4
-  m_EnableInstancingVariants: 0
+  m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
   m_CustomRenderQueue: -1
   stringTagMap: {}
@@ -23,6 +23,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _AlbedoArray:
+        m_Texture: {fileID: 18700000, guid: 3ff95a1f32163a640a4d94ddcaab6dcb, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _ForestMap:
         m_Texture: {fileID: 2800000, guid: 9662f88773e115e4b99b2ff5fcd2a294, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -45,6 +49,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _GrassNormal:
         m_Texture: {fileID: 2800000, guid: 0783f2e7c139afe4797e49dc62660120, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MaskArray:
+        m_Texture: {fileID: 18700000, guid: 6d2935976b9d85248827b802bebd5972, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NormalArray:
+        m_Texture: {fileID: 18700000, guid: ad94809825025204195d25c1b7e28a19, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RockMap:
@@ -73,15 +85,22 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _DrySmoothnessCap: 0.16
-    - _MacroTiling: 0.065
-    - _NormalStrength: 1.18
-    - _Tiling: 0.26
+    - _DrySmoothnessCap: 0.26
+    - _MacroTiling: 0.036
+    - _MidTiling: 0.13
+    - _NormalStrength: 1.38
+    - _Tiling: 0.34
     - _WetShoreHeight: 1.25
     m_Colors:
-    - _ForestTint: {r: 1.18, g: 1.12, b: 1.02, a: 1}
-    - _GrassTint: {r: 1.06, g: 1.14, b: 0.96, a: 1}
-    - _RockTint: {r: 1.08, g: 1.1, b: 1.12, a: 1}
-    - _SandTint: {r: 1.06, g: 1.03, b: 0.96, a: 1}
+    - _CaveTint: {r: 0.96, g: 0.98, b: 1.04, a: 1}
+    - _DarkObsidianTint: {r: 0.94, g: 0.84, b: 1.06, a: 1}
+    - _ForestTint: {r: 1.14, g: 1.08, b: 0.98, a: 1}
+    - _GrassTint: {r: 1.02, g: 1.1, b: 0.92, a: 1}
+    - _LoamTint: {r: 1.08, g: 1.02, b: 0.95, a: 1}
+    - _MudTint: {r: 0.94, g: 0.96, b: 0.88, a: 1}
+    - _RockTint: {r: 1.04, g: 1.06, b: 1.1, a: 1}
+    - _SacredMarbleTint: {r: 1.08, g: 1.05, b: 0.96, a: 1}
+    - _SandTint: {r: 1.04, g: 1.01, b: 0.94, a: 1}
+    - _TempleTint: {r: 1.06, g: 0.98, b: 0.86, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
