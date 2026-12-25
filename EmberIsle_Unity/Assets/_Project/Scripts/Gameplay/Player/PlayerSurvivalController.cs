@@ -335,6 +335,7 @@ namespace EmberIsle.Gameplay
             SurvivalActionAnim actionAnim = ResolveActionAnimForItem(item);
             _viewmodelRig?.TriggerActionSwing(actionAnim);
             _characterSync?.TriggerThirdPersonAction(actionAnim);
+            _sfx?.PlaySfx(SfxKind.ToolSwing, transform.position + Vector3.up * 1.4f, 0.42f);
 
             if (!Vitals.TryConsumeStamina(6f))
             {
@@ -381,11 +382,14 @@ namespace EmberIsle.Gameplay
                 }
                 else if (_excavator != null && _excavator.TryExcavateTerrain(hit, item, this, out _))
                 {
-                    float imp = _feelConfig != null ? _feelConfig.chopImpulseStrength : 0.18f;
+                    float imp = _excavator.LastImpactImpulse > 0.01f
+                        ? _excavator.LastImpactImpulse
+                        : (_feelConfig != null ? _feelConfig.chopImpulseStrength : 0.18f);
                     _fps.TriggerImpulse(imp);
                     if (item != null && item.hasDurability)
                     {
-                        bool broke = Inventory.ConsumeDurability(SelectedHotbarIndex, 1.8f);
+                        float wear = _excavator.LastHitDealtPartialDamage ? 0.9f : 1.8f;
+                        bool broke = Inventory.ConsumeDurability(SelectedHotbarIndex, wear);
                         if (broke) ShowToast($"{item.displayName} broke!");
                     }
                 }

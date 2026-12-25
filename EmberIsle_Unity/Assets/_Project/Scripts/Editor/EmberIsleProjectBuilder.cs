@@ -58,6 +58,7 @@ namespace EmberIsle.Editor
 
             // 1. Import PBR & VFX textures cleanly and build Material Library
             Dictionary<PbrMatId, Material> pbrMats = BuildPbrMaterialLibrary();
+            EmberIsleAssetImporter.ConfigureMusicImporters();
             EmberIsleAssetImporter.ConfigureCharacterImporters(pbrMats, out GameObject masterCharFbx, out GameObject fpArmsFbx);
             EmberIsleAssetImporter.BuildOrUpdateAnimatorControllers(masterCharFbx, fpArmsFbx, out RuntimeAnimatorController survivor3PCtrl, out RuntimeAnimatorController fpArmsCtrl);
             Cubemap studioCubemap = LoadOrCreateStudioCubemap();
@@ -1376,6 +1377,203 @@ namespace EmberIsle.Editor
             };
         }
 
+        private static SoundscapeConfigSO BuildOrUpdateSoundscapeConfig()
+        {
+            string dir = Root + "/Config/Audio";
+            if (!AssetDatabase.IsValidFolder(dir))
+            {
+                AssetDatabase.CreateFolder(Root + "/Config", "Audio");
+            }
+            string path = dir + "/SoundscapeConfig.asset";
+            var cfg = AssetDatabase.LoadAssetAtPath<SoundscapeConfigSO>(path);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<SoundscapeConfigSO>();
+                AssetDatabase.CreateAsset(cfg, path);
+            }
+            cfg.dayExplorationMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Music/Music_DayExploration.wav");
+            cfg.nightMysteryMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Music/Music_NightMystery.wav");
+            cfg.caveDepthsMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Music/Music_CaveDepths.wav");
+            cfg.bloodMoonCombatMusic = AssetDatabase.LoadAssetAtPath<AudioClip>(Root + "/Art/Audio/Music/Music_BloodMoonCombat.wav");
+            EditorUtility.SetDirty(cfg);
+            return cfg;
+        }
+
+        private static Material CreateGlisteningOreMaterial(string matName, Material templateMat, Color baseColor, Color glintColor, float metallic, float smoothness, float emissionIntensity)
+        {
+            string path = $"{Root}/Art/Materials/{matName}.mat";
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(lit);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else if (mat.shader != lit)
+            {
+                mat.shader = lit;
+            }
+            if (templateMat != null)
+            {
+                Texture baseMap = templateMat.GetTexture("_BaseMap");
+                Texture bumpMap = templateMat.GetTexture("_BumpMap");
+                Texture metalGloss = templateMat.GetTexture("_MetallicGlossMap");
+                if (baseMap != null) mat.SetTexture("_BaseMap", baseMap);
+                if (bumpMap != null)
+                {
+                    mat.SetTexture("_BumpMap", bumpMap);
+                    mat.SetFloat("_BumpScale", templateMat.HasProperty("_BumpScale") ? templateMat.GetFloat("_BumpScale") : 1.1f);
+                    mat.EnableKeyword("_NORMALMAP");
+                }
+                if (metalGloss != null)
+                {
+                    mat.SetTexture("_MetallicGlossMap", metalGloss);
+                    mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                }
+            }
+            mat.SetColor("_BaseColor", baseColor);
+            mat.SetFloat("_Metallic", metallic);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.enableInstancing = true;
+            if (emissionIntensity > 0.001f)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", glintColor * emissionIntensity);
+            }
+            else
+            {
+                mat.DisableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", Color.black);
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Mesh BuildFacetedOreClusterMesh(string name, int seed, int shardCount, float baseRadius, float heightScale)
+        {
+            string meshPath = $"{Root}/Art/Meshes/Nodes/Mesh_{name}.asset";
+            var rng = new System.Random(seed);
+            var verts = new List<Vector3>();
+            var norms = new List<Vector3>();
+            var uvs = new List<Vector2>();
+            var trisHost = new List<int>();
+            var trisOre = new List<int>();
+
+            void AddPolyPrism(Vector3 offset, Quaternion rot, float rad, float h, int sides, bool isOre)
+            {
+                List<int> target = isOre ? trisOre : trisHost;
+                Vector3 apex = offset + rot * new Vector3(0f, h, 0f);
+                Vector3 baseCenter = offset + rot * new Vector3(0f, -rad * 0.25f, 0f);
+                for (int s = 0; s < sides; s++)
+                {
+                    float a0 = (s / (float)sides) * Mathf.PI * 2f;
+                    float a1 = ((s + 1) / (float)sides) * Mathf.PI * 2f;
+                    float r0 = rad * (0.85f + (float)rng.NextDouble() * 0.30f);
+                    float r1 = rad * (0.85f + (float)rng.NextDouble() * 0.30f);
+                    Vector3 p0 = offset + rot * new Vector3(Mathf.Cos(a0) * r0, 0f, Mathf.Sin(a0) * r0);
+                    Vector3 p1 = offset + rot * new Vector3(Mathf.Cos(a1) * r1, 0f, Mathf.Sin(a1) * r1);
+                    Vector3 m0 = offset + rot * new Vector3(Mathf.Cos(a0) * r0 * 0.62f, h * 0.56f, Mathf.Sin(a0) * r0 * 0.62f);
+                    Vector3 m1 = offset + rot * new Vector3(Mathf.Cos(a1) * r1 * 0.62f, h * 0.56f, Mathf.Sin(a1) * r1 * 0.62f);
+
+                    AddFlatTri(p0, m1, p1, target);
+                    AddFlatTri(p0, m0, m1, target);
+                    AddFlatTri(m0, apex, m1, target);
+                    AddFlatTri(p0, p1, baseCenter, target);
+                }
+            }
+
+            void AddFlatTri(Vector3 a, Vector3 b, Vector3 c, List<int> list)
+            {
+                int i = verts.Count;
+                Vector3 n = Vector3.Cross(b - a, c - a).normalized;
+                verts.Add(a); verts.Add(b); verts.Add(c);
+                norms.Add(n); norms.Add(n); norms.Add(n);
+                uvs.Add(new Vector2(0f, 0f)); uvs.Add(new Vector2(1f, 0f)); uvs.Add(new Vector2(0.5f, 1f));
+                list.Add(i); list.Add(i + 1); list.Add(i + 2);
+            }
+
+            // Host cave boulder base
+            AddPolyPrism(Vector3.zero, Quaternion.identity, baseRadius, baseRadius * 0.85f, 7, isOre: false);
+            // Protruding glistening mineral shards / ore nodules
+            for (int k = 0; k < shardCount; k++)
+            {
+                float ang = (k / (float)shardCount) * Mathf.PI * 2f + (float)rng.NextDouble() * 0.45f;
+                float dist = baseRadius * (0.28f + (float)rng.NextDouble() * 0.35f);
+                Vector3 pos = new Vector3(Mathf.Cos(ang) * dist, baseRadius * 0.22f, Mathf.Sin(ang) * dist);
+                Quaternion tilt = Quaternion.Euler((float)(rng.NextDouble() * 44f - 22f), ang * Mathf.Rad2Deg, (float)(rng.NextDouble() * 44f - 22f));
+                float r = baseRadius * (0.24f + (float)rng.NextDouble() * 0.14f);
+                float h = baseRadius * heightScale * (0.65f + (float)rng.NextDouble() * 0.55f);
+                AddPolyPrism(pos, tilt, r, h, 5, isOre: true);
+            }
+
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
+            if (mesh == null)
+            {
+                mesh = new Mesh();
+                AssetDatabase.CreateAsset(mesh, meshPath);
+            }
+            mesh.Clear();
+            mesh.name = name;
+            mesh.SetVertices(verts);
+            mesh.SetNormals(norms);
+            mesh.SetUVs(0, uvs);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(trisHost, 0);
+            mesh.SetTriangles(trisOre, 1);
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+        }
+
+        private static GameObject[] BuildDeepOreVeinPrefabs(Dictionary<string, ItemDataSO> items, Dictionary<PbrMatId, Material> pbrMats)
+        {
+            pbrMats.TryGetValue(PbrMatId.StoneFlint, out Material stoneTpl);
+            pbrMats.TryGetValue(PbrMatId.IronOre, out Material ironTpl);
+            pbrMats.TryGetValue(PbrMatId.CrystalGem, out Material crystalTpl);
+            Material hostRock = CreateGlisteningOreMaterial("Mat_PBR_DeepHostRock", stoneTpl, new Color(0.28f, 0.30f, 0.34f), Color.black, 0.0f, 0.24f, 0f);
+            var specs = new[]
+            {
+                (id: "DeepCoalVein",     tpl: stoneTpl,   drop: "Coal",       bonus: "FlintStone",   hp: 42f, col: new Color(0.18f, 0.18f, 0.21f), glint: new Color(0.32f, 0.28f, 0.22f), met: 0.15f, sm: 0.36f, em: 0.06f, shards: 5, hScale: 0.78f),
+                (id: "DeepCopperVein",   tpl: ironTpl,    drop: "CopperOre",  bonus: "SaltCrystal",  hp: 54f, col: new Color(0.86f, 0.48f, 0.28f), glint: new Color(0.96f, 0.58f, 0.32f), met: 0.78f, sm: 0.58f, em: 0.18f, shards: 6, hScale: 0.85f),
+                (id: "DeepIronVein",     tpl: ironTpl,    drop: "IronOre",    bonus: "Sulfur",       hp: 68f, col: new Color(0.68f, 0.72f, 0.76f), glint: new Color(0.78f, 0.84f, 0.90f), met: 0.82f, sm: 0.62f, em: 0.20f, shards: 6, hScale: 0.90f),
+                (id: "SilverQuartzVein", tpl: ironTpl,    drop: "SilverOre",  bonus: "Quartz",       hp: 78f, col: new Color(0.88f, 0.92f, 0.98f), glint: new Color(0.85f, 0.92f, 1.00f), met: 0.72f, sm: 0.78f, em: 0.48f, shards: 7, hScale: 1.15f),
+                (id: "GoldVein",         tpl: ironTpl,    drop: "GoldOre",    bonus: "Quartz",       hp: 88f, col: new Color(1.00f, 0.80f, 0.26f), glint: new Color(1.00f, 0.84f, 0.32f), met: 0.92f, sm: 0.76f, em: 0.38f, shards: 6, hScale: 0.95f),
+                (id: "GemClusterVein",   tpl: crystalTpl, drop: "EmeraldGem", bonus: "RubyGem",      hp: 96f, col: new Color(0.20f, 0.92f, 0.60f), glint: new Color(0.28f, 1.00f, 0.70f), met: 0.25f, sm: 0.90f, em: 0.95f, shards: 8, hScale: 1.32f),
+                (id: "ObsidianShardVein",tpl: crystalTpl, drop: "Obsidian",   bonus: "AncientShard", hp: 112f,col: new Color(0.30f, 0.18f, 0.48f), glint: new Color(0.68f, 0.34f, 1.00f), met: 0.40f, sm: 0.86f, em: 0.88f, shards: 7, hScale: 1.38f)
+            };
+
+            var prefabs = new GameObject[specs.Length];
+            for (int i = 0; i < specs.Length; i++)
+            {
+                var sp = specs[i];
+                string path = $"{Root}/Prefabs/Nodes/Node_{sp.id}.prefab";
+                Material oreMat = CreateGlisteningOreMaterial($"Mat_PBR_OreGlint_{sp.id}", sp.tpl, sp.col, sp.glint, sp.met, sp.sm, sp.em);
+                Mesh mesh = BuildFacetedOreClusterMesh(sp.id, 9101 + i * 211, sp.shards, 0.78f, sp.hScale);
+
+                var go = new GameObject($"Node_{sp.id}");
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterials = new[] { hostRock, oreMat };
+                var col = go.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 0.48f, 0f);
+                col.size = new Vector3(1.55f, 1.25f, 1.55f);
+
+                ItemDataSO dropItem = items.TryGetValue(sp.drop, out var di) ? di : null;
+                ItemDataSO bonusItem = items.TryGetValue(sp.bonus, out var bi) ? bi : null;
+                go.AddComponent<ResourceNode>().Configure(
+                    ResourceNodeKind.IronVein,
+                    sp.hp,
+                    dropItem,
+                    2,
+                    bonusItem,
+                    1,
+                    false);
+
+                prefabs[i] = PrefabUtility.SaveAsPrefabAsset(go, path);
+                Object.DestroyImmediate(go);
+            }
+            return prefabs;
+        }
+
         private static GameObject BuildArticulatedBoarPrefab(ItemDataSO drop, Dictionary<PbrMatId, Material> pbrMats)
         {
             string path = $"{Root}/Prefabs/Creatures/Creature_WildBoar.prefab";
@@ -2411,15 +2609,10 @@ namespace EmberIsle.Editor
             managersGo.AddComponent<NarrativeManager>().ConfigureRuntime(inkAsset, narrativeEv, allItemsArr);
             managersGo.AddComponent<SaveLoadManager>().Configure(allItemsArr, toastEv, woodenRaftPrefab, explorerSailboatPrefab);
             FloatingOriginManager floatingOrigin = managersGo.AddComponent<FloatingOriginManager>();
-            GameObject[] undergroundOrePrefabs =
-            {
-                nodePrefabs.Length > 1 ? nodePrefabs[1] : null, // FlintBoulder
-                nodePrefabs.Length > 2 ? nodePrefabs[2] : null, // IronVein
-                nodePrefabs.Length > 4 ? nodePrefabs[4] : null, // MushroomCluster
-                nodePrefabs.Length > 5 ? nodePrefabs[5] : null, // CopperVein
-                nodePrefabs.Length > 6 ? nodePrefabs[6] : null  // CoalVein
-            };
-            managersGo.AddComponent<WorldChunkManager>().Configure(terrainMat, islandGo, oceanGo.transform, undergroundOrePrefabs, WorldTerrainConfig.CanonicalSeed);
+            GameObject[] deepOrePrefabs = BuildDeepOreVeinPrefabs(items, pbrMats);
+            SoundscapeConfigSO soundscapeConfig = BuildOrUpdateSoundscapeConfig();
+            managersGo.AddComponent<DynamicSoundscapeManager>().Configure(soundscapeConfig);
+            managersGo.AddComponent<WorldChunkManager>().Configure(terrainMat, islandGo, oceanGo.transform, deepOrePrefabs, WorldTerrainConfig.CanonicalSeed);
 
             // Wave 3: Chunk-based random vegetation & Zero-GC GPU-instanced foliage (Grass, Fern, DryGrass)
             Mesh instGrassMesh = SaveMeshAsset(ProceduralItemMeshGenerator.BuildSingleGrassTuftMesh(out _), Root + "/Art/Meshes/Mesh_Instanced_GrassTuft.asset");

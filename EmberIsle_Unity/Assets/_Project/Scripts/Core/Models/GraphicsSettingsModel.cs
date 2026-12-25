@@ -27,6 +27,24 @@ namespace EmberIsle.Core
         public int vSyncCount;
         public int targetFrameRate;
 
+        // v35b Audio Mixer Bus Volumes (0..1, backward-compatible via hasAudioVolumes)
+        public bool hasAudioVolumes;
+        public float masterVolume;
+        public float musicVolume;
+        public float sfxVolume;
+        public float ambienceVolume;
+        public float uiVolume;
+
+        public static void ApplyDefaultAudioVolumes(ref GraphicsSettingsData d)
+        {
+            d.hasAudioVolumes = true;
+            d.masterVolume = 1.00f;
+            d.musicVolume = 0.65f;
+            d.sfxVolume = 0.90f;
+            d.ambienceVolume = 0.80f;
+            d.uiVolume = 0.85f;
+        }
+
         public GraphicsSettingsData Sanitized()
         {
             detailedChunkRadius = Mathf.Clamp(detailedChunkRadius, 3, 7);
@@ -40,6 +58,18 @@ namespace EmberIsle.Core
             if (targetFrameRate != -1 && targetFrameRate != 30 && targetFrameRate != 60 && targetFrameRate != 120)
             {
                 targetFrameRate = 60;
+            }
+            if (!hasAudioVolumes)
+            {
+                ApplyDefaultAudioVolumes(ref this);
+            }
+            else
+            {
+                masterVolume = Mathf.Clamp01(masterVolume);
+                musicVolume = Mathf.Clamp01(musicVolume);
+                sfxVolume = Mathf.Clamp01(sfxVolume);
+                ambienceVolume = Mathf.Clamp01(ambienceVolume);
+                uiVolume = Mathf.Clamp01(uiVolume);
             }
             return this;
         }
@@ -66,7 +96,13 @@ namespace EmberIsle.Core
                         foliageDensity = 0.40f,
                         postProcessingEnabled = false,
                         vSyncCount = 0,
-                        targetFrameRate = 60
+                        targetFrameRate = 60,
+                        hasAudioVolumes = true,
+                        masterVolume = 1.00f,
+                        musicVolume = 0.65f,
+                        sfxVolume = 0.90f,
+                        ambienceVolume = 0.80f,
+                        uiVolume = 0.85f
                     };
                 case GraphicsQualityPreset.High:
                     return new GraphicsSettingsData
@@ -81,7 +117,13 @@ namespace EmberIsle.Core
                         foliageDensity = 1.00f,
                         postProcessingEnabled = true,
                         vSyncCount = 1,
-                        targetFrameRate = 120
+                        targetFrameRate = 120,
+                        hasAudioVolumes = true,
+                        masterVolume = 1.00f,
+                        musicVolume = 0.65f,
+                        sfxVolume = 0.90f,
+                        ambienceVolume = 0.80f,
+                        uiVolume = 0.85f
                     };
                 case GraphicsQualityPreset.Ultra:
                     return new GraphicsSettingsData
@@ -96,7 +138,13 @@ namespace EmberIsle.Core
                         foliageDensity = 1.00f,
                         postProcessingEnabled = true,
                         vSyncCount = 0,
-                        targetFrameRate = -1
+                        targetFrameRate = -1,
+                        hasAudioVolumes = true,
+                        masterVolume = 1.00f,
+                        musicVolume = 0.65f,
+                        sfxVolume = 0.90f,
+                        ambienceVolume = 0.80f,
+                        uiVolume = 0.85f
                     };
                 default:
                     return new GraphicsSettingsData
@@ -111,7 +159,13 @@ namespace EmberIsle.Core
                         foliageDensity = 0.75f,
                         postProcessingEnabled = true,
                         vSyncCount = 1,
-                        targetFrameRate = 60
+                        targetFrameRate = 60,
+                        hasAudioVolumes = true,
+                        masterVolume = 1.00f,
+                        musicVolume = 0.65f,
+                        sfxVolume = 0.90f,
+                        ambienceVolume = 0.80f,
+                        uiVolume = 0.85f
                     };
             }
         }

@@ -20,6 +20,7 @@ namespace EmberIsle.Gameplay
         private GameSessionManager _session;
         private BaseBuildingController _building;
         private ChunkVegetationStreamer _vegStreamer;
+        private VoxelExcavationController _excavator;
         private Renderer _lastHighlightedRenderer;
         private MaterialPropertyBlock _mpb;
         private static readonly ProfilerMarker InteractRayMarker = new ProfilerMarker("EmberIsle.InteractionRay");
@@ -46,6 +47,8 @@ namespace EmberIsle.Gameplay
             _session = FindAnyObjectByType<GameSessionManager>();
             _building = GetComponent<BaseBuildingController>();
             _vegStreamer = FindAnyObjectByType<ChunkVegetationStreamer>();
+            _excavator = GetComponent<VoxelExcavationController>();
+            if (_excavator == null) _excavator = FindAnyObjectByType<VoxelExcavationController>();
             _mpb = new MaterialPropertyBlock();
         }
 
@@ -73,8 +76,9 @@ namespace EmberIsle.Gameplay
             IInteractable target = null;
             IWorldBadgeSource badgeSource = null;
             Renderer targetRenderer = null;
+            bool hasHit = Physics.Raycast(_cameraTransform.position, _cameraTransform.forward, out RaycastHit hit, _maxBadgeDistance);
 
-            if (Physics.Raycast(_cameraTransform.position, _cameraTransform.forward, out RaycastHit hit, _maxBadgeDistance))
+            if (hasHit)
             {
                 badgeSource = hit.collider.GetComponentInParent<IWorldBadgeSource>();
                 if (hit.distance <= _maxInteractDistance)
@@ -99,6 +103,12 @@ namespace EmberIsle.Gameplay
                 {
                     _lastBadgeVisible = badge.visible;
                     _worldBadgeChannel?.Raise(badge);
+                }
+                else if (hasHit && hit.distance <= _maxInteractDistance + 0.5f && _excavator != null &&
+                         _excavator.TryGetExcavationWorldBadge(hit, _collector.ActiveHeldItem, out WorldBadgeSnapshot digBadge))
+                {
+                    _lastBadgeVisible = digBadge.visible;
+                    _worldBadgeChannel?.Raise(digBadge);
                 }
                 else if (_lastBadgeVisible)
                 {

@@ -5724,6 +5724,318 @@ namespace EmberIsle.Tests.PlayMode
             Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v34c tools showcase/bait playtest.");
         }
 
+        [UnityTest]
+        public IEnumerator Playtest_V35_DeepOreMining_AndProAudioAcoustics()
+        {
+            yield return LoadSceneAndStartSession();
+
+            const string outDir = @"E:\GameNew\.local_scratch\v35";
+            System.IO.Directory.CreateDirectory(outDir);
+
+            void SaveCamPng(Camera cam, string fileName)
+            {
+                if (cam == null) return;
+                int w = 1280, h = 720;
+                RenderTexture rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+                RenderTexture prevTarget = cam.targetTexture;
+                RenderTexture prevActive = RenderTexture.active;
+                cam.targetTexture = rt;
+                cam.Render();
+                RenderTexture.active = rt;
+                Texture2D tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                tex.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(outDir, fileName), tex.EncodeToPNG());
+                cam.targetTexture = prevTarget;
+                RenderTexture.active = prevActive;
+                Object.Destroy(tex);
+                rt.Release();
+                Object.Destroy(rt);
+            }
+
+            void SaveCamWithUiPng(Camera cam, string fileName)
+            {
+                if (cam == null) return;
+                Canvas[] canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                var prevModes = new RenderMode[canvases.Length];
+                var prevCams = new Camera[canvases.Length];
+                var prevPlanes = new float[canvases.Length];
+                for (int i = 0; i < canvases.Length; i++)
+                {
+                    prevModes[i] = canvases[i].renderMode;
+                    prevCams[i] = canvases[i].worldCamera;
+                    prevPlanes[i] = canvases[i].planeDistance;
+                    canvases[i].renderMode = RenderMode.ScreenSpaceCamera;
+                    canvases[i].worldCamera = cam;
+                    canvases[i].planeDistance = 0.2f;
+                }
+                try
+                {
+                    Canvas.ForceUpdateCanvases();
+                    SaveCamPng(cam, fileName);
+                }
+                finally
+                {
+                    for (int i = 0; i < canvases.Length; i++)
+                    {
+                        if (canvases[i] == null) continue;
+                        canvases[i].renderMode = prevModes[i];
+                        canvases[i].worldCamera = prevCams[i];
+                        canvases[i].planeDistance = prevPlanes[i];
+                    }
+                    Canvas.ForceUpdateCanvases();
+                }
+            }
+
+            PlayerSurvivalController player = Object.FindAnyObjectByType<PlayerSurvivalController>();
+            FirstPersonController fps = Object.FindAnyObjectByType<FirstPersonController>();
+            VoxelExcavationController excavator = Object.FindAnyObjectByType<VoxelExcavationController>();
+            WorldChunkManager chunkMgr = Object.FindAnyObjectByType<WorldChunkManager>();
+            AudioManager audioMgr = Object.FindAnyObjectByType<AudioManager>();
+            DynamicSoundscapeManager soundscape = Object.FindAnyObjectByType<DynamicSoundscapeManager>();
+            GameSessionManager session = Object.FindAnyObjectByType<GameSessionManager>();
+            ViewmodelRigController vmRig = Object.FindAnyObjectByType<ViewmodelRigController>();
+            CharacterAppearanceSync charSync = Object.FindAnyObjectByType<CharacterAppearanceSync>();
+            DayNightController dayNight = Object.FindAnyObjectByType<DayNightController>();
+            Camera mainCam = Camera.main;
+
+            Assert.IsNotNull(player);
+            Assert.IsNotNull(fps);
+            Assert.IsNotNull(excavator);
+            Assert.IsNotNull(chunkMgr);
+            Assert.IsNotNull(audioMgr);
+            Assert.IsNotNull(soundscape);
+            Assert.IsNotNull(session);
+            Assert.IsNotNull(mainCam);
+
+            ItemDataSO LoadItem(string id)
+            {
+                ItemDataSO[] all = Resources.FindObjectsOfTypeAll<ItemDataSO>();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    if (all[i] != null && all[i].itemId == id) return all[i];
+                }
+                return null;
+            }
+
+            ItemDataSO woodShovel = LoadItem("WoodShovel");
+            ItemDataSO stonePick = LoadItem("StonePickaxe");
+            ItemDataSO steelPick = LoadItem("SteelPickaxe");
+            ItemDataSO torch = LoadItem("Torch");
+            Assert.IsNotNull(woodShovel);
+            Assert.IsNotNull(stonePick);
+            Assert.IsNotNull(steelPick);
+            Assert.IsNotNull(torch);
+
+            bool prevFree = chunkMgr.IsFreeProceduralMode;
+            bool prevFps = fps.enabled;
+            bool prevPlayer = player.enabled;
+            Transform origParent = mainCam.transform.parent;
+            Vector3 origLocalPos = mainCam.transform.localPosition;
+            Quaternion origLocalRot = mainCam.transform.localRotation;
+            GraphicsSettingsData prevGfx = session.CurrentGraphicsSettings;
+            GameObject caveLightGo = null;
+
+            try
+            {
+                fps.enabled = false;
+                player.enabled = false;
+
+                player.Inventory.SetSlotDirect(0, woodShovel, 1, 100f);
+                player.Inventory.SetSlotDirect(1, stonePick, 1, 100f);
+                player.Inventory.SetSlotDirect(2, steelPick, 1, 100f);
+                player.Inventory.SetSlotDirect(3, torch, 1, 100f);
+
+                // 1. Free procedural DenseForest site: test multi-hit WoodShovel + Stone block + WorldBadge
+                int seed = 884217;
+                chunkMgr.ConfigureFreeProceduralMode(true, seed);
+                Vector3 forestW = BiomeFieldSampler.FindBiomeSpot(seed, OpenWorldBiome.DenseForest, 260f, 2200f, 1.5f, 180f);
+                float surfY = WorldDensitySampler.SampleSurfaceHeight(forestW.x, forestW.z, seed);
+                Vector3 localStart = chunkMgr.ToLocalPosition(new Vector3(forestW.x, surfY + 1.5f, forestW.z));
+                chunkMgr.EnsureChunksReadyAround(localStart, detailedRadius: 2, includeUnderground: true);
+                fps.TeleportTo(localStart);
+                if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+                yield return null;
+
+                player.SelectHotbar(0);
+                vmRig?.SetEquippedItem(woodShovel);
+                charSync?.SetThirdPersonEquippedItem(woodShovel);
+
+                Assert.IsTrue(Physics.Raycast(new Vector3(localStart.x, localStart.y + 8f, localStart.z + 2.2f), Vector3.down, out RaycastHit surfHit, 25f),
+                    "Expected Marching Cubes surface collider for multi-hit shovel test.");
+                bool hit1 = excavator.TryExcavateTerrain(surfHit, woodShovel, player, out _);
+                Assert.IsTrue(hit1 && excavator.LastHitDealtPartialDamage, "WoodShovel hit 1 on Soil must deal partial durability damage.");
+                Assert.Greater(excavator.CurrentCellProgress01, 0.2f);
+                Assert.Less(excavator.CurrentCellProgress01, 1.0f);
+                bool hit2 = excavator.TryExcavateTerrain(surfHit, woodShovel, player, out _);
+                Assert.IsTrue(hit2 && !excavator.LastHitDealtPartialDamage, "WoodShovel hit 2 on Soil must break and carve the cell.");
+
+                // Carve pocket down into Stone stratum and verify Shovel blocked + WorldBadge visible
+                float obDepth = VoxelStrataClassifier.GetOverburdenThickness(BiomeFieldSampler.Sample(forestW.x, forestW.z, seed).biome, forestW.x, forestW.z, seed);
+                Vector3 rockWorld = new Vector3(forestW.x, surfY - obDepth - 2.6f, forestW.z);
+                Vector3 rockLocal = chunkMgr.ToLocalPosition(rockWorld);
+                chunkMgr.EnsureChunksReadyAround(rockLocal, detailedRadius: 2, includeUnderground: true);
+                chunkMgr.CarveSphere(rockLocal + Vector3.up * 1.4f, 3.0f, 8.5f, out _);
+                chunkMgr.CarveSphere(rockLocal + Vector3.up * 4.0f, 2.8f, 8.5f, out _);
+                yield return null;
+
+                Vector3 probeOrigin = rockLocal + Vector3.up * 1.4f;
+                Vector3[] dirs = { Vector3.down, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+                RaycastHit rockHit = default;
+                bool hasRockHit = false;
+                for (int d = 0; d < dirs.Length; d++)
+                {
+                    if (Physics.Raycast(probeOrigin, dirs[d], out RaycastHit cand, 8f) && cand.collider.GetComponent<TerrainChunkMarker>() != null)
+                    {
+                        rockHit = cand;
+                        hasRockHit = true;
+                        break;
+                    }
+                }
+                Assert.IsTrue(hasRockHit, "Expected hard rock stratum hit below overburden.");
+                bool shovelBlocked = !excavator.TryExcavateTerrain(rockHit, woodShovel, player, out _);
+                Assert.IsTrue(shovelBlocked && excavator.LastDigBlockedByRock, "WoodShovel must be blocked on hard rock.");
+                Assert.IsTrue(excavator.TryGetExcavationWorldBadge(rockHit, woodShovel, out WorldBadgeSnapshot shovelBadge));
+                Assert.IsTrue(shovelBadge.visible, "Excavation WorldBadge must be visible when aiming at Stone with Shovel.");
+
+                // Aim camera with Torch-lit stone face and push badge directly to HUD channel for capture
+                fps.TeleportTo(probeOrigin + Vector3.up * 0.4f);
+                mainCam.transform.LookAt(rockHit.point);
+                caveLightGo = new GameObject("V35_TestFillLight");
+                caveLightGo.transform.position = probeOrigin + Vector3.up * 1.2f;
+                Light fillLight = caveLightGo.AddComponent<Light>();
+                fillLight.type = LightType.Point;
+                fillLight.color = new Color(1.0f, 0.72f, 0.36f);
+                fillLight.range = 18f;
+                fillLight.intensity = 9.0f;
+                fillLight.shadows = LightShadows.None;
+
+                // Show WorldBadge UI cleanly by calling Pickaxe partial hit first
+                player.SelectHotbar(1);
+                vmRig?.SetEquippedItem(stonePick);
+                charSync?.SetThirdPersonEquippedItem(stonePick);
+                bool pHit1 = excavator.TryExcavateTerrain(rockHit, stonePick, player, out _);
+                Assert.IsTrue(pHit1 && excavator.LastHitDealtPartialDamage, "StonePickaxe hit 1 on Stone must deal partial progress.");
+                Assert.Greater(excavator.LastImpactImpulse, 0.14f, "Camera impulse must scale with stratum hardness.");
+                Assert.IsTrue(excavator.TryGetExcavationWorldBadge(rockHit, stonePick, out WorldBadgeSnapshot pickBadge));
+                Assert.IsTrue(pickBadge.showProgress, "Multi-hit StonePickaxe WorldBadge must show progress bar.");
+                var badgeChannels = Resources.FindObjectsOfTypeAll<WorldBadgeEventChannelSO>();
+                for (int b = 0; b < badgeChannels.Length; b++) badgeChannels[b].Raise(pickBadge);
+                yield return null;
+                SaveCamWithUiPng(mainCam, "v35_shovel_to_stone_badge.png");
+                for (int b = 0; b < badgeChannels.Length; b++) badgeChannels[b].Raise(new WorldBadgeSnapshot { visible = false });
+
+                // Finish breaking Stone cell with remaining StonePickaxe hits
+                int extraHits = 0;
+                while (excavator.LastHitDealtPartialDamage && extraHits < 6)
+                {
+                    excavator.TryExcavateTerrain(rockHit, stonePick, player, out _);
+                    extraHits++;
+                }
+                Assert.IsFalse(excavator.LastHitDealtPartialDamage, "StonePickaxe must shatter Stone cell in a finite number of hits.");
+
+                // 2. Deep subterranean cavern (-92m) with glistening 3D ore veins under lit Torch + Cave Acoustics
+                Vector3 deepWorld = new Vector3(forestW.x, -92f, forestW.z);
+                Vector3 deepLocal = chunkMgr.ToLocalPosition(deepWorld);
+                chunkMgr.EnsureChunksReadyAround(deepLocal, detailedRadius: 2, includeUnderground: true);
+                chunkMgr.CarveSphere(deepLocal + Vector3.up * 1.6f, 5.2f, 12f, out _);
+                chunkMgr.CarveSphere(deepLocal + new Vector3(0f, 1.8f, 4.2f), 4.6f, 12f, out _);
+                yield return null;
+
+                // Ensure crisp showcase framing of glistening ore veins grounded inside the deep cavern
+                bool sGold = chunkMgr.ForceSpawnGroundedUndergroundOreForTest(deepLocal + new Vector3(-2.1f, 0.4f, 4.8f), 4);
+                bool sGem = chunkMgr.ForceSpawnGroundedUndergroundOreForTest(deepLocal + new Vector3(0.0f, 0.4f, 5.4f), 5);
+                bool sObs = chunkMgr.ForceSpawnGroundedUndergroundOreForTest(deepLocal + new Vector3(2.2f, 0.4f, 4.6f), 6);
+                Assert.IsTrue(sGold && sGem && sObs, "Deep ore vein prefabs must ground cleanly inside cavern.");
+
+                player.SelectHotbar(3);
+                vmRig?.SetEquippedItem(torch);
+                charSync?.SetThirdPersonEquippedItem(torch);
+                fps.TeleportTo(deepLocal + new Vector3(0f, 1.5f, -0.8f));
+                caveLightGo.transform.position = deepLocal + new Vector3(0f, 2.8f, 3.6f);
+                fillLight.intensity = 11.5f;
+                fillLight.range = 20f;
+                mainCam.transform.LookAt(deepLocal + new Vector3(0f, 0.8f, 5.0f));
+                yield return null;
+                yield return null;
+                SaveCamPng(mainCam, "v35_deep_cave_ore_veins_torch.png");
+
+                // 3. Verify 44.1 kHz Round-Robin bank, 8 ambient loops, AAA Audio Manager (32-voice pool, cooldown, reverb, 5 buses) & Cave Acoustics
+                var variantBank = ProceduralAudioBank.BuildAllVariantClips();
+                Assert.GreaterOrEqual(variantBank.Count, 41, "Expected all 41 SfxKind entries.");
+                Assert.AreEqual(44100, variantBank[SfxKind.PickaxeHitMetalOre][0].frequency, "Audio bank must be 44.1 kHz.");
+                Assert.GreaterOrEqual(variantBank[SfxKind.ShovelDigSoil].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.ShovelDigSand].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.PickaxeHitStone].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.PickaxeHitMetalOre].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.PickaxeBreakCrystal].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.RockShatter].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.FootstepRock].Length, 3);
+                Assert.GreaterOrEqual(variantBank[SfxKind.CaveDrip].Length, 3);
+                var ambientBank = ProceduralAudioBank.BuildAmbientLoops();
+                Assert.AreEqual(8, ambientBank.Count, "Expected 8 seamless 44.1 kHz ambient loops.");
+
+                if (dayNight != null) dayNight.RestoreTime(1, 0.38f);
+                soundscape.ForceEvaluateNowForTest();
+                Assert.AreEqual(32, audioMgr.PoolCapacity, "AudioManager must use 32-voice pool.");
+                Assert.Greater(soundscape.CaveAcousticsFactor, 0.70f, "CaveAcousticsFactor must activate underground at -92m.");
+                Assert.Less(soundscape.CurrentOutdoorLowPassHz, 1200f, "Outdoor ambience Low-Pass filter must muffle inside caves.");
+                Assert.Greater(audioMgr.CaveReverbFactor, 0.60f, "AudioManager CaveReverbFactor must activate inside caves.");
+                Assert.AreEqual(AdaptiveMusicState.CaveDepths, soundscape.CurrentMusicState, "Music must switch to CaveDepths underground.");
+                Assert.AreEqual(8, soundscape.AmbienceLoopCount, "Soundscape must drive all 8 seamless ambient loops.");
+
+                int rejBefore = audioMgr.CooldownRejectedCount;
+                audioMgr.PlaySfx(SfxKind.PickaxeHitStone, deepLocal, 0.8f);
+                audioMgr.PlaySfx(SfxKind.PickaxeHitStone, deepLocal, 0.8f);
+                Assert.Greater(audioMgr.CooldownRejectedCount, rejBefore, "Rapid duplicate PlaySfx must be throttled by per-SfxKind cooldown.");
+
+                // Apply custom 5-bus volume mix live
+                GraphicsSettingsData customMix = session.CurrentGraphicsSettings;
+                customMix.hasAudioVolumes = true;
+                customMix.masterVolume = 0.88f;
+                customMix.musicVolume = 0.52f;
+                customMix.sfxVolume = 0.77f;
+                customMix.ambienceVolume = 0.64f;
+                customMix.uiVolume = 0.91f;
+                session.ApplyGraphicsSettingsImmediate(customMix);
+                Assert.AreEqual(0.88f, audioMgr.MasterVolume, 0.001f);
+                Assert.AreEqual(0.52f, audioMgr.MusicVolume, 0.001f);
+                Assert.AreEqual(0.77f, audioMgr.SfxVolume, 0.001f);
+                Assert.AreEqual(0.64f, audioMgr.AmbienceVolume, 0.001f);
+                Assert.AreEqual(0.91f, audioMgr.UiVolume, 0.001f);
+
+                // 4. Capture Graphics & Audio Settings Panel UI (synchronous ScreenSpaceCamera render for batchmode safety)
+                session.SetGraphicsSettingsOpen(true);
+                yield return null;
+                yield return null;
+                SaveCamWithUiPng(mainCam, "v35_settings_graphics_and_audio.png");
+                session.SetGraphicsSettingsOpen(false);
+
+                // 5. Steady-state GC check (0 B/frame)
+                yield return null;
+                long gc0 = System.GC.GetTotalMemory(false);
+                for (int f = 0; f < 30; f++) yield return null;
+                float steadyGc = (System.GC.GetTotalMemory(false) - gc0) / 30f;
+                Debug.Log($"[V35_MINING_AUDIO] ActiveVeins={chunkMgr.ActiveUndergroundOreCount} CaveFactor={soundscape.CaveAcousticsFactor:F2} LPF={soundscape.CurrentOutdoorLowPassHz:F0}Hz Reverb={audioMgr.CaveReverbFactor:F2} Music={soundscape.CurrentMusicState} Voices={audioMgr.ActiveVoiceCount}/{audioMgr.PoolCapacity} CooldownRej={audioMgr.CooldownRejectedCount - rejBefore} SteadyGC/f={steadyGc:F1}B");
+            }
+            finally
+            {
+                if (caveLightGo != null) Object.Destroy(caveLightGo);
+                session.SetGraphicsSettingsOpen(false);
+                session.ApplyGraphicsSettingsImmediate(prevGfx);
+                chunkMgr.ConfigureFreeProceduralMode(prevFree, WorldTerrainConfig.CanonicalSeed);
+                mainCam.transform.SetParent(origParent, false);
+                mainCam.transform.localPosition = origLocalPos;
+                mainCam.transform.localRotation = origLocalRot;
+                fps.SetCameraViewMode(CameraViewMode.FirstPerson);
+                fps.enabled = prevFps;
+                player.enabled = prevPlayer;
+            }
+
+            Assert.IsEmpty(_errorLogs, "Console errors logged during v35 Deep Ore & Pro Audio playtest.");
+            Assert.IsEmpty(_shadowWarnings, "Shadow warnings logged during v35 Deep Ore & Pro Audio playtest.");
+        }
+
         private static int FindSlotIndex(InventoryModel inv, string itemId)
         {
             for (int i = 0; i < inv.SlotCount; i++)

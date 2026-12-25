@@ -463,6 +463,30 @@ namespace EmberIsle.Core
                    s == VoxelStratumKind.Gravel;
         }
 
+        public static float GetStratumHardness(VoxelStratumKind stratum)
+        {
+            switch (stratum)
+            {
+                case VoxelStratumKind.Soil:
+                case VoxelStratumKind.Sand:
+                case VoxelStratumKind.SwampMud:
+                    return 1.4f;
+                case VoxelStratumKind.Gravel:
+                    return 2.0f;
+                case VoxelStratumKind.Stone:
+                    return 4.0f;
+                case VoxelStratumKind.Granite:
+                    return 6.5f;
+                case VoxelStratumKind.Basalt:
+                case VoxelStratumKind.DeepRock:
+                    return 9.5f;
+                case VoxelStratumKind.Bedrock:
+                    return 9999f;
+                default:
+                    return 4.0f;
+            }
+        }
+
         public static float GetOverburdenThickness(OpenWorldBiome biome, float wx, float wz, int seed)
         {
             float n = WorldDensitySampler.Hash01(Mathf.FloorToInt(wx * 0.15f), 29, Mathf.FloorToInt(wz * 0.15f), seed + 4409);
@@ -533,8 +557,13 @@ namespace EmberIsle.Core
                 minPickaxeTier = 1;
                 return VoxelStratumKind.Granite;
             }
+            if (worldPos.y > -108f)
+            {
+                minPickaxeTier = 2;
+                return VoxelStratumKind.Basalt;
+            }
             minPickaxeTier = 2;
-            return VoxelStratumKind.Basalt;
+            return VoxelStratumKind.DeepRock;
         }
 
         public static void ResolveOverburdenDrop(
@@ -596,6 +625,166 @@ namespace EmberIsle.Core
                 case 1: return 0.16f;
                 case 2: return 0.09f;
                 default: return 0.045f;
+            }
+        }
+
+        /// <summary>
+        /// Minecraft-style triangular depth distribution score in [0..1] peaking at peakY and tapering to 0 at minY/maxY.
+        /// </summary>
+        public static float TriangularDepthWeight(float worldY, float minY, float peakY, float maxY)
+        {
+            if (worldY <= minY || worldY >= maxY) return 0f;
+            if (worldY <= peakY)
+            {
+                float span = Mathf.Max(0.001f, peakY - minY);
+                return Mathf.Clamp01((worldY - minY) / span);
+            }
+            float upSpan = Mathf.Max(0.001f, maxY - peakY);
+            return Mathf.Clamp01((maxY - worldY) / upSpan);
+        }
+
+        /// <summary>
+        /// Deterministic continuous 3D ore vein cluster sampler following Minecraft-style depth curves:
+        /// - Shallow (-5..-35m): Coal, Copper
+        /// - Mid (-35..-80m): Iron, SilverQuartz
+        /// - Deep (-80..-127m): Gold, GemCluster (Emerald/Ruby), ObsidianShard (AncientShard)
+        /// </summary>
+        public static bool SampleOreVeinAt(Vector3 worldPos, int seed, out UndergroundOreKind oreKind, out float richness)
+        {
+            oreKind = UndergroundOreKind.Coal;
+            richness = 0f;
+            float y = worldPos.y;
+            if (y > -3f || y <= WorldTerrainConfig.BedrockY + 0.5f) return false;
+
+            float wCoal = TriangularDepthWeight(y, -48f, -14f, -2f);
+            float wCopper = TriangularDepthWeight(y, -56f, -22f, -3f);
+            float wIron = TriangularDepthWeight(y, -92f, -52f, -16f);
+            float wSilver = TriangularDepthWeight(y, -104f, -66f, -32f);
+            float wGold = TriangularDepthWeight(y, -126f, -94f, -56f);
+            float wGem = TriangularDepthWeight(y, -127f, -108f, -72f);
+            float wObsidian = TriangularDepthWeight(y, -127f, -118f, -78f);
+
+            float bestScore = 0f;
+            UndergroundOreKind bestKind = UndergroundOreKind.Coal;
+
+            // Evaluate 3D continuous vein noise fields with distinct frequencies/seeds so clusters form rich continuous veins
+            if (wCoal > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.085f, y * 0.11f, worldPos.z * 0.085f, seed + 6101, 2);
+                float s = (n - 0.58f) * 2.4f * wCoal;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.Coal; }
+            }
+            if (wCopper > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.09f + 4.3f, y * 0.115f, worldPos.z * 0.09f - 2.1f, seed + 6217, 2);
+                float s = (n - 0.59f) * 2.5f * wCopper;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.Copper; }
+            }
+            if (wIron > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.082f - 6.7f, y * 0.105f, worldPos.z * 0.082f + 3.4f, seed + 6337, 2);
+                float s = (n - 0.59f) * 2.6f * wIron;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.Iron; }
+            }
+            if (wSilver > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.095f + 1.9f, y * 0.12f, worldPos.z * 0.095f + 8.2f, seed + 6449, 2);
+                float s = (n - 0.61f) * 2.75f * wSilver;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.SilverQuartz; }
+            }
+            if (wGold > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.09f - 9.4f, y * 0.115f, worldPos.z * 0.09f - 5.6f, seed + 6571, 2);
+                float s = (n - 0.615f) * 2.85f * wGold;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.Gold; }
+            }
+            if (wGem > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.105f + 12.1f, y * 0.13f, worldPos.z * 0.105f - 7.8f, seed + 6689, 2);
+                float s = (n - 0.625f) * 3.0f * wGem;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.GemCluster; }
+            }
+            if (wObsidian > 0.05f)
+            {
+                float n = WorldDensitySampler.Fbm3D(worldPos.x * 0.095f - 3.3f, y * 0.12f, worldPos.z * 0.095f + 14.5f, seed + 6803, 2);
+                float s = (n - 0.62f) * 3.05f * wObsidian;
+                if (s > bestScore) { bestScore = s; bestKind = UndergroundOreKind.ObsidianShard; }
+            }
+
+            if (bestScore > 0.02f)
+            {
+                oreKind = bestKind;
+                richness = Mathf.Clamp01(bestScore);
+                return true;
+            }
+            return false;
+        }
+
+        public static int GetPrefabIndexForOreKind(UndergroundOreKind kind)
+        {
+            return Mathf.Clamp((int)kind, 0, 6);
+        }
+
+        public static bool IsMetallicOreKind(UndergroundOreKind kind)
+        {
+            return kind == UndergroundOreKind.Copper ||
+                   kind == UndergroundOreKind.Iron ||
+                   kind == UndergroundOreKind.Gold ||
+                   kind == UndergroundOreKind.SilverQuartz;
+        }
+
+        public static bool IsCrystalOreKind(UndergroundOreKind kind)
+        {
+            return kind == UndergroundOreKind.GemCluster ||
+                   kind == UndergroundOreKind.ObsidianShard ||
+                   kind == UndergroundOreKind.SilverQuartz;
+        }
+
+        public static void GetOreDropForKind(
+            UndergroundOreKind kind,
+            out string primaryId,
+            out string bonusId,
+            out int minCount,
+            out int maxCount)
+        {
+            minCount = 2;
+            maxCount = 4;
+            switch (kind)
+            {
+                case UndergroundOreKind.Coal:
+                    primaryId = "Coal";
+                    bonusId = "FlintStone";
+                    break;
+                case UndergroundOreKind.Copper:
+                    primaryId = "CopperOre";
+                    bonusId = "SaltCrystal";
+                    break;
+                case UndergroundOreKind.Iron:
+                    primaryId = "IronOre";
+                    bonusId = "Sulfur";
+                    break;
+                case UndergroundOreKind.SilverQuartz:
+                    primaryId = "SilverOre";
+                    bonusId = "Quartz";
+                    break;
+                case UndergroundOreKind.Gold:
+                    primaryId = "GoldOre";
+                    bonusId = "Quartz";
+                    minCount = 1;
+                    maxCount = 3;
+                    break;
+                case UndergroundOreKind.GemCluster:
+                    primaryId = "EmeraldGem";
+                    bonusId = "RubyGem";
+                    minCount = 1;
+                    maxCount = 2;
+                    break;
+                default:
+                    primaryId = "Obsidian";
+                    bonusId = "AncientShard";
+                    minCount = 1;
+                    maxCount = 2;
+                    break;
             }
         }
 

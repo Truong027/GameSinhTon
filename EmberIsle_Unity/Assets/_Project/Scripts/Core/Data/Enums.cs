@@ -397,7 +397,8 @@ namespace EmberIsle.Core
         Stone = 4,
         Granite = 5,
         Basalt = 6,
-        Bedrock = 7
+        Bedrock = 7,
+        DeepRock = 8
     }
 
     public enum ToolSpecialtyKind
@@ -536,7 +537,47 @@ namespace EmberIsle.Core
         UiSplit = 28,
         HarvestPop = 29,
         EquipSwitch = 30,
-        WindAmbient = 31
+        WindAmbient = 31,
+        ShovelDigSoil = 32,
+        ShovelDigSand = 33,
+        PickaxeHitStone = 34,
+        PickaxeHitMetalOre = 35,
+        PickaxeBreakCrystal = 36,
+        RockShatter = 37,
+        ToolSwing = 38,
+        CaveDrip = 39,
+        CaveRumble = 40
+    }
+
+    public enum AdaptiveMusicState
+    {
+        DayExploration = 0,
+        NightMystery = 1,
+        CaveDepths = 2,
+        BloodMoonCombat = 3
+    }
+
+    public enum UndergroundOreKind
+    {
+        Coal = 0,
+        Copper = 1,
+        Iron = 2,
+        SilverQuartz = 3,
+        Gold = 4,
+        GemCluster = 5,
+        ObsidianShard = 6
+    }
+
+    public enum AmbientLoopKind
+    {
+        OceanSurf = 0,
+        ForestWindBirds = 1,
+        SwampInsects = 2,
+        DesertWind = 3,
+        DarkCursedDrone = 4,
+        SacredHeavenChimes = 5,
+        RainStorm = 6,
+        CaveDeepRumble = 7
     }
 
     public enum CameraViewMode

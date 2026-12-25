@@ -46,6 +46,18 @@ namespace EmberIsle.UI
         [SerializeField] private Button _targetFpsButton;
         [SerializeField] private Text _targetFpsValue;
 
+        [Header("v35b Audio Mixer Bus Sliders (0..100%)")]
+        [SerializeField] private Slider _masterVolSlider;
+        [SerializeField] private Text _masterVolValue;
+        [SerializeField] private Slider _musicVolSlider;
+        [SerializeField] private Text _musicVolValue;
+        [SerializeField] private Slider _sfxVolSlider;
+        [SerializeField] private Text _sfxVolValue;
+        [SerializeField] private Slider _ambienceVolSlider;
+        [SerializeField] private Text _ambienceVolValue;
+        [SerializeField] private Slider _uiVolSlider;
+        [SerializeField] private Text _uiVolValue;
+
         [Header("Footer Buttons")]
         [SerializeField] private Button _resetAutoButton;
         [SerializeField] private Button _applyButton;
@@ -74,7 +86,12 @@ namespace EmberIsle.UI
             Button postFxButton, Text postFxValue,
             Button vSyncButton, Text vSyncValue,
             Button targetFpsButton, Text targetFpsValue,
-            Button resetAutoButton, Button applyButton, Button closeButton)
+            Button resetAutoButton, Button applyButton, Button closeButton,
+            Slider masterVolSlider = null, Text masterVolValue = null,
+            Slider musicVolSlider = null, Text musicVolValue = null,
+            Slider sfxVolSlider = null, Text sfxVolValue = null,
+            Slider ambienceVolSlider = null, Text ambienceVolValue = null,
+            Slider uiVolSlider = null, Text uiVolValue = null)
         {
             _snapshotEvent = snapshotEvent;
             _actionEvent = actionEvent;
@@ -92,6 +109,11 @@ namespace EmberIsle.UI
             _postFxButton = postFxButton; _postFxValue = postFxValue;
             _vSyncButton = vSyncButton; _vSyncValue = vSyncValue;
             _targetFpsButton = targetFpsButton; _targetFpsValue = targetFpsValue;
+            _masterVolSlider = masterVolSlider; _masterVolValue = masterVolValue;
+            _musicVolSlider = musicVolSlider; _musicVolValue = musicVolValue;
+            _sfxVolSlider = sfxVolSlider; _sfxVolValue = sfxVolValue;
+            _ambienceVolSlider = ambienceVolSlider; _ambienceVolValue = ambienceVolValue;
+            _uiVolSlider = uiVolSlider; _uiVolValue = uiVolValue;
             _resetAutoButton = resetAutoButton;
             _applyButton = applyButton;
             _closeButton = closeButton;
@@ -126,6 +148,12 @@ namespace EmberIsle.UI
             if (_shadowDistanceSlider != null) _shadowDistanceSlider.onValueChanged.AddListener(OnShadowDistanceChanged);
             if (_foliageDensitySlider != null) _foliageDensitySlider.onValueChanged.AddListener(OnFoliageDensityChanged);
 
+            if (_masterVolSlider != null) _masterVolSlider.onValueChanged.AddListener(v => OnVolumeChanged(0, v));
+            if (_musicVolSlider != null) _musicVolSlider.onValueChanged.AddListener(v => OnVolumeChanged(1, v));
+            if (_sfxVolSlider != null) _sfxVolSlider.onValueChanged.AddListener(v => OnVolumeChanged(2, v));
+            if (_ambienceVolSlider != null) _ambienceVolSlider.onValueChanged.AddListener(v => OnVolumeChanged(3, v));
+            if (_uiVolSlider != null) _uiVolSlider.onValueChanged.AddListener(v => OnVolumeChanged(4, v));
+
             if (_msaaButton != null) _msaaButton.onClick.AddListener(CycleMsaa);
             if (_shadowQualityButton != null) _shadowQualityButton.onClick.AddListener(CycleShadowQuality);
             if (_postFxButton != null) _postFxButton.onClick.AddListener(TogglePostFx);
@@ -158,9 +186,37 @@ namespace EmberIsle.UI
 
         private void SelectPreset(GraphicsQualityPreset preset)
         {
+            float m = _draft.masterVolume, mu = _draft.musicVolume, sx = _draft.sfxVolume, am = _draft.ambienceVolume, ui = _draft.uiVolume;
+            bool hadAudio = _draft.hasAudioVolumes;
             _draft = GraphicsSettingsCatalog.ForPreset(preset);
+            if (hadAudio)
+            {
+                _draft.hasAudioVolumes = true;
+                _draft.masterVolume = m;
+                _draft.musicVolume = mu;
+                _draft.sfxVolume = sx;
+                _draft.ambienceVolume = am;
+                _draft.uiVolume = ui;
+            }
             if (_statusText != null) _statusText.text = $"Preset {preset.ToString().ToUpperInvariant()} staged — click APPLY";
             SyncControlsFromDraft();
+        }
+
+        private void OnVolumeChanged(int busIdx, float raw)
+        {
+            if (_suppressCallbacks) return;
+            int pct = Mathf.Clamp(Mathf.RoundToInt(raw), 0, 100);
+            float norm = pct / 100f;
+            _draft.hasAudioVolumes = true;
+            switch (busIdx)
+            {
+                case 0: _draft.masterVolume = norm; if (_masterVolValue != null) _masterVolValue.text = $"{pct}%"; break;
+                case 1: _draft.musicVolume = norm; if (_musicVolValue != null) _musicVolValue.text = $"{pct}%"; break;
+                case 2: _draft.sfxVolume = norm; if (_sfxVolValue != null) _sfxVolValue.text = $"{pct}%"; break;
+                case 3: _draft.ambienceVolume = norm; if (_ambienceVolValue != null) _ambienceVolValue.text = $"{pct}%"; break;
+                case 4: _draft.uiVolume = norm; if (_uiVolValue != null) _uiVolValue.text = $"{pct}%"; break;
+            }
+            if (_statusText != null) _statusText.text = "Audio mix updated — click APPLY to save";
         }
 
         private void MarkCustomDirty()
@@ -258,6 +314,11 @@ namespace EmberIsle.UI
             if (_renderScaleSlider != null) _renderScaleSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.renderScale * 100f));
             if (_shadowDistanceSlider != null) _shadowDistanceSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.shadowDistance));
             if (_foliageDensitySlider != null) _foliageDensitySlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.foliageDensity * 100f));
+            if (_masterVolSlider != null) _masterVolSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.masterVolume * 100f));
+            if (_musicVolSlider != null) _musicVolSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.musicVolume * 100f));
+            if (_sfxVolSlider != null) _sfxVolSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.sfxVolume * 100f));
+            if (_ambienceVolSlider != null) _ambienceVolSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.ambienceVolume * 100f));
+            if (_uiVolSlider != null) _uiVolSlider.SetValueWithoutNotify(Mathf.RoundToInt(_draft.uiVolume * 100f));
             _suppressCallbacks = false;
             RefreshPresetHighlight();
             RefreshValueLabels();
@@ -300,6 +361,11 @@ namespace EmberIsle.UI
             {
                 _targetFpsValue.text = _draft.targetFrameRate < 0 ? "UNLIMITED" : $"{_draft.targetFrameRate} FPS";
             }
+            if (_masterVolValue != null) _masterVolValue.text = $"{Mathf.RoundToInt(_draft.masterVolume * 100f)}%";
+            if (_musicVolValue != null) _musicVolValue.text = $"{Mathf.RoundToInt(_draft.musicVolume * 100f)}%";
+            if (_sfxVolValue != null) _sfxVolValue.text = $"{Mathf.RoundToInt(_draft.sfxVolume * 100f)}%";
+            if (_ambienceVolValue != null) _ambienceVolValue.text = $"{Mathf.RoundToInt(_draft.ambienceVolume * 100f)}%";
+            if (_uiVolValue != null) _uiVolValue.text = $"{Mathf.RoundToInt(_draft.uiVolume * 100f)}%";
         }
     }
 }

@@ -35,6 +35,40 @@ namespace EmberIsle.Editor
             "RightUpperLeg", "RightLowerLeg", "RightFoot"
         };
 
+        public const string MusicFolder = "Assets/_Project/Art/Audio/Music";
+
+        public static void ConfigureMusicImporters()
+        {
+            if (!AssetDatabase.IsValidFolder(MusicFolder)) return;
+            string[] guids = AssetDatabase.FindAssets("t:AudioClip", new[] { MusicFolder });
+            for (int i = 0; i < guids.Length; i++)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
+                var importer = AssetImporter.GetAtPath(path) as AudioImporter;
+                if (importer == null) continue;
+
+                bool changed = false;
+                if (importer.forceToMono) { importer.forceToMono = false; changed = true; }
+                if (!importer.loadInBackground) { importer.loadInBackground = true; changed = true; }
+
+                AudioImporterSampleSettings s = importer.defaultSampleSettings;
+                if (s.loadType != AudioClipLoadType.Streaming ||
+                    s.compressionFormat != AudioCompressionFormat.Vorbis ||
+                    Mathf.Abs(s.quality - 0.72f) > 0.02f ||
+                    s.sampleRateSetting != AudioSampleRateSetting.PreserveSampleRate)
+                {
+                    s.loadType = AudioClipLoadType.Streaming;
+                    s.compressionFormat = AudioCompressionFormat.Vorbis;
+                    s.quality = 0.72f;
+                    s.sampleRateSetting = AudioSampleRateSetting.PreserveSampleRate;
+                    importer.defaultSampleSettings = s;
+                    changed = true;
+                }
+
+                if (changed) importer.SaveAndReimport();
+            }
+        }
+
         public static void ConfigureCharacterImporters(
             Dictionary<PbrMatId, Material> pbrMats,
             out GameObject masterFbx,

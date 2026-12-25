@@ -69,6 +69,18 @@ namespace EmberIsle.Gameplay
         private readonly List<Vector2Int> _removeLodScratch = new List<Vector2Int>(128);
         private readonly List<Vector3Int> _affectedScratch = new List<Vector3Int>(16);
         private readonly Dictionary<Vector3Int, int> _spawnedOreCount = new Dictionary<Vector3Int, int>(64);
+        private readonly Dictionary<Vector3Int, List<GameObject>> _subChunkOreObjects = new Dictionary<Vector3Int, List<GameObject>>(64);
+        private readonly Stack<List<GameObject>> _oreListPool = new Stack<List<GameObject>>(64);
+        private static readonly Vector3[] OreProbeDirections =
+        {
+            new Vector3(0f, -1f, 0f),
+            new Vector3(1f, 0f, 0f),
+            new Vector3(-1f, 0f, 0f),
+            new Vector3(0f, 0f, 1f),
+            new Vector3(0f, 0f, -1f),
+            new Vector3(0f, 1f, 0f)
+        };
+        private int _activeUndergroundOreCount;
         private readonly Stopwatch _frameBudgetWatch = new Stopwatch();
 
         // Off-thread Job System reusable native buffers (0 per-chunk GC; disposed in OnDestroy)
@@ -109,6 +121,7 @@ namespace EmberIsle.Gameplay
         public int DetailedRadiusChunks => _detailedRadiusChunks;
         public int LodRadiusChunks => _lodRadiusChunks;
         public int PendingDetailedCount => _pendingDetailed.Count;
+        public int ActiveUndergroundOreCount => _activeUndergroundOreCount;
         public float LastFrameChunkBuildMs { get; private set; }
         public FloatingOriginManager OriginManager => _floatingOrigin;
 
@@ -247,6 +260,10 @@ namespace EmberIsle.Gameplay
                     _bakeJobSlot.col.sharedMesh = null;
                     _bakeJobSlot.col.sharedMesh = _bakeJobSlot.mesh;
                     _bakeJobSlot.col.enabled = true;
+                    if (_bakeJobSlot.coord.y < 0)
+                    {
+                        PopulateSubChunkOreVeins(_bakeJobSlot.coord);
+                    }
                 }
                 _bakeJobSlot = null;
             }
@@ -346,6 +363,10 @@ namespace EmberIsle.Gameplay
                     _bakeJobSlot.col.sharedMesh = null;
                     _bakeJobSlot.col.sharedMesh = _bakeJobSlot.mesh;
                     _bakeJobSlot.col.enabled = true;
+                    if (_bakeJobSlot.coord.y < 0)
+                    {
+                        PopulateSubChunkOreVeins(_bakeJobSlot.coord);
+                    }
                 }
                 _bakeJobSlot = null;
             }
@@ -541,6 +562,7 @@ namespace EmberIsle.Gameplay
 
             _editStore.LoadFrom(edits);
             _spawnedOreCount.Clear();
+            ClearAllTrackedOreVeins();
 
             if (_undergroundAccentsRoot != null)
             {
@@ -549,6 +571,7 @@ namespace EmberIsle.Gameplay
                     Destroy(_undergroundAccentsRoot.GetChild(i).gameObject);
                 }
             }
+            _activeUndergroundOreCount = 0;
 
             _floatingOrigin?.ResetOrigin();
             ClearAllActiveChunks();
@@ -682,35 +705,175 @@ namespace EmberIsle.Gameplay
 
         private static readonly RaycastHit[] AccentFloorHits = new RaycastHit[8];
 
+        private void ClearAllTrackedOreVeins()
+        {
+            foreach (var kv in _subChunkOreObjects)
+            {
+                List<GameObject> list = kv.Value;
+                if (list != null)
+                {
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (list[i] != null) Destroy(list[i]);
+                    }
+                    list.Clear();
+                    _oreListPool.Push(list);
+                }
+            }
+            _subChunkOreObjects.Clear();
+            _activeUndergroundOreCount = 0;
+        }
+
+        private void ReleaseOreVeinsForSubChunk(Vector3Int coord)
+        {
+            if (!_subChunkOreObjects.TryGetValue(coord, out List<GameObject> list)) return;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null)
+                {
+                    Destroy(list[i]);
+                    _activeUndergroundOreCount = Mathf.Max(0, _activeUndergroundOreCount - 1);
+                }
+            }
+            list.Clear();
+            _oreListPool.Push(list);
+            _subChunkOreObjects.Remove(coord);
+            _spawnedOreCount.Remove(coord);
+        }
+
+        private void TrackOreObject(Vector3Int subKey, GameObject go)
+        {
+            if (!_subChunkOreObjects.TryGetValue(subKey, out List<GameObject> list))
+            {
+                list = _oreListPool.Count > 0 ? _oreListPool.Pop() : new List<GameObject>(4);
+                _subChunkOreObjects[subKey] = list;
+            }
+            list.Add(go);
+            _activeUndergroundOreCount++;
+        }
+
+        private void PopulateSubChunkOreVeins(Vector3Int coord)
+        {
+            if (coord.y >= 0 || _undergroundOrePrefabs == null || _undergroundOrePrefabs.Length == 0) return;
+            if (_subChunkOreObjects.ContainsKey(coord)) return;
+            if (!_activeDetailed.TryGetValue(coord, out SubChunkSlot slot) || slot.col == null || !slot.col.enabled) return;
+
+            float baseX = coord.x * WorldTerrainConfig.ChunkSizeXZ;
+            float baseY = coord.y * WorldTerrainConfig.SubChunkSizeY;
+            float baseZ = coord.z * WorldTerrainConfig.ChunkSizeXZ;
+            Vector3 originOffset = _floatingOrigin != null ? _floatingOrigin.WorldOriginOffset : Vector3.zero;
+            Transform parent = _undergroundAccentsRoot != null ? _undergroundAccentsRoot : _chunkRoot;
+
+            int spawnedHere = 0;
+            const int maxPerSubChunk = 4;
+            for (int probe = 0; probe < 12 && spawnedHere < maxPerSubChunk; probe++)
+            {
+                float fx = WorldDensitySampler.Hash01(coord.x, coord.y * 13 + probe, coord.z, _worldSeed + 8111);
+                float fy = WorldDensitySampler.Hash01(coord.x * 7 + probe, coord.y, coord.z, _worldSeed + 8221);
+                float fz = WorldDensitySampler.Hash01(coord.x, coord.y, coord.z * 11 + probe, _worldSeed + 8353);
+
+                Vector3 worldSample = new Vector3(
+                    baseX + 3f + fx * (WorldTerrainConfig.ChunkSizeXZ - 6f),
+                    baseY + 3f + fy * (WorldTerrainConfig.SubChunkSizeY - 6f),
+                    baseZ + 3f + fz * (WorldTerrainConfig.ChunkSizeXZ - 6f));
+                if (worldSample.y > -5f || worldSample.y <= WorldTerrainConfig.BedrockY + 1.5f) continue;
+
+                // Only attach veins inside or along natural cave pockets (air adjacent to solid rock)
+                if (WorldDensitySampler.SampleBaseDensity(worldSample.x, worldSample.y, worldSample.z, _worldSeed) > 0f)
+                {
+                    continue;
+                }
+
+                if (!OreStratificationTable.SampleOreVeinAt(worldSample, _worldSeed, out UndergroundOreKind oreKind, out float richness))
+                {
+                    continue;
+                }
+
+                int prefabIdx = OreStratificationTable.GetPrefabIndexForOreKind(oreKind) % _undergroundOrePrefabs.Length;
+                GameObject prefab = _undergroundOrePrefabs[prefabIdx];
+                if (prefab == null) continue;
+
+                Vector3 localSample = worldSample - originOffset;
+                bool foundAnchor = false;
+                Vector3 anchorPos = localSample;
+                Vector3 anchorNormal = Vector3.up;
+
+                for (int d = 0; d < OreProbeDirections.Length; d++)
+                {
+                    Vector3 dir = OreProbeDirections[(probe + d) % OreProbeDirections.Length];
+                    if (slot.col.Raycast(new Ray(localSample, dir), out RaycastHit directHit, 6.5f))
+                    {
+                        anchorPos = directHit.point;
+                        anchorNormal = directHit.normal;
+                        foundAnchor = true;
+                        break;
+                    }
+                }
+
+                if (!foundAnchor) continue;
+                Quaternion rot = Quaternion.FromToRotation(Vector3.up, anchorNormal) * Quaternion.Euler(0f, fx * 360f, 0f);
+                Vector3 placePos = anchorPos - anchorNormal * 0.08f;
+                GameObject go = Instantiate(prefab, placePos, rot);
+                float scale = Mathf.Lerp(0.88f, 1.28f, richness);
+                go.transform.localScale = Vector3.one * scale;
+                if (parent != null) go.transform.SetParent(parent, worldPositionStays: true);
+                TrackOreObject(coord, go);
+                spawnedHere++;
+            }
+
+            if (spawnedHere > 0)
+            {
+                _spawnedOreCount[coord] = spawnedHere;
+            }
+        }
+
         private void TrySpawnUndergroundAccent(Vector3 worldCenter, Vector3 localCenter)
         {
-            if (worldCenter.y > -20f || _undergroundOrePrefabs == null || _undergroundOrePrefabs.Length == 0) return;
+            if (worldCenter.y > -5f || _undergroundOrePrefabs == null || _undergroundOrePrefabs.Length == 0) return;
             var subKey = new Vector3Int(
                 Mathf.FloorToInt(worldCenter.x / WorldTerrainConfig.ChunkSizeXZ),
                 Mathf.FloorToInt(worldCenter.y / WorldTerrainConfig.SubChunkSizeY),
                 Mathf.FloorToInt(worldCenter.z / WorldTerrainConfig.ChunkSizeXZ));
 
             _spawnedOreCount.TryGetValue(subKey, out int existing);
-            if (existing >= 2) return;
+            if (existing >= 4) return;
 
-            float roll = WorldDensitySampler.Hash01(Mathf.FloorToInt(worldCenter.x), Mathf.FloorToInt(worldCenter.y), Mathf.FloorToInt(worldCenter.z), _worldSeed + 7717);
-            if (roll > OreStratificationTable.GetRarityChanceForDepth(worldCenter.y)) return;
+            int prefabIdx;
+            if (OreStratificationTable.SampleOreVeinAt(worldCenter, _worldSeed, out UndergroundOreKind veinKind, out float richness))
+            {
+                prefabIdx = OreStratificationTable.GetPrefabIndexForOreKind(veinKind) % _undergroundOrePrefabs.Length;
+            }
+            else
+            {
+                float roll = WorldDensitySampler.Hash01(Mathf.FloorToInt(worldCenter.x), Mathf.FloorToInt(worldCenter.y), Mathf.FloorToInt(worldCenter.z), _worldSeed + 7717);
+                if (roll > OreStratificationTable.GetRarityChanceForDepth(worldCenter.y)) return;
+                int tier = OreStratificationTable.GetTierIndexForDepth(worldCenter.y);
+                int maxIdx = tier <= 0 ? 2 : (tier == 1 ? 4 : _undergroundOrePrefabs.Length);
+                int minIdx = tier >= 3 ? 4 : (tier == 2 ? 2 : 0);
+                int span = Mathf.Max(1, Mathf.Min(maxIdx, _undergroundOrePrefabs.Length) - Mathf.Min(minIdx, _undergroundOrePrefabs.Length - 1));
+                prefabIdx = Mathf.Min(_undergroundOrePrefabs.Length - 1, minIdx + (Mathf.Abs(Mathf.FloorToInt(worldCenter.x * 3f + worldCenter.y * 7f + worldCenter.z * 5f)) % span));
+                richness = 0.5f;
+            }
 
-            int idx = Mathf.Abs(Mathf.FloorToInt(worldCenter.x * 3f + worldCenter.y * 7f + worldCenter.z * 5f)) % _undergroundOrePrefabs.Length;
-            GameObject prefab = _undergroundOrePrefabs[idx];
+            GameObject prefab = _undergroundOrePrefabs[prefabIdx];
             if (prefab == null) return;
 
             float latAng = WorldDensitySampler.Hash01(Mathf.FloorToInt(worldCenter.z), Mathf.FloorToInt(worldCenter.x), existing, _worldSeed + 6029) * Mathf.PI * 2f;
-            float latDist = 1.4f + 0.7f * roll;
+            float latDist = 1.25f + 0.65f * richness;
             Vector3 localOffsetPos = localCenter + new Vector3(Mathf.Cos(latAng) * latDist, 0f, Mathf.Sin(latAng) * latDist);
 
-            Vector3 spawnPos = localOffsetPos + Vector3.down * 1.35f;
+            Vector3 spawnPos = localOffsetPos + Vector3.down * 1.15f;
+            Vector3 surfaceNormal = Vector3.up;
             int hitCount = Physics.RaycastNonAlloc(new Ray(localOffsetPos + Vector3.up * 1.2f, Vector3.down), AccentFloorHits, 6.0f, ~0, QueryTriggerInteraction.Ignore);
             float bestFloorY = float.NegativeInfinity;
             for (int h = 0; h < hitCount; h++)
             {
                 if (AccentFloorHits[h].collider == null || AccentFloorHits[h].collider.GetComponent<TerrainChunkMarker>() == null) continue;
-                if (AccentFloorHits[h].point.y > bestFloorY) bestFloorY = AccentFloorHits[h].point.y;
+                if (AccentFloorHits[h].point.y > bestFloorY)
+                {
+                    bestFloorY = AccentFloorHits[h].point.y;
+                    surfaceNormal = AccentFloorHits[h].normal;
+                }
             }
             if (bestFloorY > float.NegativeInfinity)
             {
@@ -718,8 +881,10 @@ namespace EmberIsle.Gameplay
             }
 
             Transform parent = _undergroundAccentsRoot != null ? _undergroundAccentsRoot : _chunkRoot;
-            GameObject go = Instantiate(prefab, spawnPos, Quaternion.Euler(0f, roll * 360f, 0f));
+            Quaternion rot = Quaternion.FromToRotation(Vector3.up, surfaceNormal) * Quaternion.Euler(0f, latAng * Mathf.Rad2Deg, 0f);
+            GameObject go = Instantiate(prefab, spawnPos, rot);
             if (parent != null) go.transform.SetParent(parent, worldPositionStays: true);
+            TrackOreObject(subKey, go);
             _spawnedOreCount[subKey] = existing + 1;
         }
 
@@ -779,6 +944,7 @@ namespace EmberIsle.Gameplay
                 Vector3Int k = _removeDetScratch[i];
                 SubChunkSlot s = _activeDetailed[k];
                 if (_bakeJobSlot == s) { _bakeJobHandle.Complete(); _bakeJobInFlight = false; _bakeJobSlot = null; }
+                ReleaseOreVeinsForSubChunk(k);
                 RecycleDetailed(s);
                 _activeDetailed.Remove(k);
             }
@@ -883,6 +1049,10 @@ namespace EmberIsle.Gameplay
             slot.col.sharedMesh = slot.mesh;
             slot.col.enabled = true;
             _activeDetailed[coord] = slot;
+            if (coord.y < 0)
+            {
+                PopulateSubChunkOreVeins(coord);
+            }
         }
 
         private void BuildAndAttachLod(Vector2Int lodCoord)
@@ -955,6 +1125,7 @@ namespace EmberIsle.Gameplay
         private void ClearAllActiveChunks()
         {
             CompleteAllInFlightJobs();
+            ClearAllTrackedOreVeins();
             foreach (var kv in _activeDetailed) RecycleDetailed(kv.Value);
             _activeDetailed.Clear();
             foreach (var kv in _activeLod) RecycleLod(kv.Value);

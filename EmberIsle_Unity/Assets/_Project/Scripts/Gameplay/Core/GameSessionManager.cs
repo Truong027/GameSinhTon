@@ -154,6 +154,10 @@ namespace EmberIsle.Gameplay
             IsModeMenuOpen = true;
             IsCharacterCreatorOpen = false;
             ApplyModeAndReset(ActiveMode);
+            var initAudio = FindAnyObjectByType<AudioManager>();
+            initAudio?.ApplyAudioVolumes(CurrentGraphicsSettings.masterVolume, CurrentGraphicsSettings.musicVolume, CurrentGraphicsSettings.sfxVolume, CurrentGraphicsSettings.ambienceVolume, CurrentGraphicsSettings.uiVolume);
+            var initSoundscape = FindAnyObjectByType<DynamicSoundscapeManager>();
+            initSoundscape?.ApplyAudioVolumes(CurrentGraphicsSettings.masterVolume, CurrentGraphicsSettings.musicVolume, CurrentGraphicsSettings.ambienceVolume);
             _profileEvent?.Raise(_activeAppearance);
             SyncCursorState();
             OnSessionUiStateChanged?.Invoke();
@@ -358,6 +362,12 @@ namespace EmberIsle.Gameplay
             QualitySettings.vSyncCount = data.vSyncCount;
             Application.targetFrameRate = data.targetFrameRate;
             _chunkManager?.ApplyRuntimeDistances(data.detailedChunkRadius, data.lodChunkRadius);
+
+            // 5. v35b Live Audio Mixer Bus Volumes (Master / Music / SFX / Ambience / UI)
+            var audioMgr = FindAnyObjectByType<AudioManager>();
+            audioMgr?.ApplyAudioVolumes(data.masterVolume, data.musicVolume, data.sfxVolume, data.ambienceVolume, data.uiVolume);
+            var soundscape = FindAnyObjectByType<DynamicSoundscapeManager>();
+            soundscape?.ApplyAudioVolumes(data.masterVolume, data.musicVolume, data.ambienceVolume);
             _vegStreamer?.ApplyFoliageDensity(data.foliageDensity, Mathf.Clamp(data.detailedChunkRadius - 1, 2, 5));
             OnSessionUiStateChanged?.Invoke();
         }

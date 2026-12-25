@@ -1282,18 +1282,18 @@ namespace EmberIsle.Editor
                 chestBagBtns, chestBagIcons, chestBagCounts);
             chestRoot.gameObject.SetActive(false);
 
-            // 13B-3. Live Graphics Settings Panel (Obsidian Slate & Warm Ember — opens over Lobby or Pause Menu)
-            Image gfxRoot = CreateGlassPanel(canvasGo.transform, "GraphicsSettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(920f, 650f), modalBg, sprites);
-            Text gfxTitle = CreateText(gfxRoot.transform, "GfxTitle", "GRAPHICS SETTINGS", 22, TextAnchor.MiddleLeft, new Color(1.0f, 0.78f, 0.36f), font);
+            // 13B-3. Live Graphics & Audio Settings Panel (Obsidian Slate & Warm Ember — opens over Lobby or Pause Menu)
+            Image gfxRoot = CreateGlassPanel(canvasGo.transform, "GraphicsSettingsPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 760f), modalBg, sprites);
+            Text gfxTitle = CreateText(gfxRoot.transform, "GfxTitle", "GRAPHICS & AUDIO SETTINGS", 22, TextAnchor.MiddleLeft, new Color(1.0f, 0.78f, 0.36f), font);
             gfxTitle.fontStyle = FontStyle.Bold;
             gfxTitle.rectTransform.anchorMin = new Vector2(0f, 1f);
             gfxTitle.rectTransform.anchorMax = new Vector2(1f, 1f);
-            gfxTitle.rectTransform.offsetMin = new Vector2(28f, -54f);
+            gfxTitle.rectTransform.offsetMin = new Vector2(28f, -52f);
             gfxTitle.rectTransform.offsetMax = new Vector2(-90f, -12f);
 
-            Button gfxCloseBtn = CreateButton(gfxRoot.transform, "GfxCloseBtn", new Vector2(422f, 290f), new Vector2(44f, 36f), new Color(0.45f, 0.16f, 0.14f, 0.96f), font, "X", 15, sprites, out _);
+            Button gfxCloseBtn = CreateButton(gfxRoot.transform, "GfxCloseBtn", new Vector2(440f, 344f), new Vector2(44f, 34f), new Color(0.45f, 0.16f, 0.14f, 0.96f), font, "X", 15, sprites, out _);
 
-            Image gfxHwBar = CreateGlassPanel(gfxRoot.transform, "HardwareBadgeBar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 240f), new Vector2(864f, 34f), glassDark, sprites);
+            Image gfxHwBar = CreateGlassPanel(gfxRoot.transform, "HardwareBadgeBar", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 290f), new Vector2(904f, 32f), glassDark, sprites);
             Text gfxHwTxt = CreateText(gfxHwBar.transform, "HardwareBadge", "GPU Auto-Detection Ready", 12, TextAnchor.MiddleCenter, new Color(0.72f, 0.88f, 0.96f), font);
 
             // Quality Preset Buttons Row (Low / Medium / High / Ultra)
@@ -1302,36 +1302,51 @@ namespace EmberIsle.Editor
             var presetBgs = new Image[4];
             for (int p = 0; p < 4; p++)
             {
-                float px = -321f + p * 214f;
-                presetBtns[p] = CreateButton(gfxRoot.transform, $"Preset_{presetNames[p]}", new Vector2(px, 188f), new Vector2(198f, 40f), new Color(0.11f, 0.16f, 0.24f, 0.96f), font, presetNames[p], 13, sprites, out Text pLbl);
+                float px = -339f + p * 226f;
+                presetBtns[p] = CreateButton(gfxRoot.transform, $"Preset_{presetNames[p]}", new Vector2(px, 240f), new Vector2(214f, 38f), new Color(0.11f, 0.16f, 0.24f, 0.96f), font, presetNames[p], 13, sprites, out Text pLbl);
                 pLbl.fontStyle = FontStyle.Bold;
                 presetBgs[p] = presetBtns[p].GetComponent<Image>();
             }
 
-            Image gfxBody = CreateGlassPanel(gfxRoot.transform, "GfxControlsCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -26f), new Vector2(864f, 360f), glassDark, sprites);
+            Image gfxBody = CreateGlassPanel(gfxRoot.transform, "GfxControlsCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 28f), new Vector2(904f, 356f), glassDark, sprites);
 
             // Left Column: 4 Continuous Sliders
-            Slider rdSlider = CreateGfxSliderRow(gfxBody.transform, "RenderDistance", -216f, 122f, "RENDER DISTANCE", 3, 7, 4, font, sprites, out Text rdVal);
-            Slider rsSlider = CreateGfxSliderRow(gfxBody.transform, "RenderScale", -216f, 40f, "RENDER SCALE", 50, 100, 90, font, sprites, out Text rsVal);
-            Slider sdSlider = CreateGfxSliderRow(gfxBody.transform, "ShadowDistance", -216f, -42f, "SHADOW DISTANCE", 35, 140, 65, font, sprites, out Text sdVal);
-            Slider fdSlider = CreateGfxSliderRow(gfxBody.transform, "FoliageDensity", -216f, -124f, "FOLIAGE DENSITY", 25, 100, 75, font, sprites, out Text fdVal);
+            Slider rdSlider = CreateGfxSliderRow(gfxBody.transform, "RenderDistance", -224f, 122f, "RENDER DISTANCE", 3, 7, 4, font, sprites, out Text rdVal);
+            Slider rsSlider = CreateGfxSliderRow(gfxBody.transform, "RenderScale", -224f, 40f, "RENDER SCALE", 50, 100, 90, font, sprites, out Text rsVal);
+            Slider sdSlider = CreateGfxSliderRow(gfxBody.transform, "ShadowDistance", -224f, -42f, "SHADOW DISTANCE", 35, 140, 65, font, sprites, out Text sdVal);
+            Slider fdSlider = CreateGfxSliderRow(gfxBody.transform, "FoliageDensity", -224f, -124f, "FOLIAGE DENSITY", 25, 100, 75, font, sprites, out Text fdVal);
 
             // Right Column: 5 Cycle/Toggle Buttons
-            Button msaaBtn = CreateGfxToggleRow(gfxBody.transform, "MSAA", 216f, 134f, "ANTI-ALIASING (MSAA)", font, sprites, out Text msaaVal);
-            Button sqBtn = CreateGfxToggleRow(gfxBody.transform, "ShadowQuality", 216f, 68f, "SHADOW QUALITY", font, sprites, out Text sqVal);
-            Button pfxBtn = CreateGfxToggleRow(gfxBody.transform, "PostFX", 216f, 2f, "POST-PROCESSING (ACES)", font, sprites, out Text pfxVal);
-            Button vsBtn = CreateGfxToggleRow(gfxBody.transform, "VSync", 216f, -64f, "V-SYNC", font, sprites, out Text vsVal);
-            Button fpsBtn = CreateGfxToggleRow(gfxBody.transform, "TargetFPS", 216f, -130f, "TARGET FPS", font, sprites, out Text fpsVal);
+            Button msaaBtn = CreateGfxToggleRow(gfxBody.transform, "MSAA", 224f, 134f, "ANTI-ALIASING (MSAA)", font, sprites, out Text msaaVal);
+            Button sqBtn = CreateGfxToggleRow(gfxBody.transform, "ShadowQuality", 224f, 68f, "SHADOW QUALITY", font, sprites, out Text sqVal);
+            Button pfxBtn = CreateGfxToggleRow(gfxBody.transform, "PostFX", 224f, 2f, "POST-PROCESSING (ACES)", font, sprites, out Text pfxVal);
+            Button vsBtn = CreateGfxToggleRow(gfxBody.transform, "VSync", 224f, -64f, "V-SYNC", font, sprites, out Text vsVal);
+            Button fpsBtn = CreateGfxToggleRow(gfxBody.transform, "TargetFPS", 224f, -130f, "TARGET FPS", font, sprites, out Text fpsVal);
+
+            // v35b Audio Mix Card: 5 Bus Volume Sliders (Master / Music / SFX / Ambience / UI)
+            Image audioCard = CreateGlassPanel(gfxRoot.transform, "AudioMixCard", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -218f), new Vector2(904f, 112f), glassDark, sprites);
+            Text audioHdr = CreateText(audioCard.transform, "AudioHeader", "AUDIO MIXER  ·  44.1 kHz STEREO  ·  DYNAMIC CAVE ACOUSTICS", 11, TextAnchor.MiddleLeft, new Color(1.0f, 0.78f, 0.36f), font);
+            audioHdr.fontStyle = FontStyle.Bold;
+            audioHdr.rectTransform.anchorMin = new Vector2(0f, 1f);
+            audioHdr.rectTransform.anchorMax = new Vector2(1f, 1f);
+            audioHdr.rectTransform.offsetMin = new Vector2(20f, -26f);
+            audioHdr.rectTransform.offsetMax = new Vector2(-20f, -4f);
+
+            Slider masterVolS = CreateCompactSliderCol(audioCard.transform, "MasterVol", -348f, -14f, "MASTER", 100, font, sprites, out Text masterVolTxt);
+            Slider musicVolS = CreateCompactSliderCol(audioCard.transform, "MusicVol", -174f, -14f, "MUSIC", 65, font, sprites, out Text musicVolTxt);
+            Slider sfxVolS = CreateCompactSliderCol(audioCard.transform, "SfxVol", 0f, -14f, "SFX", 90, font, sprites, out Text sfxVolTxt);
+            Slider ambVolS = CreateCompactSliderCol(audioCard.transform, "AmbienceVol", 174f, -14f, "AMBIENCE", 80, font, sprites, out Text ambVolTxt);
+            Slider uiVolS = CreateCompactSliderCol(audioCard.transform, "UiVol", 348f, -14f, "UI", 85, font, sprites, out Text uiVolTxt);
 
             // Footer: Reset Auto, Status & Apply
-            Text gfxStatusTxt = CreateText(gfxRoot.transform, "GfxStatus", "Adjust settings and click APPLY", 12, TextAnchor.MiddleCenter, new Color(0.78f, 0.88f, 0.84f), font);
+            Text gfxStatusTxt = CreateText(gfxRoot.transform, "GfxStatus", "Adjust graphics or audio mix and click APPLY", 12, TextAnchor.MiddleCenter, new Color(0.78f, 0.88f, 0.84f), font);
             gfxStatusTxt.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             gfxStatusTxt.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             gfxStatusTxt.rectTransform.anchoredPosition = new Vector2(0f, 82f);
-            gfxStatusTxt.rectTransform.sizeDelta = new Vector2(820f, 26f);
+            gfxStatusTxt.rectTransform.sizeDelta = new Vector2(860f, 24f);
 
-            Button gfxResetBtn = CreateButton(gfxRoot.transform, "GfxResetAutoBtn", new Vector2(-216f, -274f), new Vector2(280f, 44f), new Color(0.16f, 0.34f, 0.46f, 0.96f), font, "RESET (AUTO-DETECT)", 13, sprites, out _);
-            Button gfxApplyBtn = CreateButton(gfxRoot.transform, "GfxApplyBtn", new Vector2(216f, -274f), new Vector2(280f, 44f), new Color(0.88f, 0.48f, 0.14f, 0.98f), font, "APPLY & SAVE", 14, sprites, out Text applyLbl);
+            Button gfxResetBtn = CreateButton(gfxRoot.transform, "GfxResetAutoBtn", new Vector2(-224f, -338f), new Vector2(290f, 42f), new Color(0.16f, 0.34f, 0.46f, 0.96f), font, "RESET (AUTO-DETECT)", 13, sprites, out _);
+            Button gfxApplyBtn = CreateButton(gfxRoot.transform, "GfxApplyBtn", new Vector2(224f, -338f), new Vector2(290f, 42f), new Color(0.88f, 0.48f, 0.14f, 0.98f), font, "APPLY & SAVE", 14, sprites, out Text applyLbl);
             applyLbl.fontStyle = FontStyle.Bold;
 
             GraphicsSettingsPanel gfxPanel = canvasGo.AddComponent<GraphicsSettingsPanel>();
@@ -1348,7 +1363,12 @@ namespace EmberIsle.Editor
                 pfxBtn, pfxVal,
                 vsBtn, vsVal,
                 fpsBtn, fpsVal,
-                gfxResetBtn, gfxApplyBtn, gfxCloseBtn);
+                gfxResetBtn, gfxApplyBtn, gfxCloseBtn,
+                masterVolS, masterVolTxt,
+                musicVolS, musicVolTxt,
+                sfxVolS, sfxVolTxt,
+                ambVolS, ambVolTxt,
+                uiVolS, uiVolTxt);
             gfxRoot.gameObject.SetActive(false);
 
             // 13C. Radial Quick-Wheel Menu (Hold V / MMB / Gamepad LB)
@@ -1778,6 +1798,68 @@ namespace EmberIsle.Editor
             fill.fillAmount = 1f;
             fill.raycastTarget = false;
             return fill;
+        }
+
+        private static Slider CreateCompactSliderCol(
+            Transform parent, string name, float x, float y, string label,
+            int defaultPct, Font font, UiSpriteSet sprites, out Text valueText)
+        {
+            var colGo = new GameObject($"AudioCol_{name}");
+            colGo.transform.SetParent(parent, false);
+            RectTransform colRt = colGo.AddComponent<RectTransform>();
+            colRt.anchoredPosition = new Vector2(x, y);
+            colRt.sizeDelta = new Vector2(156f, 58f);
+
+            Text lbl = CreateText(colGo.transform, "Label", label, 11, TextAnchor.MiddleLeft, new Color(0.90f, 0.93f, 0.97f), font);
+            lbl.fontStyle = FontStyle.Bold;
+            lbl.rectTransform.anchorMin = new Vector2(0f, 0.56f);
+            lbl.rectTransform.anchorMax = new Vector2(0.62f, 1f);
+            lbl.rectTransform.offsetMin = Vector2.zero;
+            lbl.rectTransform.offsetMax = Vector2.zero;
+
+            valueText = CreateText(colGo.transform, "Value", $"{defaultPct}%", 11, TextAnchor.MiddleRight, new Color(1.0f, 0.78f, 0.36f), font);
+            valueText.fontStyle = FontStyle.Bold;
+            valueText.rectTransform.anchorMin = new Vector2(0.55f, 0.56f);
+            valueText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            valueText.rectTransform.offsetMin = Vector2.zero;
+            valueText.rectTransform.offsetMax = Vector2.zero;
+
+            var sliderGo = new GameObject($"Slider_{name}");
+            sliderGo.transform.SetParent(colGo.transform, false);
+            RectTransform sRt = sliderGo.AddComponent<RectTransform>();
+            sRt.anchorMin = new Vector2(0f, 0.10f);
+            sRt.anchorMax = new Vector2(1f, 0.48f);
+            sRt.offsetMin = Vector2.zero;
+            sRt.offsetMax = Vector2.zero;
+
+            CreatePanel(sliderGo.transform, "Background", new Vector2(0f, 0.25f), new Vector2(1f, 0.75f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.05f, 0.09f, 0.96f), sprites.barTrack ?? sprites.whiteFill);
+            var fillAreaGo = new GameObject("Fill Area");
+            fillAreaGo.transform.SetParent(sliderGo.transform, false);
+            RectTransform faRt = fillAreaGo.AddComponent<RectTransform>();
+            faRt.anchorMin = new Vector2(0f, 0.25f);
+            faRt.anchorMax = new Vector2(1f, 0.75f);
+            faRt.offsetMin = new Vector2(3f, 0f);
+            faRt.offsetMax = new Vector2(-3f, 0f);
+
+            Image fill = CreatePanel(fillAreaGo.transform, "Fill", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.32f, 0.76f, 0.92f, 0.98f), sprites.barFill ?? sprites.whiteFill);
+            var handleAreaGo = new GameObject("Handle Slide Area");
+            handleAreaGo.transform.SetParent(sliderGo.transform, false);
+            RectTransform haRt = handleAreaGo.AddComponent<RectTransform>();
+            haRt.anchorMin = Vector2.zero;
+            haRt.anchorMax = Vector2.one;
+            haRt.offsetMin = new Vector2(6f, 0f);
+            haRt.offsetMax = new Vector2(-6f, 0f);
+
+            Image handle = CreatePanel(handleAreaGo.transform, "Handle", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(14f, 18f), new Color(1.0f, 0.84f, 0.44f, 1f), sprites.whiteFill);
+            Slider slider = sliderGo.AddComponent<Slider>();
+            slider.minValue = 0;
+            slider.maxValue = 100;
+            slider.wholeNumbers = true;
+            slider.value = defaultPct;
+            slider.fillRect = fill.rectTransform;
+            slider.handleRect = handle.rectTransform;
+            slider.targetGraphic = handle;
+            return slider;
         }
 
         private static Slider CreateGfxSliderRow(
